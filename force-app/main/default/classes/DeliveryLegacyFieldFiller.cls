@@ -42,27 +42,55 @@ public with sharing class DeliveryLegacyFieldFiller {
         for (SObject rec : records) {
             Schema.SObjectType t = rec.getSObjectType();
             if (!byType.containsKey(t)) {
-                Map<String, Schema.DescribeFieldResult> byLocal = new Map<String, Schema.DescribeFieldResult>();
-                for (Schema.SObjectField f : t.getDescribe().fields.getMap().values()) {
-                    Schema.DescribeFieldResult d = f.getDescribe();
-                    byLocal.put(unprefixed(d.getName()), d);
-                }
-                byType.put(t, byLocal);
+                byType.put(t, describeByLocalName(t));
             }
-            Map<String, Schema.DescribeFieldResult> fields = byType.get(t);
-            for (String legacy : LEGACY_TO_CURRENT.keySet()) {
-                Schema.DescribeFieldResult legacyField = fields.get(legacy);
-                Schema.DescribeFieldResult currentField = fields.get(LEGACY_TO_CURRENT.get(legacy));
-                if (legacyField == null || currentField == null || legacyField.isNillable()) {
-                    continue;
-                }
-                if (rec.get(legacyField.getName()) == null) {
-                    Object value = rec.get(currentField.getName());
-                    if (value != null) {
-                        rec.put(legacyField.getName(), value);
-                    }
-                }
+            fillRecord(rec, byType.get(t));
+        }
+    }
+
+    /**
+     * @description Field describes for a type, keyed by unprefixed API name.
+     * @param t SObject type to describe.
+     * @return Map of unprefixed field API name to its describe.
+     */
+    private static Map<String, Schema.DescribeFieldResult> describeByLocalName(Schema.SObjectType t) {
+        Map<String, Schema.DescribeFieldResult> byLocal = new Map<String, Schema.DescribeFieldResult>();
+        for (Schema.SObjectField f : t.getDescribe().fields.getMap().values()) {
+            Schema.DescribeFieldResult d = f.getDescribe();
+            byLocal.put(unprefixed(d.getName()), d);
+        }
+        return byLocal;
+    }
+
+    /**
+     * @description Copies each replacement value into its still-required legacy field on one record.
+     * @param rec Record about to be inserted.
+     * @param fields Field describes for the record's type, keyed by unprefixed API name.
+     */
+    private static void fillRecord(SObject rec, Map<String, Schema.DescribeFieldResult> fields) {
+        for (String legacy : LEGACY_TO_CURRENT.keySet()) {
+            Schema.DescribeFieldResult legacyField = fields.get(legacy);
+            Schema.DescribeFieldResult currentField = fields.get(LEGACY_TO_CURRENT.get(legacy));
+            if (legacyField == null || currentField == null || legacyField.isNillable()) {
+                continue;
             }
+            copyIfBlank(rec, legacyField.getName(), currentField.getName());
+        }
+    }
+
+    /**
+     * @description Sets target from source when target is blank and source is not.
+     * @param rec Record to update.
+     * @param target Field API name to fill.
+     * @param source Field API name to copy from.
+     */
+    private static void copyIfBlank(SObject rec, String target, String source) {
+        if (rec.get(target) != null) {
+            return;
+        }
+        Object value = rec.get(source);
+        if (value != null) {
+            rec.put(target, value);
         }
     }
 
