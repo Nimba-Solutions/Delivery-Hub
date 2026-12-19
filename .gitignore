@@ -86,7 +86,7 @@ MORNING_GAPS_REPORT.md
 /scripts/mfp-check/
 /scripts/scratch-verify/
 
-# MF-Prod data dumps (must never be committed)
+# Production-org data dumps (must never be committed)
 mfp*.json
 mfprod*.json
 *-describe.json
@@ -95,7 +95,7 @@ mf-active-workitems.csv
 MORNING_*.md
 mfp-dump/
 
-# Local MF data export/build cache (SQLite db + CSV extracts + build script;
+# Local client data export/build cache (SQLite db + CSV extracts + build script;
 # contains real org record data — must never be committed)
 .mfdata/
 

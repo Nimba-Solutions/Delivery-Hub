@@ -1,7 +1,7 @@
 // =============================================================================
 // Cross-org sync smoke test — RECEIVER side
 //
-// Run on the receiver org (e.g. Nimba, dh-prod, MF-Prod) AFTER sending from the
+// Run on the receiver org (e.g. Nimba, dh-prod, client-prod) AFTER sending from the
 // sender side. Looks for the most recent SMOKE_ tag and asserts each record
 // landed locally with full data + has an Inbound SyncItem ledger entry.
 //

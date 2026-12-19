@@ -2,13 +2,13 @@
 
 > **What this is.** The one loop that takes a piece of client work from *first request* to a *paid invoice*, written as manual steps you can reproduce by hand on a **fresh, blank install**. Every step names the exact app, screen, button, and the Apex method behind it — and states, honestly, what has been verified and what you confirm by clicking.
 >
-> **Verified:** 2026-07-09, on a brand-new non-namespaced scratch org (`david-walk`, no seed data), by driving each step's real `@AuraEnabled` controller method end to end. Result: a **$2,100 invoice (12h × $175)** generated from the delivered work.
+> **Verified:** 2026-07-09, on a brand-new non-namespaced scratch org (`fresh-walk`, no seed data), by driving each step's real `@AuraEnabled` controller method end to end. Result: a **$2,100 invoice (12h × $175)** generated from the delivered work.
 >
-> **What "verified" means here — read this.** The backend logic of each step was exercised on a fresh install, **as a System Administrator (Apex system-mode)**. That is strong, but it is *not* the same as a browser click by a permission-set-gated buyer user. Two things it deliberately does **not** cover, and that you confirm by clicking through `david-walk` yourself:
+> **What "verified" means here — read this.** The backend logic of each step was exercised on a fresh install, **as a System Administrator (Apex system-mode)**. That is strong, but it is *not* the same as a browser click by a permission-set-gated buyer user. Two things it deliberately does **not** cover, and that you confirm by clicking through `fresh-walk` yourself:
 > 1. **Field-level security for a non-admin/buyer user** — metadata-deployed fields start with zero FLS; the loop-critical fields have been backfilled into the app permsets (PRs #958/#959), but the *buyer-permset* WorkItem-create FLS and the `DeveloperDaysSizeNumber__c` sizing field are the known landmines to watch.
 > 2. **The board's "+ New Work Item" modal render** (historically F16/F17). The record *data model* is proven; the *modal UI* is the thing to eyeball.
 >
-> So: **green below = "backend proven on fresh install." You close the loop by clicking it in `david-walk`.** That is the proof-to-yourself.
+> So: **green below = "backend proven on fresh install." You close the loop by clicking it in `fresh-walk`.** That is the proof-to-yourself.
 
 ---
 
@@ -39,11 +39,11 @@
 ## Before you start: open the blank org
 
 ```bash
-sf org open --target-org david-walk
-# board:  sf org open --target-org david-walk --path lightning/n/Delivery_Board
+sf org open --target-org fresh-walk
+# board:  sf org open --target-org fresh-walk --path lightning/n/Delivery_Board
 ```
 
-`david-walk` = a fresh non-namespaced install, **no seed data**, `DeliveryHubAdmin_App` permset assigned. Instance: `power-energy-1387-dev-ed.scratch.my.salesforce.com` (7-day scratch org). Switch to the **Delivery Hub Admin** app (App Launcher → Delivery Hub Admin).
+`fresh-walk` = a fresh non-namespaced install, **no seed data**, `DeliveryHubAdmin_App` permset assigned. Instance: `<scratch-instance>.scratch.my.salesforce.com` (7-day scratch org). Switch to the **Delivery Hub Admin** app (App Launcher → Delivery Hub Admin).
 
 > To reproduce the whole thing headless (what the verification run does), see `scripts/` and the driver in the session scratchpad. To do it by hand, follow the steps below.
 
@@ -135,8 +135,8 @@ Everything else Delivery Hub ships — the 8-layer cockpit, Watcher digest, fore
 ## Honest status summary
 
 - **Proven on a fresh blank install (backend / admin context):** the full 11-step loop, ending in a correct $2,100 invoice.
-- **You confirm by clicking `david-walk`:** the browser UI for each step, and especially (a) the board create/size modal render, (b) buyer-permset FLS if you drive it as a non-admin.
+- **You confirm by clicking `fresh-walk`:** the browser UI for each step, and especially (a) the board create/size modal render, (b) buyer-permset FLS if you drive it as a non-admin.
 - **Genuinely untested:** the e-sign click-through (step 2). Demo it live; don't claim it's regression-covered.
 - **Landmines to remember:** the client-link precondition (→ $0 invoice) and the Offer-Sent precondition (→ approve error).
 
-*Maintained alongside `simple-happy-path.md` (the status view) and `dh-happy-path-mf-jose.md` (the Jose loop framing). This runbook supersedes them for "how do I actually drive it by hand."*
+*Maintained alongside `simple-happy-path.md` (the status view) and an internal note (the client PM loop framing). This runbook supersedes them for "how do I actually drive it by hand."*

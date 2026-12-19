@@ -2,7 +2,7 @@
 
 > **Status as of 2026-05-15: RESOLVED.** All 7 confirmed bugs (findings #1–#7) were
 > shipped in PR #778 (commit `6fc31726`, merged 2026-05-14, released as
-> `0.239.0.1`, installed on dh-prod / nimba / MF-Prod). The 6 "likely" findings
+> `0.239.0.1`, installed on dh-prod / nimba / client-prod). The 6 "likely" findings
 > (#8–#13) and lower-priority sweep items are retained below for future triage.
 > File preserved for historical record.
 

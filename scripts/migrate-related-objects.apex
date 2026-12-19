@@ -1,6 +1,6 @@
 // =============================================================================
 // Data Migration: Related Object Field Renames + Bool→DateTime Backfills
-// Run this script on each org (MF-Prod, Nimba, dh-prod) AFTER package upgrade.
+// Run this script on each org (client-prod, Nimba, dh-prod) AFTER package upgrade.
 //
 // SCOPE — Cross-object field renames the schema audit found in PR #606:
 //   WorkLog__c.WorkItemId__c            → WorkItemLookup__c

@@ -40,14 +40,14 @@ Documents that don't require signing keep the existing `Sent → Viewed → Appr
 | Phase | Theme | Demo value | Shipped in |
 |---|---|---|---|
 | 1 | Data model + slot creation | Records exist, no UX | PR #586 |
-| 2 | Text-stamp signing in embedded viewer (admin-side) | Glen can sign all 3 slots inside the org | PR #586 |
-| 3 | Public portal signing (text stamp) + status transition | **Coleman demo: full lease signing flow** | PR #589 |
+| 2 | Text-stamp signing in embedded viewer (admin-side) | The maintainer can sign all 3 slots inside the org | PR #586 |
+| 3 | Public portal signing (text stamp) + status transition | **Lease-signing demo: full signing flow** | PR #589 |
 | 4 | Hash chain + audit trail render + Certificate of Completion | ESIGN/UETA compliance story | PR #592 (+ #595 hash re-query fix) |
 | 5 | Canvas pad signature type | DocuSign-parity drawn signatures | PR #593 |
 | Admin polish | Copy Signer Link button + token rotation | One-click admin workflow | PR #591 |
 | Phase A hardening | Canvas persistence in REST API + FOR UPDATE + audit P0 fixes | Production-ready | PR #597 |
 
-Coleman demo is fully demoable at end of Phase 3. All phases shipped and ready for production install as of 2026-04-07.
+The lease-signing demo is fully demoable at end of Phase 3. All phases shipped and ready for production install as of 2026-04-07.
 
 ## Data model
 
@@ -152,9 +152,9 @@ Controller surface:
 @AuraEnabled public static Map<String, Object> updateAssignedEntity(Id actionId, Id networkEntityId)
 ```
 
-Text format ported from GSU `AutomatedDocuments.apex` lines 540–543: `<Name> (digitally signed Apr 6, 2026)`.
+Text format ported from an earlier project's `AutomatedDocuments.apex` lines 540–543: `<Name> (digitally signed Apr 6, 2026)`.
 
-## Phase 3 — Public portal signing (Coleman demo)
+## Phase 3 — Public portal signing (lease-signing demo)
 
 Files to create:
 - `lwc/deliveryDocumentSignPortal/` — guest-context portal LWC
@@ -189,12 +189,12 @@ Phase A landed the full canvas round-trip:
 ```json
 POST /services/apexrest/sign/<signerToken>
 {
-  "signerName": "Coleman Cameron",
-  "signerEmail": "coleman@example.com",
+  "signerName": "Jordan Taylor",
+  "signerEmail": "signer@example.com",
   "consentGiven": true,
   "signatureType": "Image",
   "signatureData": "data:image/png;base64,iVBOR…",
-  "portalSessionEmail": "coleman@example.com"
+  "portalSessionEmail": "signer@example.com"
 }
 ```
 
@@ -227,8 +227,8 @@ The portal at `cloudnimbusllc.com/portal/documents/<token>` needs to know (1) wh
       {
         "id": "a08...",
         "role": "Sign as Consultant",
-        "signerName": "Glen Bradford",
-        "signerEmail": "glen@cloudnimbusllc.com",
+        "signerName": "Alex Morgan",
+        "signerEmail": "admin@example.com",
         "status": "Completed",
         "signedDate": "2026-04-06T18:42:00.000Z",
         "signerToken": null

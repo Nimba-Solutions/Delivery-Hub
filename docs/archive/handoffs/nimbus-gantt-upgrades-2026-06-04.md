@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-04
 **Source:** Live Delivery Hub usage of the Timeline tab (`deliveryProFormaTimeline` mounts
-`window.NimbusGanttApp` against `WorkItem__c` data). Issues surfaced by Glen while navigating a
+`window.NimbusGanttApp` against `WorkItem__c` data). Issues surfaced by the maintainer while navigating a
 real board. **DH integration version baseline:** NG ~0.190.x (engine `window.NimbusGantt`, app shell
 `window.NimbusGanttApp`).
 **Audience:** nimbus-gantt repo (engine + v10 template shell). Items tagged **[NG]** need engine/shell
@@ -15,7 +15,7 @@ The DH integration points referenced below all live in
 
 ## 1. Right-click hit-detection is unreliable **[NG]**
 
-**Symptom (Glen):** "When I right-click… sometimes it does, sometimes it doesn't detect that I was
+**Symptom (the maintainer):** "When I right-click… sometimes it does, sometimes it doesn't detect that I was
 actually over [a bar] when I was."
 
 **Where:** DH installs its own document-level `contextmenu` listener (`handleCanvasContextMenu`)
@@ -40,7 +40,7 @@ time at 100%/125%/150% browser zoom and when the chart is scrolled.
 
 ## 2. Right-click zone is ambiguous: "move" vs "create" vs "task menu" **[NG]**
 
-**Symptom (Glen):** "When I'm showing the [drag/handover] thing, it should be right-clicking to
+**Symptom (the maintainer):** "When I'm showing the [drag/handover] thing, it should be right-clicking to
 create things… if it's showing the move one, that's the issue there." The menu that appears depends
 on a hover affordance (drag/move handle) that the user can't reliably predict.
 
@@ -65,7 +65,7 @@ handle never causes a "create"/"move" menu when the pointer is over a task bar.
 
 ## 3. Task identity isn't visible without clicking through **[NG+DH]**
 
-**Symptom (Glen):** "Mouseovers don't make it easy for me to see what the work item [is]. I need the
+**Symptom (the maintainer):** "Mouseovers don't make it easy for me to see what the work item [is]. I need the
 task ID / some unique identifier in there so I can reference it when I'm navigating around."
 
 **Where:** DH's hover tooltip (`_handleTaskHover` → `_showTooltip`) currently renders only
@@ -87,7 +87,7 @@ matches the DetailPanel.
 
 ---
 
-## 4. Tooltip review + redesign ideas (Glen: "review the tooltips and think about other ways to improve")
+## 4. Tooltip review + redesign ideas (the maintainer: "review the tooltips and think about other ways to improve")
 
 **Current state** (`_handleTaskHover`/`_showTooltip`): a single body-level `<div>` that follows the
 cursor, dark theme, shows `title — desc(200)`. Plain text (`textContent`), no structure, no identity,
@@ -98,7 +98,7 @@ no metrics, no actions.
 
 | Add | Why | Notes |
 |---|---|---|
-| **WorkItem identifier** (Name + record link) | Glen's core ask — reference/navigate | [DH]; copyable; deep-links via existing `recordUrlTemplate` |
+| **WorkItem identifier** (Name + record link) | The maintainer's core ask — reference/navigate | [DH]; copyable; deep-links via existing `recordUrlTemplate` |
 | **Stage** + **priority group** (NOW/NEXT/Proposed) | Triage context at a glance | [DH] from `_tasks` |
 | **Hours: logged / estimated + pacing %** | This is the forecasting story — show on hover | [DH]; ties to `BudgetUtilizationPct__c` / pills color (green/amber/red) |
 | **Dates** (start → end) + **ETA / overdue** flag | Schedule context | [DH] |

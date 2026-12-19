@@ -1,7 +1,7 @@
 # Staged Changes — preview pending DML before commit
 
 **Date:** 2026-06-05
-**Constraint (Glen):** minimize new metadata — **zero new objects/fields**; LWCs/Apex fine.
+**Constraint (the maintainer):** minimize new metadata — **zero new objects/fields**; LWCs/Apex fine.
 **Shape:** a git-style staging area for records — edits accumulate with no DML, a modal shows
 the whole diff, Commit applies them in one bulk transaction, Discard throws them away.
 

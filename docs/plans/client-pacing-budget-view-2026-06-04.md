@@ -2,14 +2,14 @@
 
 **Date:** 2026-06-04
 **Trigger:** client billing sync call (6/4). The client's operations lead wants
-to manage spend against a budget with no surprises. Glen: "this is an actual user story…
+to manage spend against a budget with no surprises. The maintainer: "this is an actual user story…
 this should be a canned report/dashboard/ui for Delivery Hub frankly."
-**Direction locked by Glen:** View first, emails second. One metadata structure that supports
+**Direction locked by the maintainer:** View first, emails second. One metadata structure that supports
 **both** a retainer envelope *and* fixed-bid scopes (not either/or). Native/canned to DH.
 
 ---
 
-## 1. The user story (Jose's words, from the 6/4 call)
+## 1. The user story (the client PM's words, from the 6/4 call)
 
 1. **No surprises** — "notify myself — hey, this is going to go over your budgeted hours,"
    *before* an estimate lapses, so he can make the business call (approve overage or change course).
@@ -22,7 +22,7 @@ this should be a canned report/dashboard/ui for Delivery Hub frankly."
    running *alongside* the retainer.
 5. **Easy** — "an easy way to manage this for all of us." He does not want to hand-track hours.
 
-Commercial wrapper (retainer vs. fixed-bid) is being decided separately with Danny/Jared.
+Commercial wrapper (retainer vs. fixed-bid) is being decided separately with the client's leadership.
 DH's job is to **support both models** and make the numbers self-serve.
 
 ### The central artifact: the Spend Timeline (financial twin of the Gantt)
@@ -32,7 +32,7 @@ across a **time axis** using each item's scheduled dates (`EstimatedStartDevDate
 `EstimatedEndDevDate__c`), with an hours column and a `budgetUsedColumn`. "Pro Forma" =
 projected financials; the framing is already there.
 
-What Jose wants is the **dollars-on-that-same-time-axis** companion — a month-by-month view with
+What the client PM wants is the **dollars-on-that-same-time-axis** companion — a month-by-month view with
 three series plus the budget line:
 
 | Series | Source | Meaning |
@@ -62,7 +62,7 @@ the same time, against the budget.
 | Historical reports | `Monthly_Hours`, `Hours_by_Project_by_Month`, `Budget_Health`, `Budget_Overrun_Heat_Map`, `ETA_vs_Projected` | ✅ |
 | Client entity | `NetworkEntity__c` ← `WorkItem__c.ClientNetworkEntityLookup__c` | ✅ |
 
-**Jose's #1 ask is already built** — `DeliveryForecastAlertService` is almost verbatim "notify
+**The client PM's #1 ask is already built** — `DeliveryForecastAlertService` is almost verbatim "notify
 before we exceed budgeted hours." It's just (a) opt-in/off, and (b) routed to internal owners only.
 
 ---
@@ -72,7 +72,7 @@ before we exceed budgeted hours." It's just (a) opt-in/off, and (b) routed to in
 **Gap A — The client can't see any of it.** Every surface is internal by design.
 `DeliveryForecastAlertService` line 19: *"NEVER ClientNetworkEntityLookup — internal risk
 doesn't go to clients."* Pills + burn-up chart mount on the internal WorkItem record page.
-Jose only sees DH today via Glen screen-sharing. **This is the #1 gap.**
+The client PM only sees DH today via the maintainer's screen-sharing. **This is the #1 gap.**
 
 **Gap B — No budget envelope.** Estimates live per-WorkItem. There is no account-level pot of
 approved budget (retainer or fixed-bid) to draw against, no surplus/deficit carry-forward, no
@@ -89,7 +89,7 @@ Note: the engine, scheduler, settings gates, and the per-WI math are all done. T
 
 ## 4. Metadata: ZERO new objects, ZERO new fields (re-audited 2026-06-04)
 
-Glen pushed: "do we really need a new object? … are you sure?" Re-audited the schema. **Answer: no
+The maintainer pushed: "do we really need a new object? … are you sure?" Re-audited the schema. **Answer: no
 new metadata at all.** Every piece already exists:
 
 **`WorkRequest__c` ("requests") already carries the entire budget/pacing field set:**
@@ -120,7 +120,7 @@ the commercial decision lands, is at most a number on the client record — defe
 | `deliveryProjectBurnUpChart` | forward **forecast** burn-up | `DeliveryForecastService` |
 | `deliveryClientDashboard` | This Week / Last Week / This Month toggle | `DeliveryHubDashboardController.getClientDashboard` |
 
-### Units (Glen 2026-06-04)
+### Units (the maintainer 2026-06-04)
 - **Hours primary**, `$` derived/secondary via `HourlyRateCurrency__c`/`DefaultHourlyRateCurrency__c`.
 - **Forecast bucket is user-selectable: weeks / months / quarter / rest-of-year.** The engines already
   produce per-period series; the view re-buckets. *The client picks the lens* — "let them determine
@@ -164,7 +164,7 @@ That's it. No object. No field. One LWC + one aggregation method over data that 
   invoice-email work). Keep the internal forecast-risk alert (`DeliveryForecastAlertService`)
   exactly as-is; the client digest is a separate, sanitized payload.
 - **Default OFF.** Gated by its own `EnableClientBudgetDigestDateTime__c` (null = off), per the
-  DateTime-opt-in pattern. We *propose* turning it on for Jose once the view is solid and the
+  DateTime-opt-in pattern. We *propose* turning it on for the client PM once the view is solid and the
   numbers have been validated against an actual invoice — not before. The view is the product;
   the email is an opt-in push on top.
 - Cadence: weekly before the Wednesday call (Watcher scheduler already runs daily).
@@ -176,13 +176,13 @@ That's it. No object. No field. One LWC + one aggregation method over data that 
 
 ## 6. Architecture: both surfaces, one synced spine (NOT A-then-B)
 
-**Product thesis (Glen, 2026-06-04):**
-- **Delivery Hub = procurement, Salesforce-native.** The client's own surface. Jose does it all
+**Product thesis (the maintainer, 2026-06-04):**
+- **Delivery Hub = procurement, Salesforce-native.** The client's own surface. The client PM does it all
   himself — sees work, approves it, sees budget + spend timeline — natively in his own Salesforce org.
 - **cloudnimbusllc.com portal = fulfillment, white-label.** The delivery/agency operation, the
   white-label face of the work.
 - **Bidirectional sync is the spine.** The two surfaces are the *same data seen from two doors*,
-  kept in lockstep across the existing sync rail (MF ↔ nimba ↔ dh-prod ↔ portal). Not two versions
+  kept in lockstep across the existing sync rail (the client ↔ nimba ↔ dh-prod ↔ portal). Not two versions
   — one truth, two surfaces.
 
 So both Option A (native DH view) and Option B (portal) are first-class. The implementation
@@ -202,7 +202,7 @@ portal's read path; the *object itself* is syncable so it round-trips.
 
 ### Dependency + clean build order
 The bidirectional portal mirror leans on the **sync rail being healthy** — currently it isn't
-(dh-prod→nimba dead: null endpoint + paused, 750 stuck; MF inbound frozen since April — see the
+(dh-prod→nimba dead: null endpoint + paused, 750 stuck; the client inbound frozen since April — see the
 Phase 1-5 sync-chain wiring runbook). The *native DH view reads local data and ships standalone*,
 so this is a build order, not a blocker:
 1. **`DeliveryBudget__c` as a synced object** + **native DH Spend Timeline** → ships now, works
