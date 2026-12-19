@@ -5,9 +5,9 @@ import recent from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOnboardingHistor
 const MOCK_ROWS = [
     {
         id: 'a0N000000000001',
-        name: 'Invoice_Generation — Glen',
+        name: 'Invoice_Generation — Alex',
         userId: '005000000000001',
-        userName: 'Glen Bradford',
+        userName: 'Alex Rivera',
         track: 'Invoice_Generation',
         status: 'Completed',
         startedDateTime: '2026-05-21T10:00:00.000Z',
@@ -18,9 +18,9 @@ const MOCK_ROWS = [
     },
     {
         id: 'a0N000000000002',
-        name: 'Invoice_Generation — Mahi',
+        name: 'Invoice_Generation — Sam',
         userId: '005000000000002',
-        userName: 'Mahi Test',
+        userName: 'Sam Test',
         track: 'Invoice_Generation',
         status: 'In Progress',
         startedDateTime: '2026-05-22T11:00:00.000Z',
@@ -130,7 +130,7 @@ describe('c-delivery-onboarding-history', () => {
             const after = element.shadowRoot.querySelector('lightning-datatable');
             expect(after.sortedBy).toBe('userName');
             expect(after.sortedDirection).toBe('asc');
-            expect(after.data[0].userName).toBe('Glen Bradford');
+            expect(after.data[0].userName).toBe('Alex Rivera');
         });
     });
 

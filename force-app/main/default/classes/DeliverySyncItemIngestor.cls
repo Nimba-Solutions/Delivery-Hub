@@ -43,7 +43,7 @@ public without sharing class DeliverySyncItemIngestor {
     public static Id processInboundItem(String objectType, Map<String, Object> payload) {
         // Use the senderOrgId-aware setter so DeliverySyncEngine.captureChanges
         // can fan out to non-source destinations during this transaction
-        // (enables the daisy-chain relay MF → Nimba → dh-prod). Falls back
+        // (enables the daisy-chain relay client → Nimba → dh-prod). Falls back
         // to the legacy full-suppress when SenderOrgId is missing from the
         // payload — safe default.
         String inboundSenderOrgId = (String) payload.get('SenderOrgId');
@@ -82,7 +82,7 @@ public without sharing class DeliverySyncItemIngestor {
         Id localRecordId = findLocalId(targetType, sourceId);
 
         // Cross-path dedup via GlobalSourceId. When a record arrives via two
-        // different sync paths (e.g. MF → dh-prod direct AND MF → Nimba →
+        // different sync paths (e.g. client → dh-prod direct AND client → Nimba →
         // dh-prod), the two payloads carry DIFFERENT SourceIds (each one is
         // the immediate sender's local record Id) but the SAME GlobalSourceId
         // (the origin record Id, set once at the birthplace per
@@ -92,7 +92,7 @@ public without sharing class DeliverySyncItemIngestor {
         // against the FIRST path's SourceId, and the ingestor inserts a
         // duplicate local record. Verified 2026-05-10: dh-prod ended up with
         // 8 copies of 4 RR Phase WIs because the 4 originals each arrived
-        // via both MF-direct and MF→Nimba paths.
+        // via both client-direct and client→Nimba paths.
         if (localRecordId == null && String.isNotBlank(globalSourceId)) {
             Id globalMatch = findLocalIdByGlobalSource(targetType, globalSourceId);
             if (globalMatch != null) {
@@ -184,7 +184,7 @@ public without sharing class DeliverySyncItemIngestor {
         // outer guard at the localParentId resolution block short-circuits
         // (parentWorkItemRef stays blank when sender didn't populate TargetId)
         // and the comment falls through to mapFields without WorkItemId__c
-        // set → REQUIRED_FIELD_MISSING. Caused 6 MF-Prod failures still
+        // set → REQUIRED_FIELD_MISSING. Caused 6 client-prod failures still
         // present after the 2026-04-29 ingestor fix because that fix only
         // wired the Pending-queue fallback, not the parentRef resolution.
         if (objectType.containsIgnoreCase('WorkItemComment__c')) {
@@ -243,7 +243,7 @@ public without sharing class DeliverySyncItemIngestor {
                     // Parent WorkItem hasn't synced yet → REQUIRED_FIELD_MISSING
                     // would fire on insert. Stage as Pending so the resolver
                     // re-runs after the parent lands. Same pattern WorkLog uses.
-                    // Pre-fix this caused 6+ MF-Prod comment failures (2026-04-29
+                    // Pre-fix this caused 6+ client-prod comment failures (2026-04-29
                     // audit) when chat fired before the parent WI sync.
                     return queuePendingChild(objectType, parentWorkItemRef, payload);
                 }
@@ -789,8 +789,8 @@ public without sharing class DeliverySyncItemIngestor {
      *              existing inbound ledger entry for the same GlobalSourceId,
      *              regardless of which sender's SourceId originally created
      *              it. Used to prevent duplicate inserts when the same record
-     *              arrives via two transitive paths (e.g. MF-direct AND
-     *              MF → Nimba → dh-prod) — those paths carry the same
+     *              arrives via two transitive paths (e.g. client-direct AND
+     *              client → Nimba → dh-prod) — those paths carry the same
      *              GlobalSourceId but different SourceIds.
      *
      *              Returns null when no matching ledger entry exists OR when

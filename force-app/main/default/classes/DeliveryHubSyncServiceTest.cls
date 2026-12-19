@@ -105,7 +105,7 @@ private class DeliveryHubSyncServiceTest {
         // Regression guard: the push path must stamp LastInboundSyncDateTime__c on
         // the sender's NetworkEntity. Historically only the pull-path poller wrote
         // it, so push-fed orgs showed a months-stale "last inbound" (2026-04-08
-        // MF-Prod freeze) while pushes were landing fine.
+        // client-prod freeze) while pushes were landing fine.
         NetworkEntity__c vendor = [SELECT Id FROM NetworkEntity__c WHERE EntityTypePk__c = 'Vendor' LIMIT 1];
         vendor.OrgIdTxt__c = UserInfo.getOrganizationId();
         update vendor;

@@ -24,7 +24,7 @@ import getGuideContext from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGuideCo
  * paths + HTML attributes — NOT into arbitrary JS string literals (confirmed
  * by PRs #850/#851/#853/#855). So embedding `'%%%NAMESPACE_DOT%%%Foo'`
  * inside SECTION_CONFIG left every deep-link unprefixed at runtime and broke
- * navigation on managed/MF-prod orgs (`delivery__` namespace).
+ * navigation on managed/client-prod orgs (`delivery__` namespace).
  *
  * Two kinds of target need two fixes:
  *   1. Object list pages (standard__objectPage) — resolve the namespaced

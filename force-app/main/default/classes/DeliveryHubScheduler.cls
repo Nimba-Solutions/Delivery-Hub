@@ -212,7 +212,7 @@ global without sharing class DeliveryHubScheduler implements Schedulable {
      *              orgs — the existing NightlyRecalculation Schedulable was never
      *              actually scheduled in production, so PR #614's engine fix never
      *              ran without manual intervention. Verified empirically against
-     *              MF-Prod and Nimba on 2026-04-08: zero CronTriggers matching
+     *              client-prod and Nimba on 2026-04-08: zero CronTriggers matching
      *              ETA/Recalc/Nightly. Hourly is a safe default — the calculator
      *              is idempotent and cheap for typical portfolio sizes.
      */

@@ -6,7 +6,7 @@
  * It is designed to be called from LWC, Triggers (via Queueable), or on a nightly schedule.
  *
  * @version 2.1
- * @author Mahipal Jat
+ * @author Cloud Nimbus LLC
  * @date July 22, 2025
  */
 @SuppressWarnings('PMD.AvoidGlobalModifier')
@@ -376,7 +376,7 @@ global with sharing class DeliveryWorkItemETAService {
         private List<WorkItem__c> loadWorkItems() {
             // Items participate in ETA simulation if they have ANY effort sizing —
             // either DeveloperDaysSizeNumber__c (the engine's native unit) OR
-            // EstimatedHoursNumber__c (which orgs like MF use exclusively).
+            // EstimatedHoursNumber__c (which some orgs use exclusively).
             //
             // History: PR #588 originally restricted this to DeveloperDaysSizeNumber__c
             // > 0 to prevent the engine writing misleading "start = end = TODAY" values

@@ -583,7 +583,7 @@ private class DeliveryHoursAnalyticsControllerTest {
         // TemplateMarkedDateTime__c = null. Before the collectPortfolioTree
         // gate, the BFS pulled in EVERY descendant regardless of activation /
         // template state, inflating the forecast's active-item universe above
-        // the board count (the live 99-vs-95 drift on MF prod).
+        // the board count (the live 99-vs-95 drift on client-prod).
         WorkItem__c root = insertWi('ScopeRoot', 50, Date.today().addMonths(-1), Date.today().addMonths(1), null);
         // Activated, non-template child — IN scope (counts toward totals).
         WorkItem__c activeChild = insertWi('ScopeActiveChild', 20, null, null, root.Id);
@@ -1196,7 +1196,7 @@ private class DeliveryHoursAnalyticsControllerTest {
     @IsTest
     static void testLeafOnlyExcludesParentRollupEstimate() {
         // Container parent (200h) whose three leaf children sum to the same 200h — the
-        // live MF-Prod RR-ENGINE-PARENT shape. Counting both = 400h double-count.
+        // live client-prod RR-ENGINE-PARENT shape. Counting both = 400h double-count.
         Date start = Date.today().toStartOfMonth().addMonths(1);
         Date spanEnd = start.addMonths(2).addDays(-1);
         WorkItem__c parent = insertWi('RollupParent', 200, start, spanEnd, null);

@@ -5,7 +5,7 @@
  *               divide-by-zero guard: with an estimate set but zero hours
  *               logged, the On-Budget pill must show a neutral "—" placeholder
  *               — NOT the ~8,000,000% ("Infinity"-looking) figure the old
- *               `estimated / (logged || 0.0001)` hack produced on MF prod.
+ *               `estimated / (logged || 0.0001)` hack produced on client-prod.
  * @author       Cloud Nimbus LLC
  */
 import { createElement } from "lwc";

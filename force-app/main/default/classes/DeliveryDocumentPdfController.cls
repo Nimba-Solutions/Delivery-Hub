@@ -25,7 +25,7 @@ public without sharing class DeliveryDocumentPdfController {
     public Integer workItemCount { get; private set; }
     /** @description Sum of (hours x rate) across all work logs. */
     public Decimal totalCost { get; private set; }
-    /** @description Formatted total cost string (e.g. $7,065.00). */
+    /** @description Formatted total cost string (e.g. $1,234.00). */
     public String formattedTotalCost { get; private set; }
     /** @description Formatted period range (e.g. Mar 1, 2026 - Mar 31, 2026). */
     public String formattedPeriod { get; private set; }

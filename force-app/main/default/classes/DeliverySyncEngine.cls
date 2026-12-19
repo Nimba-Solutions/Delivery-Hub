@@ -15,7 +15,7 @@ public without sharing class DeliverySyncEngine {
      *              triggered the current sync context. When set, captureChanges
      *              uses per-route filtering (skip routes targeting the source)
      *              instead of the legacy full-suppress early-return — enabling
-     *              relay paths like MF → Nimba → dh-prod. When null but
+     *              relay paths like client → Nimba → dh-prod. When null but
      *              isSyncContext is true, falls back to legacy full-suppress
      *              behavior (safe default — don't fan out when we don't know
      *              who sent us).
@@ -33,7 +33,7 @@ public without sharing class DeliverySyncEngine {
      *              records the source peer's Org Id. Use this in the inbound
      *              ingestor when the payload carries SenderOrgId. Enables
      *              the relay path: captureChanges fans out to non-source
-     *              destinations (e.g., Nimba forwarding MF's record to
+     *              destinations (e.g., Nimba forwarding the client's record to
      *              dh-prod) while still blocking the echo back to the source.
      * @param senderOrgId The Org Id of the peer that sent us the inbound payload.
      */
@@ -78,7 +78,7 @@ public without sharing class DeliverySyncEngine {
         // Refined relay gate (replaces legacy full-suppress early-return):
         //   isSyncContext + inboundSenderOrgId set → proceed with per-route
         //     filter (skip routes targeting the source org). Enables the
-        //     daisy-chain relay MF → Nimba → dh-prod that the legacy gate
+        //     daisy-chain relay client → Nimba → dh-prod that the legacy gate
         //     was unintentionally blocking.
         //   isSyncContext + inboundSenderOrgId null → legacy full-suppress
         //     (safe default — caller didn't tell us who sent the inbound,

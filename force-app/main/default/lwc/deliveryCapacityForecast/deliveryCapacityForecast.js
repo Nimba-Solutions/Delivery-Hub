@@ -3,8 +3,8 @@ import { NavigationMixin } from 'lightning/navigation';
 import getForecastItems from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHoursAnalyticsController.getForecastItems';
 
 // ── Scheduler constants (synthesized bands; no DH data home yet — pass two may
-//    model maintenance/run-point as real fields). Ported 1:1 from the prototype
-//    cloudnimbusllc.com/src/app/glen/mf-forecast-stack-0607/MfForecastStack0607.tsx.
+//    model maintenance/run-point as real fields). Ported 1:1 from the
+//    forecast-stack web prototype.
 const MAINT = 90; // measured maintenance run-rate, h/mo, reserved off the top
 const HOURS_PER_DEV = 160; // ~1 developer-month
 const ORCH_START = 0.35; // run-point load as a fraction of output during spin-up
@@ -154,13 +154,13 @@ export default class DeliveryCapacityForecast extends NavigationMixin(LightningE
             if (cAlloc > 0.01 && landsIndex < mi && committedLeft <= 0.01) landsIndex = mi;
 
             const output = cAlloc + MAINT + bAlloc;
-            const glenRate = Math.max(ORCH_FLOOR, ORCH_START - mi * declinePerMonth);
+            const ownerRate = Math.max(ORCH_FLOOR, ORCH_START - mi * declinePerMonth);
             months.push({
                 index: mi,
                 committed: Math.round(cAlloc),
                 maintenance: MAINT,
                 conditional: Math.round(bAlloc),
-                orchestration: Math.round(glenRate * output),
+                orchestration: Math.round(ownerRate * output),
                 allocs
             });
             mi++;
