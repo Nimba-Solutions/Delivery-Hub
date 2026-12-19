@@ -3829,7 +3829,7 @@ var NimbusGanttApp = function(exports) {
   const CLOUD_NIMBUS_POOL = [
     { name: "Alex", role: "Principal Engineer", hoursPerMonth: 80, active: true },
     { name: "Sam", role: "SFDC Dev", hoursPerMonth: 50, active: true },
-    { name: "Antima", role: "SFDC Dev (PT)", hoursPerMonth: 40, active: true }
+    { name: "Jordan", role: "SFDC Dev (PT)", hoursPerMonth: 40, active: true }
   ];
   const registry$1 = [];
   function findIndex(name) {
