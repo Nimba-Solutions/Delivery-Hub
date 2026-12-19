@@ -159,7 +159,11 @@ private class DeliveryVelocityServiceTest {
         }
     }
 
-    /** @description In-memory team-pool CMT row (rows can't be inserted via DML). */
+    /**
+     * @description In-memory team-pool CMT row (rows can't be inserted via DML).
+     * @param monthlyHours Monthly capacity hours for the row.
+     * @return The unsaved DeveloperCapacity__mdt row.
+     */
     private static DeveloperCapacity__mdt teamPoolRow(Decimal monthlyHours) {
         return new DeveloperCapacity__mdt(
             Label = 'Delivery Team',
@@ -170,7 +174,10 @@ private class DeliveryVelocityServiceTest {
         );
     }
 
-    /** @description Stamps an estimate on the three active setup items (trigger-safe). */
+    /**
+     * @description Stamps an estimate on the three active setup items (trigger-safe).
+     * @param hours Estimated hours to stamp on each active item.
+     */
     private static void estimateActiveItems(Decimal hours) {
         List<WorkItem__c> actives = [
             SELECT Id FROM WorkItem__c

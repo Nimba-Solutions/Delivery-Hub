@@ -25,6 +25,15 @@ private class DeliveryCapacityServiceTest {
         );
     }
 
+    /**
+     * @description Builds a syntactically valid but nonexistent User Id for text fields.
+     * @param n Distinguishing suffix.
+     * @return A 15-character User-prefixed Id string.
+     */
+    private static String fakeUserId(Integer n) {
+        return User.SObjectType.getDescribe().getKeyPrefix() + String.valueOf(n).leftPad(12, '0');
+    }
+
     private static DeveloperCapacity__mdt devRow(String name, String userId, Decimal weeklyHours, Decimal allocPct) {
         return new DeveloperCapacity__mdt(
             Label = name,
@@ -86,8 +95,8 @@ private class DeliveryCapacityServiceTest {
     static void testPerDeveloperRowsCountOneEach() {
         System.runAs(testUser) {
             DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>{
-                devRow('Dev One', '005000000000001AAA', 40, 100),
-                devRow('Dev Two', '005000000000002AAA', 40, 100)
+                devRow('Dev One', fakeUserId(1), 40, 100),
+                devRow('Dev Two', fakeUserId(2), 40, 100)
             };
 
             Test.startTest();
@@ -107,7 +116,7 @@ private class DeliveryCapacityServiceTest {
     static void testAllocationPercentScalesCapacity() {
         System.runAs(testUser) {
             DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>{
-                devRow('Half Timer', '005000000000003AAA', 40, 50)
+                devRow('Half Timer', fakeUserId(3), 40, 50)
             };
 
             Test.startTest();
@@ -147,7 +156,7 @@ private class DeliveryCapacityServiceTest {
     static void testRowResolutionMonthlyFirstThenWeeklyThenDefault() {
         System.runAs(testUser) {
             DeveloperCapacity__mdt monthlyRow = teamRow(1000, 'Software_Delivery');
-            DeveloperCapacity__mdt weeklyRow = devRow('Weekly Dev', '005000000000004AAA', 40, 100);
+            DeveloperCapacity__mdt weeklyRow = devRow('Weekly Dev', fakeUserId(4), 40, 100);
             DeveloperCapacity__mdt emptyRow = new DeveloperCapacity__mdt(
                 Label = 'Empty Row',
                 DeveloperName = 'Empty_Row',

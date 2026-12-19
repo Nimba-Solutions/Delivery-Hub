@@ -89,18 +89,9 @@ global with sharing class DeliveryCapacityService {
             for (DeveloperCapacity__mdt row : rows) {
                 Decimal rowMonthly = monthlyHoursForRow(row);
                 monthlyTotal += rowMonthly;
-                if (String.isNotBlank(row.DeveloperUserIdTxt__c)) {
-                    // A per-developer row is one developer, whatever its hours.
-                    devEquivalents += 1;
-                } else {
-                    // A team-pool row translates to dev-equivalents at the 160 h/dev-month unit.
-                    Long eq = (rowMonthly / HOURS_PER_DEV_MONTH).round(System.RoundingMode.HALF_UP);
-                    devEquivalents += (eq < 1) ? 1 : eq.intValue();
-                }
+                devEquivalents += devEquivalentsForRow(row, rowMonthly);
             }
-            if (devEquivalents < 1) {
-                devEquivalents = 1;
-            }
+            devEquivalents = Math.max(devEquivalents, 1);
 
             TeamCapacity result = new TeamCapacity();
             result.monthlyCapacityHours = monthlyTotal.setScale(2, System.RoundingMode.HALF_UP);
@@ -108,8 +99,8 @@ global with sharing class DeliveryCapacityService {
             result.developerEquivalents = devEquivalents;
             result.perDeveloperMonthlyHours = (monthlyTotal / devEquivalents).setScale(2, System.RoundingMode.HALF_UP);
             result.isConfigured = true;
-            result.sourceLabel = 'DeveloperCapacity__mdt (' + rows.size()
-                + (rows.size() == 1 ? ' record)' : ' records)');
+            result.sourceLabel = 'DeveloperCapacity__mdt (' + rows.size() + ' '
+                + recordNoun(rows.size()) + ')';
             return result;
         } catch (AuraHandledException ahe) {
             throw ahe;
@@ -118,6 +109,31 @@ global with sharing class DeliveryCapacityService {
             ahe.setMessage(e.getMessage());
             throw ahe;
         }
+    }
+
+    /**
+     * @description Dev-equivalents one row contributes. A per-developer row is one
+     *              developer, whatever its hours; a team-pool row translates at the
+     *              160 h/dev-month unit, minimum 1.
+     * @param row A DeveloperCapacity__mdt row.
+     * @param rowMonthly The row's resolved monthly hours.
+     * @return Dev-equivalents for this row (at least 1).
+     */
+    private static Integer devEquivalentsForRow(DeveloperCapacity__mdt row, Decimal rowMonthly) {
+        if (String.isNotBlank(row.DeveloperUserIdTxt__c)) {
+            return 1;
+        }
+        Long eq = (rowMonthly / HOURS_PER_DEV_MONTH).round(System.RoundingMode.HALF_UP);
+        return Math.max(eq.intValue(), 1);
+    }
+
+    /**
+     * @description Singular/plural noun for the provenance label.
+     * @param count Number of rows.
+     * @return 'record' or 'records'.
+     */
+    private static String recordNoun(Integer count) {
+        return count == 1 ? 'record' : 'records';
     }
 
     /**
