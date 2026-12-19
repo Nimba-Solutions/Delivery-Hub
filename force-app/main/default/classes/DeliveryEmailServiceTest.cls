@@ -109,7 +109,7 @@ private class DeliveryEmailServiceTest {
         // Exercised directly rather than through a DML round-trip: BodyTxt__c is a
         // Rich Text Area, and the platform is free to normalise or drop a bare newline
         // on save. Asserting on that would be testing Salesforce's storage layer, not
-        // this method. These are the shapes the field actually holds in MF-Prod.
+        // this method. These are the shapes the field actually holds in client-prod.
         System.assertEquals(
             'first line<br />second line',
             DeliveryEmailService.flattenCommentBody('first line<br>second line'),
@@ -130,8 +130,8 @@ private class DeliveryEmailServiceTest {
     @IsTest
     static void testFlattenCommentBodyEscapesAndDecodes() {
         System.assertEquals(
-            'Jose&#39;s call',
-            DeliveryEmailService.flattenCommentBody('Jose&#39;s call'),
+            'Sam&#39;s call',
+            DeliveryEmailService.flattenCommentBody('Sam&#39;s call'),
             'escapeHtml4 re-escapes the apostrophe, so encoded text round-trips unchanged'
         );
         System.assert(

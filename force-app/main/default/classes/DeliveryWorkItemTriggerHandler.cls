@@ -86,7 +86,7 @@ public without sharing class DeliveryWorkItemTriggerHandler {
             // org-specific and cannot translate cross-org. Including it
             // produced INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY errors
             // on every dispatch when subscriber orgs received a User Id
-            // that doesn't exist in their User table (verified in MF-Prod
+            // that doesn't exist in their User table (verified in client-prod
             // 2026-04-26 13:16 UTC: 20 SyncItems retry-exhausted with that
             // exact error class). Future replacement: cross-org-safe text
             // attribution via the Integration Framework (DH PR #700).

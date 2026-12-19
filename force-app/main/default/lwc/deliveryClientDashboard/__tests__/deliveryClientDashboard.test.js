@@ -74,7 +74,7 @@ const MOCK_DASHBOARD_DATA = {
 
 const MOCK_USER_RECORD = {
     fields: {
-        FirstName: { value: 'Glen' }
+        FirstName: { value: 'Alex' }
     }
 };
 
@@ -143,7 +143,7 @@ describe('c-delivery-client-dashboard', () => {
             await flushPromises();
 
             const greetingLine = element.shadowRoot.querySelector('.cd-greeting-line');
-            expect(greetingLine.textContent).toContain('Glen');
+            expect(greetingLine.textContent).toContain('Alex');
         });
 
         it('shows caught-up message when no attention items', async () => {

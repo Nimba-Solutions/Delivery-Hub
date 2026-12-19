@@ -31,5 +31,5 @@
         </targetConfig>
     </targetConfigs>
     <masterLabel>Delivery Pro Forma Timeline</masterLabel>
-    <description>Priority-grouped delivery timeline (NOW / NEXT / PLANNED / PROPOSED / HOLD) powered by nimbus-gantt's PriorityGroupingPlugin. Ports the cloudnimbusllc.com /mf/delivery-timeline-v5 page to a DH LWC that consumes real WorkItem__c records.</description>
+    <description>Priority-grouped delivery timeline (NOW / NEXT / PLANNED / PROPOSED / HOLD) powered by nimbus-gantt's PriorityGroupingPlugin. Ports the delivery-timeline-v5 web prototype to a DH LWC that consumes real WorkItem__c records.</description>
 </LightningComponentBundle>

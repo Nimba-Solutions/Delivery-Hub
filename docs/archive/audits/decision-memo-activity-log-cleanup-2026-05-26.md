@@ -1,6 +1,6 @@
 # Decision Memo — `DeliveryActivityLogCleanup` wire-or-delete
 
-**Status:** awaiting Glen decision.
+**Status:** awaiting the maintainer decision.
 **Surfaced by:** `docs/audits/dead-code-audit-2026-05-26.md` top dead-code candidate #1.
 **Recommendation:** WIRE IT (~1h PR). Not delete.
 

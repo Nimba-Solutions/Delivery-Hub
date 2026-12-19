@@ -13,7 +13,7 @@
  *               version used `%%%NAMESPACE_DOT%%%` tokens in raw string literals; that
  *               pattern does NOT round-trip through CCI's namespace injector for JS array
  *               contents, which produced the "fields query string parameter contained
- *               object api names: [WorkItem__c]" LDS error on MF prod's WorkItem record
+ *               object api names: [WorkItem__c]" LDS error on client-prod's WorkItem record
  *               page (mismatching the record's `delivery__WorkItem__c` type). Fixed 2026-05-29.
  * @author       Cloud Nimbus LLC
  */

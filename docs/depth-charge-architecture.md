@@ -90,4 +90,4 @@ Estimated effort for full implementation: ~16-24h spread across DH + cloudnimbus
 - ActivityLog audit trail
 - Visualization (CN-side)
 
-Glen reviews the schema + DTO shape here. Follow-on PR scopes the network machinery once the design is locked.
+The maintainer reviews the schema + DTO shape here. Follow-on PR scopes the network machinery once the design is locked.

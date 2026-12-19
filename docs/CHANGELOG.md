@@ -42,7 +42,7 @@ Per-PR detail intentionally not back-filled — PR descriptions on GitHub stay a
 
 Per-PR detail lives in the GitHub PR descriptions; the themes that shipped in this stretch:
 
-- **Auto-Schedule modal** (#779) — two-stage Gantt auto-schedule. Stage 1 collects scope (all visible / project subtree), anchor date, direction (forward/backward), lock policy ("Treat manually-edited starts as Must Start On"), working calendar (7-day vs M-F), hours/day, and leveling algorithm (Serial priority / Parallel forward-pack / None). Stage 2 renders a per-task delta checklist tagged Schedule / Leveling / Both with critical-path flag, violations, and resource-conflict panels. **Run Preview** is pure client-side via `window.NimbusGantt.computeSchedule` + `serialLevel` / `parallelLevel` — no server call. **Apply Selected** pushes each row into the gantt's audit-pass `pendingBuffer` (the existing pipeline since #749); the existing **Submit** button drains via `commitGanttPatches`. New LWC `deliveryGanttAutoScheduleModal` + titlebar button + dispatcher wired into `deliveryProFormaTimeline`. Walkthrough at [cloudnimbusllc.com/mf/auto-schedule-walkthrough](https://cloudnimbusllc.com/mf/auto-schedule-walkthrough).
+- **Auto-Schedule modal** (#779) — two-stage Gantt auto-schedule. Stage 1 collects scope (all visible / project subtree), anchor date, direction (forward/backward), lock policy ("Treat manually-edited starts as Must Start On"), working calendar (7-day vs M-F), hours/day, and leveling algorithm (Serial priority / Parallel forward-pack / None). Stage 2 renders a per-task delta checklist tagged Schedule / Leveling / Both with critical-path flag, violations, and resource-conflict panels. **Run Preview** is pure client-side via `window.NimbusGantt.computeSchedule` + `serialLevel` / `parallelLevel` — no server call. **Apply Selected** pushes each row into the gantt's audit-pass `pendingBuffer` (the existing pipeline since #749); the existing **Submit** button drains via `commitGanttPatches`. New LWC `deliveryGanttAutoScheduleModal` + titlebar button + dispatcher wired into `deliveryProFormaTimeline`. A walkthrough lives on the web prototype.
 - **TZ regression fix** (#780) — `testScanDateStampedEvenWhenNoneFired` now compares against GMT date after the GMT-stamp change in #778.
 - **Runtime audit bug closeout** (#778) — 7 runtime bugs: SOQL fan-out, silent catches, TZ slip, ORDER BY gaps.
 - **Namespace-safe LWC nav** (#777) — `[WorkItem__c]` vs `[delivery__WorkItem__c]` resolved at runtime via package-namespace detection.
@@ -50,7 +50,7 @@ Per-PR detail lives in the GitHub PR descriptions; the themes that shipped in th
 - **Forecast alerts + child rollup wiring** (#773, #775) — FlexiPage placement for forecast/velocity LWCs + pills + audit chain + child-WI rollup test fix.
 - **Depth-charge recursive cross-org probe** (#769, #772) — follow-on to #760: receiver handler + `WorkItemId__c` in `buildRootSegment` SELECT.
 - **Forecast burn-up + projection (Phase 3)** (#768) — velocity-based burn-up + projected completion charts on the deliveryHubWorkspace.
-- **Monthly hours LWC (Phase 2A)** (#767) — `deliveryProjectMonthlyHours` LWC + analytics controller, the Jose-friendly per-project view.
+- **Monthly hours LWC (Phase 2A)** (#767) — `deliveryProjectMonthlyHours` LWC + analytics controller, the PM-friendly per-project view.
 - **NG 0.190.2 / 0.191.0 bundle bumps** (#765) — visibility sweep + core bundle bump that exports `AutoSchedulePlugin` from `core/index.ts` (the one-line gap surfaced in the 5/9 capability audit).
 - **Gantt right-click dep delete** (#766) — `depId` param + optimistic local update on dependency-arrow Delete.
 - **Hard-delete refusal on gantt-critical fields** (#763) — `handleBeforeUpdate` refuses non-null → null transitions on `EstimatedStartDevDate__c`/`EstimatedEndDevDate__c`/`SortOrderNumber__c` to stop the Joe-era WI-vanish recurrence.
@@ -75,7 +75,7 @@ The release cadence accelerated past the per-PR changelog format starting in lat
 - **Health dashboard** (#725, #730) — `deliveryHubHealthDashboard` LWC + admin home placement. Self-assessment + one-click repairs.
 - **Metadata-driven mothership/sync fields** (#726) — `CloudNimbusGlobalSettings__mdt.MothershipEntityNameTxt__c` and `SyncFieldsJsonTxt__c` replace hardcoded brand + field allowlist. Forks become viable.
 - **Custom-object cap recovery** (#727) — deleted `DeliveryTeam__mdt` + `ApprovalStep__mdt` + their orphan service/test classes (37→35). Both were unused frameworks; subscriber upgrades clean up via `destructiveChanges`.
-- **Dashboard hours visibility** (#755) — Jose-friendly matrix report + 2 new tiles + click-to-drill + info-popover. `DashboardCard__mdt` gains `DrillReportTxt__c` / `DrillListViewTxt__c` / `InfoTextTxt__c` so future tiles configure without LWC edits.
+- **Dashboard hours visibility** (#755) — PM-friendly matrix report + 2 new tiles + click-to-drill + info-popover. `DashboardCard__mdt` gains `DrillReportTxt__c` / `DrillListViewTxt__c` / `InfoTextTxt__c` so future tiles configure without LWC edits.
 - **Cross-path GlobalSourceId dedup** (#757) — `DeliverySyncItemIngestor.processInboundItem` pre-INSERT check stops dh-prod CREATE duplicates when the same record arrives via two paths. See [ARCHITECTURE.md § Cross-Path GlobalSourceId Dedup](ARCHITECTURE.md).
 - **Dual-FK Pending queue extension** (#758) — `WorkItemDependency__c` cross-org sync stashes Pending until BOTH parents resolve. Same Pending pattern as the WorkLog race; harder shape.
 - **Soft-delete normalize + isSyncContext relay** (#759) — soft-delete payloads stay soft-deletes across the chain instead of looking like fresh INSERTs; `isSyncContext` survives across chained Queueables.
@@ -150,7 +150,7 @@ Defense-in-depth after a Slack approval handler bug on cloudnimbusllc.com create
 ### Features — Document Actioning + Signatures
 
 #### PR #593 — Phase 5: drawn signature pad (canvas)
-- New `deliverySignaturePad` LWC — HTML5 canvas pad with mouse + touch + Apple Pencil support, ported from mobilization-funding repo with Flow code stripped
+- New `deliverySignaturePad` LWC — HTML5 canvas pad with mouse + touch + Apple Pencil support, ported from a client project with Flow code stripped
 - DocuSign-parity drawn signatures: signer drags in the box, preview renders, signature persists as a ContentVersion attached to the `DocumentAction__c` row
 - `DeliveryDocActionService` accepts `signatureType = 'Image'` with the base64 PNG in `drawnSignature`; normalizes legacy `Drawn` spelling to `Image`
 - Public portal signing LWC wires the pad into the signing modal alongside the existing text-stamp mode
@@ -171,12 +171,12 @@ Defense-in-depth after a Slack approval handler bug on cloudnimbusllc.com create
 - **NOTE**: Fully reverted by PR #596 for the 8 Master-Detail fields. Lookup renames stayed.
 - Original intent: rename 44 fields to enforce type-suffix conventions package-wide
 
-#### PR #589 — Phase 3: public portal signing (Coleman demo)
+#### PR #589 — Phase 3: public portal signing (lease-signing demo)
 - New `deliveryDocumentSignPortal` LWC — guest-context signing UX that loads a document by signer token, shows a consent checkbox, and writes a signature via the text-stamp mode
 - `DeliveryDocActionRestApi` exposes `POST /services/apexrest/sign/<token>` for the portal LWC to post the signature (captures `X-Salesforce-SIP` / `X-Forwarded-For` IP and `User-Agent`)
 - `DeliveryDocApprovalService` auto-transitions `Sent → Awaiting_Signatures` when the document is signed and signing is still incomplete
 - `DeliveryHubGuestUser` permission set widened for the new flow (read on `DocumentAction__c` fields required by the portal, explicit class access for the REST resource)
-- **Coleman demo is fully demoable at the end of this PR** — full lease-signing flow works end-to-end
+- **The lease-signing demo is fully demoable at the end of this PR** — full lease-signing flow works end-to-end
 
 #### PR #586 — Native multi-party document actioning + signatures (Phase 1 + 2)
 - New `DocumentAction__c` object (master-detail child of `DeliveryDocument__c`) holds one record per signer slot with signer name/email, status, signature type, signature data, signer token, prior hash, IP address, user agent, and electronic consent timestamp

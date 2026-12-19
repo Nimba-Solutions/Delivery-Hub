@@ -282,12 +282,12 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
 
     _installFullscreenChromeHide() {
         // Default both embedded and fullscreen modes to chrome-hidden.
-        // Glen's spec: one Timeline tab, opens headerless by default.
+        // Maintainer spec: one Timeline tab, opens headerless by default.
         // A future toggle will let users reveal the SF page header.
         if (document.getElementById('dh-gantt-fs-chrome-hide')) return;
         const style = document.createElement('style');
         style.id = 'dh-gantt-fs-chrome-hide';
-        // Real AppPage/FlexiPage chrome targets (confirmed via Glen's DevTools
+        // Real AppPage/FlexiPage chrome targets (confirmed via DevTools
         // on /lightning/n/Delivery_Gantt_Standalone): app_flexipage-header
         // custom element wrapping div.slds-page-header.header.flexipageHeader.
         // Earlier .forceAppHomePage selectors missed; kept for belt-and-
@@ -800,7 +800,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // Save-path routing is mode-conditional:
             //
             //   Embedded (Delivery_Timeline tab): NG emits legacy onPatch for
-            //     date edits. Glen's 12b6036a probe confirms one POST /aura
+            //     date edits. A 12b6036a probe confirms one POST /aura
             //     fires per drag. _handlePatch → updateWorkItemDates works.
             //
             //   Fullscreen (Standalone FlexiPage + VF Full_Bleed): NG 0.183
@@ -830,7 +830,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // was wired to navigate to the record page in a new tab because
             // the DetailPanel was reported as not opening on the embedded
             // surface — that issue has since been resolved on the bundle
-            // side (NG 0.190.0). Glen's 5/6 feedback: prefers the in-gantt
+            // side (NG 0.190.0). 5/6 maintainer feedback: prefers the in-gantt
             // DetailPanel popover. New-tab record nav is still reachable
             // from the DetailPanel link itself or via right-click → Open.
             onViewportChange: (state) => this._handleViewportChange(state),
@@ -852,7 +852,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             chromeVisibleDefault: !this.chromeHiddenDefault,
             // NG 0.210.0 — pin the "Review & commit" pill to the VIEWPORT (not the
             // bottom of a tall board) so it's always reachable without scrolling.
-            // Glen hit this directly: on the embedded Timeline tab the pill sat
+            // Hit directly in use: on the embedded Timeline tab the pill sat
             // below the fold and was hard to get to. fixed:true keeps it on-screen.
             pendingPill: { fixed: true },
             features: {
@@ -908,7 +908,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // by IIFEApp; this block wires DH-side host callbacks per the
             // integration dispatch (docs/dispatch-context-menu-integration.md
             // in nimbus-gantt repo). Defaults render out of the box; we wire:
-            //   - canvas-empty → onCreateTask (Glen's "right-click empty
+            //   - canvas-empty → onCreateTask (maintainer's "right-click empty
             //     space → new task" ask from 2026-04-30)
             //   - bar → onTaskAction('edit') opens the record page in same
             //     tab; we also override the bar menu via onContextMenu to
@@ -926,17 +926,17 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             },
             // NG 0.197.0+ Pacing subtab config. `data` is DH's authoritative
             // PacingData (set below once getPacing resolves — see _pacingData).
-            // `controls.dollars:false` hides the $ measure (MF runs hours-only;
+            // `controls.dollars:false` hides the $ measure (hours-only clients;
             // the contract gates $ on this flag — dispatch-pacing-view-0195.md).
             // `defaults` left to NG's 0.198 built-in (week + span6) so we don't
             // fight the new default; saved-prefs precedence still wins per user.
             config: {
                 pacing: {
                     data: this._pacingData || undefined,
-                    // 6/11 de-clutter (Glen: the default Pacing view is "overwhelming /
+                    // 6/11 de-clutter (maintainer feedback: the default Pacing view is "overwhelming /
                     // disorienting"): suppress the pill groups that add decisions without
                     // adding demo value, so row 2 collapses to just the Pace dial.
-                    //   measure:false  — MF is hours-only; a one-option Hours/$ group is noise
+                    //   measure:false  — hours-only clients; a one-option Hours/$ group is noise
                     //   mode:false     — Per-period/Cumulative flattening confuses the ramp story
                     //   breakout:false — Cohort/Epic/Owner/Item restructures the whole chart +
                     //                    legend + drill-down on each toggle; off by default until
@@ -950,7 +950,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                     // with the WorkItem id; navigate to the record (same path the gantt
                     // bar/right-click menu uses). Without this the drill-down rows render
                     // but aren't clickable (NG only adds the pointer cursor + click
-                    // handler when onOpenItem is wired) — Glen flagged "can't click into
+                    // handler when onOpenItem is wired) — maintainer flagged "can't click into
                     // any of the actual records" from the forecast drill-down.
                     onOpenItem: (taskId) => this._navigateRecord(taskId),
                 },
@@ -1158,7 +1158,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // Triple-publish so the probe has multiple reading paths that
             // don't all depend on the same LWS/Locker proxy behaving. Each
             // publish target gets its own try/catch — in LWS strict mode on
-            // subscriber orgs (verified on MF-Prod 2026-04-19), globalThis
+            // subscriber orgs (verified on client-prod 2026-04-19), globalThis
             // evaluates to undefined and throws "Cannot set properties of
             // undefined", which in a single-try block aborts the downstream
             // CustomEvent dispatch too. Individual try/catches prevent one
@@ -1328,7 +1328,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
      *   - newParentId: re-parent within the same priority group
      *   - newPriorityGroup: drag across priority lanes (NOW ↔ NEXT ↔ PLANNED)
      * Asymmetric reprioritize ("NEXT → NOW works, NOW → NEXT doesn't") on
-     * MF-Prod traced to this handler ignoring newPriorityGroup — sort updated
+     * client-prod traced to this handler ignoring newPriorityGroup — sort updated
      * on both but lane only changed visually; on refresh items snapped back.
      */
     async _handleItemReorder(arg1, payload) {
@@ -1339,7 +1339,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         // If NG smuggled date info through the reorder callback (happens when
         // the template framework misclassifies a horizontal canvas drag as a
         // row reorder), route to the date-edit Apex instead of corrupting
-        // sortOrder. Confirmed MF-Prod 2026-04-19: users reported "won't let
+        // sortOrder. Confirmed client-prod 2026-04-19: users reported "won't let
         // me move it" when dragging bars horizontally.
         if (startDate || endDate) {
             await updateWorkItemDates({
@@ -1945,7 +1945,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         };
 
         this._cnEditBridge = bridge;
-        // Triple-publish: LWS strict mode (MF-Prod, verified 2026-04-19)
+        // Triple-publish: LWS strict mode (client-prod, verified 2026-04-19)
         // sandboxes `window.*` writes so they're invisible to DevTools —
         // `window.__cnEdit = bridge` lands in a distorted window the user
         // can't reach. Fallbacks:

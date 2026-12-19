@@ -6,9 +6,9 @@
 literal: a client assembles a basket of scoped work, it auto-**sizes** and auto-**sequences**,
 and checkout routes it into the existing delivery pipeline.
 
-> Origin: 2026-06-04/05 MF billing-call arc. Jose/Jared want no-surprises visibility into
+> Origin: 2026-06-04/05 the client billing-call arc. The client's PM and billing contact want no-surprises visibility into
 > hours + what's coming. The cart lets a purchaser say "I want these, in this order" and lets
-> Glen review the basket in a meeting as a ready-to-action proposal.
+> The maintainer review the basket in a meeting as a ready-to-action proposal.
 
 **Scope (locked 2026-06-05):** **one org-wide cart** (not per-client, not per-purchaser,
 not multiple). **Zero new objects.** The cart is a *state* over existing WorkItems.
@@ -45,11 +45,11 @@ No new object, no new cart fields. The cart = WorkItems carrying a client-intent
 The experience is **orthogonal capabilities**, so any client is a *combination*, never a named
 "mode." New client shapes = new flag combinations, **zero new code**.
 
-| Capability     | Mechanism                              | MF        | Self-serve client |
+| Capability     | Mechanism                              | The client        | Self-serve client |
 |----------------|----------------------------------------|-----------|-------------------|
 | `showDollars`  | `EnableCartDollarsDateTime__c` (Settings) | **off** | on                |
 | `checkoutMode` | `CheckoutModeTxt__c` (Approve\|Invoice\|Stripe — Text, validated in Apex) | `Invoice` | `Stripe` |
-| `selfServe`    | `EnableCartSelfServeDateTime__c`       | off (Glen assembles) | on |
+| `selfServe`    | `EnableCartSelfServeDateTime__c`       | off (the maintainer assembles) | on |
 
 > **`checkoutMode` is `CheckoutModeTxt__c` (Text), NOT a Picklist/GVS.** It lives on
 > `DeliveryHubSettings__c`, which is a **Custom Setting** — Custom Settings cannot hold
@@ -65,7 +65,7 @@ surface a user sees — same split as the Home pages (#869/#870).
 Flags are **DateTime stamps + a Text mode, never booleans** (house pattern), so they stay
 queryable/reportable. **Only genuinely new metadata in this whole plan = these ~3 config fields.**
 One Apex resolver returns a `CartExperienceProfile`; both LWCs are a pure function of
-`(cartData, profile)` — MF and a self-serve client run **identical bytes** (same "never fork the
+`(cartData, profile)` — the client and a self-serve client run **identical bytes** (same "never fork the
 renderer" lesson as the gantt + the NG pacing `controls`/`defaults`).
 
 ---
@@ -81,11 +81,11 @@ renderer" lesson as the gantt + the NG pacing `controls`/`defaults`).
 - Timeline impact: call the forecast engine on the cart's lines → "this lands across these months."
 - Reorder (drag priority) → writes `PriorityPk__c`.
 
-### B. `deliveryCartCheckout` (Glen's meeting / review surface) — "review the checkout"
+### B. `deliveryCartCheckout` (the maintainer's meeting / review surface) — "review the checkout"
 - The org-wide basket, auto-**sized** (hrs + $ per profile) and auto-**sequenced**
   (priority + dependency) — recommendations-to-action in order.
 - One control → **checkout**, branching on `checkoutMode`:
-  - `Invoice` (MF) → stamp `Will Do` lines active + generate proposal/agreement via
+  - `Invoice` (the client) → stamp `Will Do` lines active + generate proposal/agreement via
     `DeliveryDocGenerationService` (retainer/fixed-bid/hourly clauses already shipped).
   - `Stripe` (self-serve) → activate + hand off to `DeliveryStripePaymentHandler` (seam).
   - `Approve` → activate + route through the approval rails (seam).
@@ -101,7 +101,7 @@ renderer" lesson as the gantt + the NG pacing `controls`/`defaults`).
 | 3 | `deliveryCartCheckout` LWC (review surface) — sized + sequenced + checkout control | M | reuses forecast engine, DocGen, Stripe, approval |
 | 4 | `deliveryCartBuilder` LWC (add-to-cart) — catalog + freeform + running total | M | reuses Feature cockpit + cascade + quick-request patterns |
 | 5 | FlexiPage placement (cart tab + checkout-review on AdminHome) + info popovers | S | **place on FlexiPages in-package** (lesson #869) |
-| 6 | Apex + Jest tests; profile matrix (MF hours-only vs self-serve $/Stripe) | M | upload-beta-safe (namespaced describe, ≤40-char identifiers, global DTOs) |
+| 6 | Apex + Jest tests; profile matrix (the client hours-only vs self-serve $/Stripe) | M | upload-beta-safe (namespaced describe, ≤40-char identifiers, global DTOs) |
 
 **Order:** 1 → 2 → 3 (review surface first — it's the meeting need and proves sizing/sequencing)
 → 4 → 5 → 6. Steps 3 and 4 parallelize once 2 lands.
@@ -113,7 +113,7 @@ renderer" lesson as the gantt + the NG pacing `controls`/`defaults`).
    only; `Sizing Only` stays in the cart as "priced but not committed."*
 2. **Checkout-review placement** — *Locked: a `Cart` tab (the org's single basket) hosting
    `deliveryCartCheckout` + an "Open cart" summary card on AdminHome.*
-3. **`showDollars` default** — *Locked: off by default org-wide (MF behavior); self-serve orgs
+3. **`showDollars` default** — *Locked: off by default org-wide (the client behavior); self-serve orgs
    opt in.*
 
 ---

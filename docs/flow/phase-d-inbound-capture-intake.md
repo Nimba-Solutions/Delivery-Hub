@@ -12,8 +12,8 @@
 ## 2. USER STEPS
 **Slack:** admin creates Slack app (Incoming Webhook + Event Subscriptions → Request URL `<site>/.../webhook/Slack_Webhook`, subscribe `message.channels`), invites bot, pastes signing secret into `IntegrationProvider.Slack_Webhook.SignatureSecretTxt__c` + stamps `EnabledDateTime__c`, sets `SlackWebhookUrlTxt__c` + `EnableSlackCommentSyncDateTime__c`. End-user types `T-0123 …` → comment appears. **Email:** admin creates Email Service → `DeliveryInboundEmailHandler` + an address; per-user `EnableEmailNotificationsDateTime__c`; user replies to `workitem-T0039@…`. **Sync:** admin connects/approves NetworkEntity; flows automatically. **Public:** user fills web form → `POST /submit` → WI in Backlog/New.
 
-## 3. GENERALIZABLE vs MF-SPECIFIC
-Generalizable: all channels + the webhook substrate (router + `IntegrationProvider__mdt` + `IWebhookEventHandler` — add a provider = 1 CMT row + 1 class; Stripe already ships as a 2nd provider); `DeliveryAutoDiagnoseService` + `DiagnoseRule__mdt` are explicitly generic; `T-NNNN` is the package AutoNumber. MF-specific (config): the daisy-chain topology; `Slack_Webhook`/`Stripe_Webhook` CMT ship with `EnabledDateTime__c`/secret nil (per-org activation); no Email Service ships.
+## 3. GENERALIZABLE vs CLIENT-SPECIFIC
+Generalizable: all channels + the webhook substrate (router + `IntegrationProvider__mdt` + `IWebhookEventHandler` — add a provider = 1 CMT row + 1 class; Stripe already ships as a 2nd provider); `DeliveryAutoDiagnoseService` + `DiagnoseRule__mdt` are explicitly generic; `T-NNNN` is the package AutoNumber. client-specific (config): the daisy-chain topology; `Slack_Webhook`/`Stripe_Webhook` CMT ship with `EnabledDateTime__c`/secret nil (per-org activation); no Email Service ships.
 
 ## 4. GAPS / CAVEATS (honest)
 1. **🟠 Slack fully built + bidirectional but ships OFF** — provider CMT `EnabledDateTime__c`/secret nil; until set, receiver answers 404. Code-complete, config-gated.

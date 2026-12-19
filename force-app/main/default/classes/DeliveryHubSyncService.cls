@@ -118,7 +118,7 @@ global without sharing class DeliveryHubSyncService {
             // permanently have outbound SyncItems carrying that GlobalSourceId.
             // Without a time window every legitimate later inbound for that
             // record gets falsely classified as an echo and silently dropped —
-            // exactly the failure mode that caused multi-day MF-Prod ↔ Nimba
+            // exactly the failure mode that caused multi-day client-prod ↔ Nimba
             // drift before this fix.
             //
             // Real loops complete within seconds (Queueable retries take ~1s).
@@ -173,7 +173,7 @@ global without sharing class DeliveryHubSyncService {
             // 3b. Stamp the sender's inbound timestamp. Historically only the
             // pull-path poller (DeliveryHubPoller) wrote LastInboundSyncDateTime__c,
             // so push-fed orgs displayed a months-stale "last inbound" while pushes
-            // were landing fine (the 2026-04-08 MF-Prod freeze). Best-effort — must
+            // were landing fine (the 2026-04-08 client-prod freeze). Best-effort — must
             // never break the ingest that just succeeded.
             stampSenderInboundTimestamp((String) payload.get('SenderOrgId'), req.headers.get('X-Api-Key'));
 

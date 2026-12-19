@@ -313,7 +313,7 @@ private class DeliveryWorkLogTriggerHandlerTest {
                 Name = 'Acme Corp Prod (T-0001)',
                 EntityTypePk__c = 'Vendor', // NOT Client/Both → parent WorkItem would not push upstream
                 StatusPk__c = 'Active',
-                IntegrationEndpointUrlTxt__c = 'https://mf-prod.example.com'
+                IntegrationEndpointUrlTxt__c = 'https://client-prod.example.com'
             );
             insert vendorTypedClient;
 
@@ -408,7 +408,7 @@ private class DeliveryWorkLogTriggerHandlerTest {
      *              SyncItem ledger row stamped with the ORIGIN GlobalSourceId.
      *              When this org re-emits the WorkLog outbound, the SyncItem and
      *              its payload must carry that ORIGIN gsid — not re-mint to the
-     *              local wl.Id — so the cross-path dedup survives MF → Nimba →
+     *              local wl.Id — so the cross-path dedup survives client → Nimba →
      *              dh-prod. Drives the real trigger path via onAfterInsert.
      */
     @IsTest
@@ -507,22 +507,22 @@ private class DeliveryWorkLogTriggerHandlerTest {
      * @description Regression test for Push-mode WorkLog routing. Pre-fix the
      *              WL handler only emitted Hub-mode (upstream-to-Client)
      *              SyncItems, so an org whose only NetworkEntity edges are
-     *              Vendor entries (e.g. MF-Prod, where Cloud Nimbus is a
+     *              Vendor entries (e.g. client-prod, where Cloud Nimbus is a
      *              Vendor and there are no Client entities) silently dropped
-     *              every WL outbound. Empirically: 9 WLs inserted on MF-Prod
-     *              2026-05-01 produced zero SyncItems → 69.5h had to be
-     *              manually mirrored to dh-prod for the April invoice.
+     *              every WL outbound. Empirically, worklogs inserted on
+     *              client-prod produced zero SyncItems and had to be
+     *              manually mirrored to dh-prod for an invoice.
      *              Post-fix the WL also fans out via active WorkRequest
      *              bridges to Vendor/Both entities with endpoints.
      */
     @IsTest
     static void testWorkLogPushModeViaVendorRoute() {
         System.runAs(testUser) {
-            // Build an isolated MF-Prod-shaped scenario inside the test:
+            // Build an isolated client-prod-shaped scenario inside the test:
             // only a Vendor entity (no Client), parent WI with no
             // ClientNetworkEntityLookup, and an active WorkRequest bridge
             // routing to that Vendor (with endpoint URL). Pre-fix this
-            // produced zero SyncItems on MF-Prod; post-fix one Push-mode
+            // produced zero SyncItems on client-prod; post-fix one Push-mode
             // SyncItem should fire.
             NetworkEntity__c pushVendor = new NetworkEntity__c(
                 Name = 'Push-Mode Vendor',

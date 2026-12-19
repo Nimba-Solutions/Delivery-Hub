@@ -1,7 +1,7 @@
 # Delivery Hub 0.264 — front-end works vs. needs-work (bot context)
 
 **Date:** 2026-06-06 · **Author:** DH repo session (terminal; no browser — live UI testing is Cowork's lane)
-**Purpose:** ground truth for the NG / DH / CN / MF bots on what's wired vs. what still needs work,
+**Purpose:** ground truth for the NG / DH / CN / client-ops bots on what's wired vs. what still needs work,
 so live testing (Cowork) and follow-up builds target the real gaps. Verified against `origin/main`.
 
 ## What 0.264 actually ships
@@ -23,7 +23,7 @@ so live testing (Cowork) and follow-up builds target the real gaps. Verified aga
   title/status/assignee changes, not just dates (was dates-only before).
 - **Checkout Cart** — query/checkout logic verified (activates `Will Do` only); cart is empty until
   items are tagged `ClientIntentionPk__c = Will Do/Sizing Only` (use `deliveryCartBuilder`).
-- **DH-native forecast card** — `getPortfolioPacing` returns real all-scope actuals (verified vs MF: 744.5h total).
+- **DH-native forecast card** — `getPortfolioPacing` returns real all-scope actuals (verified against the client org's totals).
 
 ## 🔲 NEEDS WORK — DH-side wiring of NG capabilities that exist in the bundle but aren't connected
 These are the priority "tell the bots" items. The engine shipped them; **DH hasn't wired the host side yet:**
@@ -53,7 +53,7 @@ These are the priority "tell the bots" items. The engine shipped them; **DH hasn
 ## 🔌 SYNC (operational, not code) — verify before trusting cross-org propagation
 - Rail is real + bidirectional (`DeliveryHubSyncService` push receiver + `DeliveryHubPoller`),
   per-org API-key gated, echo-suppressed. **But it's been paused/frozen operationally** (dh-prod→nimba
-  paused; MF inbound frozen since ~April per memory). Confirm it's live before expecting prod↔nimba↔dh-prod
+  paused; the client inbound frozen since ~April per memory). Confirm it's live before expecting prod↔nimba↔dh-prod
   propagation. Page re-render needs a refresh (data hop ≠ page hop).
 
 ## Division of labor for this testing push
@@ -70,5 +70,5 @@ These are the priority "tell the bots" items. The engine shipped them; **DH hasn
 ## Suggested priority order for the bots
 1. Wire `onAutoSchedule({changes})` → DH audit list (completes review-before-DML for auto-schedule). **DH.**
 2. `getPacing()` serializer + `pacingData` pass-through (NG pacing subtab shows real DH numbers). **DH, then NG re-cut if needed.**
-3. Confirm sync rail is live + the prod↔nimba on/off switch behaves. **MF/ops.**
+3. Confirm sync rail is live + the prod↔nimba on/off switch behaves. **Client/ops.**
 4. Cart seams (Stripe/Approve) + the gather/wired toggle. **DH.**

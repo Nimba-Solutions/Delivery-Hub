@@ -25,7 +25,7 @@ Shipped as first-class UI in PR #686 (`deliveryInvoicePreviewDeferPanel` LWC).
 1. Open the invoice preview viewer.
 2. In the Defer Hours panel, checkbox the specific WorkLogs under dispute.
 3. Pick a milestone date (e.g., 2026-06-15 = expected acceptance).
-4. Enter a reason (e.g., "Jose/Jared pushback — QB integration cohort not accepted until acceptance test passes").
+4. Enter a reason (e.g., "the client's PM and billing contact pushback — QB integration cohort not accepted until acceptance test passes").
 5. Click Defer → selected WorkLogs:
    - `StatusPk__c` flipped from `Approved` to `Draft`
    - `WorkDescriptionTxt__c` prepended with `[DEFERRED to 2026-06-15]`

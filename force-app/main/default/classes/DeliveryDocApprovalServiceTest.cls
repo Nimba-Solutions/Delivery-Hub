@@ -86,7 +86,7 @@ private class DeliveryDocApprovalServiceTest {
     static void testDisputeDocument() {
         System.runAs(testUser) {
             DeliveryDocument__c doc = getDoc();
-            String disputeReason = 'Hours are incorrect for MF-699';
+            String disputeReason = 'Hours are incorrect for WI-699';
 
             Test.startTest();
             Map<String, Object> result = DeliveryDocApprovalService.disputeDocumentByToken(
