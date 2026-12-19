@@ -1120,7 +1120,7 @@ global with sharing class DeliveryHoursAnalyticsController {
         ];
         // 0.269 — LEAF-ONLY counting. A WorkItem that is the PARENT of another in-scope item
         // is a CONTAINER whose EstimatedHoursNumber__c is a planning rollup of its children
-        // (verified on client-prod: RR-ENGINE-PARENT 200h == its children RR-ENG-1/2/3 = 80+70+50).
+        // (seen on a live org: a 200h parent == its three children = 80+70+50).
         // Counting BOTH the parent and its children double-counts the same work, inflating
         // estimate / remaining / forecast above the real total (the Pacing-2,640h-vs-board-
         // 1,460h credibility gap). So estimate, remaining, and the schedule-based spread count

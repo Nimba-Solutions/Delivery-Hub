@@ -1196,7 +1196,7 @@ private class DeliveryHoursAnalyticsControllerTest {
     @IsTest
     static void testLeafOnlyExcludesParentRollupEstimate() {
         // Container parent (200h) whose three leaf children sum to the same 200h — the
-        // live client-prod RR-ENGINE-PARENT shape. Counting both = 400h double-count.
+        // parent/children shape seen on a live org. Counting both = 400h double-count.
         Date start = Date.today().toStartOfMonth().addMonths(1);
         Date spanEnd = start.addMonths(2).addDays(-1);
         WorkItem__c parent = insertWi('RollupParent', 200, start, spanEnd, null);

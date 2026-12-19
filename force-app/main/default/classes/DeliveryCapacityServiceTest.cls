@@ -61,7 +61,7 @@ private class DeliveryCapacityServiceTest {
     @IsTest
     static void testTeamPoolRowSeedShape() {
         System.runAs(testUser) {
-            // The packaged MF-Prod seed: one team-pool row, 1000 h/mo (from the
+            // A single team-pool row, 1000 h/mo (the
             // TeamPool convention "Delivery Team|Development|1000").
             DeliveryCapacityService.capacityRowsOverride =
                 new List<DeveloperCapacity__mdt>{ teamRow(1000, 'Software_Delivery') };

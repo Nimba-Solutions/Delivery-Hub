@@ -193,7 +193,7 @@ private class DeliveryVelocityServiceTest {
         // Setup data: 2 completed items this week over an 8-week window → avg
         // velocity 0.25 items/wk; 3 remaining. Pure history would project
         // ceil(3 / 0.25) = 12 weeks out (the "2028"-style explosion in miniature).
-        // With the seeded 1000 h/mo team capacity and 20h average estimates, the
+        // With a 1000 h/mo team capacity and 20h average estimates, the
         // capacity-implied throughput (230.77 / 20 ≈ 11.54 items/wk) floors the
         // denominator → the backlog lands in 1 week, reconciled with the Forecast tab.
         estimateActiveItems(20);

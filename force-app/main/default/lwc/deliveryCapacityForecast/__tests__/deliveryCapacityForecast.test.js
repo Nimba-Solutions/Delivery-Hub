@@ -17,7 +17,7 @@ import DeliveryCapacityForecast from "c/deliveryCapacityForecast";
 import getForecastItems from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHoursAnalyticsController.getForecastItems";
 import getTeamCapacity from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryCapacityService.getTeamCapacity";
 
-// A configured CMT-derived TeamCapacity (the MF-Prod seed shape: one team-pool
+// A configured CMT-derived TeamCapacity (a single team-pool
 // row of 1000 h/mo → 6 dev-equivalents of ~166.67 h/mo each).
 function configuredCapacity(overrides = {}) {
     return {
