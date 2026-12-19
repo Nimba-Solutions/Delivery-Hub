@@ -17,7 +17,7 @@ Two orgs: **child** = `DHchild2` scratch org (non-namespaced, `<scratch-username
 | **Forward** (child→mothership) | DHchild2 | "FORWARD-PATH-PROOF child to mothership" | dh-prod as **T-1089** | outbound SyncItem → **PUSH** (HTTP POST to mothership Site) → `Synced` |
 | **Return** (mothership→child) | dh-prod | "RETURN-PATH-PROOF cross-org pull test" (T-1087) | DHchild2 as **T-0000** | mothership stages SyncItem → child **PULLS** via poller |
 
-Yesterday (2026-07-11) the child's handshake also created NetworkEntity `a02fj00000jTStdAAG`
+Yesterday (2026-07-11) the child's handshake also created a NetworkEntity record
 ("DHchild2 Probe Child") in dh-prod — proving the connection/identity leg.
 
 **Nothing was hand-patched.** Each record was created by the real engine and moved by the real

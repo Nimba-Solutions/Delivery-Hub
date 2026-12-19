@@ -191,7 +191,7 @@ Mirrors `DeliverySlackService.postCommentBatch` Block Kit shape that just shippe
 
 *SLA Breach (1)*
 • T-0142 — Compliance gate review · 3 days breached · stage: In Review · @owner
-  https://nimba.lightning.force.com/.../WorkItem__c/0XX/view
+  https://<your-org>.lightning.force.com/.../WorkItem__c/0XX/view
 
 *At Risk in <48h (2)*
 • T-0167 — Cashflow report · 1 day to deadline · stage: Testing · @developer
