@@ -43,7 +43,7 @@
         // VF inline script ended up with `c:`, breaking Full_Bleed in MF-Prod).
         //
         // Detect namespace at runtime. On namespaced VF the subdomain carries
-        // the namespace (e.g. `mobilizationfunding123--delivery.vf.force.com`),
+        // the namespace (e.g. `mydomain--delivery.vf.force.com`),
         // while the /apex/ path does NOT have the `delivery__` prefix. On
         // scratch (`...--c.scratch.vf.force.com`) the subdomain shows `--c`.
         // Hostname-first detection is reliable for both — pathname fallback

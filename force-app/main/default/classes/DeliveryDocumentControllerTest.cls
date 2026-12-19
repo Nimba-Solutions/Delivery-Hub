@@ -543,7 +543,7 @@ private class DeliveryDocumentControllerTest {
         System.runAs(testUser) {
             NetworkEntity__c entity = getEntity();
             // Set contact email so the method has a recipient
-            entity.ContactEmailTxt__c = 'danny@atlarge.com';
+            entity.ContactEmailTxt__c = 'contact@example.com';
             update entity;
 
             Id docId = generateTestDocument(entity.Id);
@@ -558,7 +558,7 @@ private class DeliveryDocumentControllerTest {
             Test.stopTest();
 
             System.assertEquals(true, result.get('success'), 'Should return success');
-            System.assertEquals('danny@atlarge.com', result.get('recipientEmail'), 'Should fall back to entity email');
+            System.assertEquals('contact@example.com', result.get('recipientEmail'), 'Should fall back to entity email');
 
             doc = [SELECT StatusPk__c, SentDateTime__c, DueDateDate__c FROM DeliveryDocument__c WHERE Id = :docId];
             System.assertEquals('Sent', doc.StatusPk__c, 'Status should be Sent after email');
