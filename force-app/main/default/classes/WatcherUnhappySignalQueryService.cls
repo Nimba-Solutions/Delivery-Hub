@@ -8,7 +8,7 @@
  *
  *              Deferred because: requires NLP / signal-design + customer-
  *              language baseline. Easy to get wrong (false-positive flags
- *              Glen ignores → erodes signal-to-noise). Wait until we've
+ *              the maintainer ignores → erodes signal-to-noise). Wait until we've
  *              baselined what an "unhappy" comment looks like.
  *
  *              v1 shim: empty class + EnableWatcherUnhappySignalDateTime__c

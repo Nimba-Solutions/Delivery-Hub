@@ -388,7 +388,7 @@ global with sharing class DeliveryHoursAnalyticsController {
     /**
      * @description The DH-declared stacked-forecast tier definitions, in stack order, in
      *              NG's PacingSegment shape. Colors/style match NG's PACING_SEGMENT_DEFAULTS
-     *              (and the MF prototype: committed green / predicted blue / ready amber-
+     *              (and the web prototype: committed green / predicted blue / ready amber-
      *              dotted) so the legend, palette, and tier-grouped drill-down render
      *              identically whether DH feeds segments or NG falls back to its preview.
      *              toPacingData only advertises the tiers that actually carry hours.
@@ -934,7 +934,7 @@ global with sharing class DeliveryHoursAnalyticsController {
      *              so the curve extends to the right beyond scheduled work.
      *              Sourced per-org from DeliveryHubSettings__c.RecurringHoursPerMonthNumber__c
      *              (a MONTHLY rate), scaled here to the requested bucket. Default/blank/<=0 =
-     *              tier off (prod unchanged until an org sets it) — so MF can set ~69 without
+     *              tier off (prod unchanged until an org sets it) — so one org can set ~69 without
      *              injecting phantom recurring work into other subscriber orgs' forecasts.
      * @param bucketSize 'week' | 'month' | 'quarter' — the period the hours are scaled to.
      * @return Recurring hours per forecast period (0 = tier off).
@@ -1043,7 +1043,7 @@ global with sharing class DeliveryHoursAnalyticsController {
      *              showCompleted=false). Before this gate, the BFS pulled in
      *              EVERY child regardless of activation/template state, so the
      *              forecast's active-item universe drifted ABOVE the board count
-     *              (e.g. 99 in Pacing vs 95 on the board on MF prod) — the extra
+     *              (e.g. 99 in Pacing vs 95 on the board on client-prod) — the extra
      *              records were non-activated / template descendants the board
      *              never shows. The number the forecast totals + the consumer's
      *              activeItems count are derived from must equal the client-
@@ -1120,7 +1120,7 @@ global with sharing class DeliveryHoursAnalyticsController {
         ];
         // 0.269 — LEAF-ONLY counting. A WorkItem that is the PARENT of another in-scope item
         // is a CONTAINER whose EstimatedHoursNumber__c is a planning rollup of its children
-        // (verified on MF-Prod: RR-ENGINE-PARENT 200h == its children RR-ENG-1/2/3 = 80+70+50).
+        // (verified on client-prod: RR-ENGINE-PARENT 200h == its children RR-ENG-1/2/3 = 80+70+50).
         // Counting BOTH the parent and its children double-counts the same work, inflating
         // estimate / remaining / forecast above the real total (the Pacing-2,640h-vs-board-
         // 1,460h credibility gap). So estimate, remaining, and the schedule-based spread count

@@ -30,15 +30,15 @@ function sampleItems() {
             title: "Confirm Thursday trigger owner",
             status: "Active",
             stage: "Backlog",
-            epic: "MF Check-in",
-            ownerName: "Glen Bradford",
+            epic: "Client Check-in",
+            ownerName: "Alex Rivera",
             dueDate: dateOnlyDaysFromNow(-2),
-            externalPageUrl: "https://example.com/mf/standup",
+            externalPageUrl: "https://example.com/client/standup",
             lastModified: isoDaysFromNow(-1),
             stageEntered: isoDaysFromNow(-3),
             createdDate: isoDaysFromNow(-5),
-            lastCommentBody: "Jose thinks it is his",
-            lastCommentAuthor: "Glen",
+            lastCommentBody: "Sam thinks it is his",
+            lastCommentAuthor: "Alex",
             lastCommentDate: isoDaysFromNow(-1)
         },
         {
@@ -101,14 +101,14 @@ describe("c-delivery-huddle", () => {
         const text = element.shadowRoot.textContent;
         expect(text).toContain("T-0001");
         expect(text).toContain("Confirm Thursday trigger owner");
-        expect(text).toContain("Glen · 1d ago: Jose thinks it is his");
+        expect(text).toContain("Alex · 1d ago: Sam thinks it is his");
         expect(text).toContain("No comments yet");
 
         const headings = Array.from(
             element.shadowRoot.querySelectorAll(".slds-text-heading_small")
         ).map((h) => h.textContent);
         expect(headings.length).toBe(2);
-        expect(headings[0]).toContain("MF Check-in");
+        expect(headings[0]).toContain("Client Check-in");
         expect(headings[1]).toContain("Ungrouped");
 
         // Overdue badge on item one; Stale badge on item two even though its
@@ -146,7 +146,7 @@ describe("c-delivery-huddle", () => {
         titleInput.value = "New huddle capture";
         titleInput.dispatchEvent(new CustomEvent("change"));
         const epicInput = findInputByLabel(element, "Epic / group");
-        epicInput.value = "MF Check-in";
+        epicInput.value = "Client Check-in";
         epicInput.dispatchEvent(new CustomEvent("change"));
         await flushPromises();
 
@@ -157,7 +157,7 @@ describe("c-delivery-huddle", () => {
         expect(quickAddItem).toHaveBeenCalledWith({
             title: "New huddle capture",
             dueDate: null,
-            epic: "MF Check-in",
+            epic: "Client Check-in",
             externalPageUrl: null
         });
     });

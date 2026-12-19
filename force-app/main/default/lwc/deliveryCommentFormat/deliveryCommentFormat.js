@@ -6,13 +6,13 @@
  *               That field is declared type Html (Rich Text Area), and Salesforce
  *               entity-encodes content characters on save. So the stored value is
  *               ALWAYS html, arriving in one of two shapes:
- *                 (a) real markup   — "<p><b>Shipped.</b> Jose&#39;s call.</p>"
- *                 (b) plain prose   — "Jose&#39;s call.\n\nNext up:" (no tags,
+ *                 (a) real markup   — "<p><b>Shipped.</b> Sam&#39;s call.</p>"
+ *                 (b) plain prose   — "Sam&#39;s call.\n\nNext up:" (no tags,
  *                                      newlines intact, quotes still encoded)
- *               Roughly 3/4 of MF-Prod comments are shape (a), the rest (b).
+ *               Roughly 3/4 of production comments are shape (a), the rest (b).
  *
  *               Rendering either shape as plain text prints the markup literally —
- *               that is the bug this module exists to fix (Jose, 2026-08-12:
+ *               that is the bug this module exists to fix (client report, 2026-08-12:
  *               "the text doesn't take special characters like apostrophes").
  *
  *               toRichText()  feeds lightning-formatted-rich-text, which decodes

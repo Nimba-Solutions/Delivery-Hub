@@ -15,7 +15,7 @@ private class DeliveryHuddleControllerTest {
         WorkItem__c open = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EpicTxt__c' => 'Risk Framework',
             'SLATargetDate__c' => Date.today().addDays(3),
-            'ExternalPageUrl__c' => 'https://example.com/mf/standup'
+            'ExternalPageUrl__c' => 'https://example.com/client/standup'
         });
         WorkItem__c closed = TestDataFactory.createWorkItem(new Map<String, Object>{
             'StatusPk__c' => 'Done',
@@ -54,7 +54,7 @@ private class DeliveryHuddleControllerTest {
         System.assertNotEquals(null, openDto, 'Open item DTO expected');
         System.assertEquals('Risk Framework', openDto.epic, 'Epic should round-trip');
         System.assertEquals(Date.today().addDays(3), openDto.dueDate, 'Due date should round-trip');
-        System.assertEquals('https://example.com/mf/standup', openDto.externalPageUrl,
+        System.assertEquals('https://example.com/client/standup', openDto.externalPageUrl,
             'External page URL should round-trip');
         System.assertNotEquals(null, openDto.createdDate,
             'CreatedDate must be populated — the client stale math falls back to it');
@@ -90,7 +90,7 @@ private class DeliveryHuddleControllerTest {
         Id wiId = DeliveryHuddleController.quickAddItem(
             '  Huddle capture: confirm Thursday trigger owner  ',
             Date.today().addDays(2),
-            'MF Check-in',
+            'Client Check-in',
             'https://example.com/dispatches/call-extract'
         );
         Test.stopTest();
@@ -108,7 +108,7 @@ private class DeliveryHuddleControllerTest {
         System.assertEquals('New', wi.StatusPk__c, 'Quick-add lands as intake (New)');
         System.assertEquals(Date.today().addDays(2), wi.SLATargetDate__c,
             'Due date should persist');
-        System.assertEquals('MF Check-in', wi.EpicTxt__c, 'Epic should persist');
+        System.assertEquals('Client Check-in', wi.EpicTxt__c, 'Epic should persist');
         System.assertEquals('https://example.com/dispatches/call-extract',
             wi.ExternalPageUrl__c, 'External URL should persist');
     }

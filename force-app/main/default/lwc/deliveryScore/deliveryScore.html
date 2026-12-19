@@ -4,7 +4,7 @@
 
         <!-- Empty state — no client/entity context (e.g. on a record page
              whose record is not linked to a NetworkEntity). Prevents the
-             "Loading score" infinite-spinner regression that hit MF prod on
+             "Loading score" infinite-spinner regression that hit client-prod on
              WorkItem record pages without an explicit entityId. -->
         <template lwc:if={showNoContext}>
             <div class="slds-p-around_medium slds-text-align_center">

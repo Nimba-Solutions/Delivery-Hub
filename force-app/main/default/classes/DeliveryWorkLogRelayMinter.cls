@@ -62,10 +62,10 @@ public without sharing class DeliveryWorkLogRelayMinter {
         // (lines 86-104) so WorkLog outbound also fans out via active
         // WorkRequest connections to Vendor/Both entities. Pre-fix the WL
         // handler ONLY did Hub mode — orgs whose WI parent had no Client
-        // entry (e.g. MF-Prod, where the only NetworkEntity is Cloud Nimbus
-        // as a Vendor) silently dropped every WorkLog outbound. Empirically:
-        // MF-Prod 9 WLs inserted 2026-05-01 → zero SyncItems → 69.5h had
-        // to be manually mirrored to dh-prod for the April invoice.
+        // entry (e.g. a client-prod org whose only NetworkEntity is Cloud Nimbus
+        // as a Vendor) silently dropped every WorkLog outbound. Empirically,
+        // worklogs inserted on client-prod produced zero SyncItems and had
+        // to be manually mirrored to dh-prod for an invoice.
         Map<Id, List<WorkRequest__c>> pushRoutes = new Map<Id, List<WorkRequest__c>>();
         for (WorkRequest__c req : [
             SELECT Id, WorkItemId__c, RemoteWorkItemIdTxt__c
@@ -114,7 +114,7 @@ public without sharing class DeliveryWorkLogRelayMinter {
             // Inherit the ORIGIN GlobalSourceId if this WorkLog arrived via an
             // inbound relay; otherwise this org is the birthplace and the id
             // is minted from the local record. Without inheritance the origin
-            // id is re-minted at every MF → Nimba → dh-prod hop, killing the
+            // id is re-minted at every client → Nimba → dh-prod hop, killing the
             // cross-path dedup on the receiver and duplicating invoice hours.
             String gsid = recordToGlobalSource.containsKey(wl.Id)
                 ? recordToGlobalSource.get(wl.Id)
