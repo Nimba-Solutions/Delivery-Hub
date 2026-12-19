@@ -1,6 +1,6 @@
 # Delivery Hub — Architecture Overhaul Roadmap
 
-> **Owner:** David (architecture overhaul lane). **Drafted:** 2026-07-13.
+> **Owner:** The collaborator (architecture overhaul lane). **Drafted:** 2026-07-13.
 > **Relationship to the ship team:** the feature team is driving the current build to a finish line on `main`. This overhaul runs *alongside* it, behind seams and flags, and never freezes their work. See the assessment in `docs/mental-model.md` for the current-state diagrams.
 
 ---

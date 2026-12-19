@@ -1,6 +1,6 @@
 # `deliveryhub_sync` connector — SPEC ONLY
 
-**Status: specification. DO NOT BUILD YET.** The live connector and anything engine/Phase-0-side are gated on the Bingham call (engine decision: Claude Agent SDK + API key, *not* subscription-headless). This doc exists so the Phase-0 session can start from a defined contract, not a blank page.
+**Status: specification. DO NOT BUILD YET.** The live connector and anything engine/Phase-0-side are gated on the collaborator call (engine decision: Claude Agent SDK + API key, *not* subscription-headless). This doc exists so the Phase-0 session can start from a defined contract, not a blank page.
 
 ## Purpose
 
@@ -58,7 +58,7 @@ Tenant/account context (`ClientNetworkEntityLookup__r.Name`) maps to whatever ji
 
 ## Sequence (do NOT implement now)
 
-1. **[gated: Bingham call]** Commit the engine (Agent SDK + API key) and stand up the Phase-0 host.
+1. **[gated: collaborator call]** Commit the engine (Agent SDK + API key) and stand up the Phase-0 host.
 2. Read CaseOps `jira_sync` to lock the **exact** manifest envelope + key names.
 3. Implement `deliveryhub_sync` as the thin reader above against the `nimba` sandbox.
 4. Push one work item end-to-end through the existing CaseOps pipeline (read prod → fix sandbox → draft) to prove parity.

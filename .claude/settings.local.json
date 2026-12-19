@@ -8,11 +8,9 @@
       "Bash(node:*)",
       "Bash(ls:*)",
       "Bash(wc:*)",
-      "Bash(cd /c/Projects/Delivery-Hub && git push 2>&1)",
       "WebSearch",
       "Bash(python:*)",
-      "Bash(git diff:*)",
-      "Bash(cd /c/Projects/Delivery-Hub && git add .claude/settings.local.json && git commit -m \"$\\(cat <<'EOF'\nchore: clean up stale allowed-commands in Claude local settings\n\nRemove old branch-specific git push entries and the stale commit\ncommand that contained old flexipage names in its message body.\n\nCo-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>\nEOF\n\\)\" && git push 2>&1)"
+      "Bash(git diff:*)"
     ]
   }
 }

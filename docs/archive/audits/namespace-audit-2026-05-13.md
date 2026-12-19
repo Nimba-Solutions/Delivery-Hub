@@ -11,11 +11,11 @@ Branch scanned: `fix/lwc-namespace-workitem-refs` (7 files in flight; their targ
 
 ## Executive summary
 
-1. **`deliveryWorkItemRefiner.html` lines 57, 58, 63, 67** ship unnamespaced `field-name=` attributes inside the *same* `lightning-record-edit-form` you're already fixing on line 18. The object fix alone won't unblock save on MF-Prod — the field bindings throw too. **Add these to the same PR.**
+1. **`deliveryWorkItemRefiner.html` lines 57, 58, 63, 67** ship unnamespaced `field-name=` attributes inside the *same* `lightning-record-edit-form` you're already fixing on line 18. The object fix alone won't unblock save on client-prod — the field bindings throw too. **Add these to the same PR.**
 2. **`deliveryWorkItemActionCenter.js` lines 119, 127, 136, 144** hand string `apiName` values (`'ClientPreApprovedHoursNumber__c'`, etc.) to a `<lightning-input-field field-name={field.apiName}>` rendered inside a record-edit-form. Same failure class as #1 — these flow through `field.apiName` into the binding the .html fix touches.
 3. **`DeliveryEscalationNotifService.cls:184`** and **`DeliveryWorkItemCommentTriggerHandler.cls:73`** query `CustomNotificationType WHERE DeveloperName = 'Delivery_Hub_Alert'`. The notification type ships in the package so subscriber orgs see `delivery__Delivery_Hub_Alert`. Result: bell notifications silently return zero rows and skip the send. No exception, just no notification — exactly the kind of silent regression that hides for weeks.
-4. **`DeliveryHubDashboardController.cls:586`** and **`DeliverySyncDismissalService.cls:223`** query `PermissionSetGroup.DeveloperName = 'DeliveryHubAdmin'`. Same class as #3 — both PSGs (`DeliveryHubAdmin`, `DeliveryHubUser`) are packaged. The dashboard's `isAdminUser()` returns false for every subscriber admin, hiding admin UI. Confirm on MF-Prod whether PSG DeveloperName is namespace-prefixed on install (Glen has hit this before — pull one PSG record from MF-Prod via Tooling API to confirm).
-5. **FlexiPage `DeliveryWorkItemAdmin.flexipage-meta.xml`** has three `<value>WorkItem__c.Id</value>` parent-field references and three `Requests__r` / `Sync_Items__r` relationship names. Salesforce normally namespaces these at install for `lst:dynamicRelatedList`, but spot-checking on MF-Prod is cheap and worthwhile given category-3/4 risk is already real.
+4. **`DeliveryHubDashboardController.cls:586`** and **`DeliverySyncDismissalService.cls:223`** query `PermissionSetGroup.DeveloperName = 'DeliveryHubAdmin'`. Same class as #3 — both PSGs (`DeliveryHubAdmin`, `DeliveryHubUser`) are packaged. The dashboard's `isAdminUser()` returns false for every subscriber admin, hiding admin UI. Confirm on client-prod whether PSG DeveloperName is namespace-prefixed on install (the maintainer has hit this before — pull one PSG record from client-prod via Tooling API to confirm).
+5. **FlexiPage `DeliveryWorkItemAdmin.flexipage-meta.xml`** has three `<value>WorkItem__c.Id</value>` parent-field references and three `Requests__r` / `Sync_Items__r` relationship names. Salesforce normally namespaces these at install for `lst:dynamicRelatedList`, but spot-checking on client-prod is cheap and worthwhile given category-3/4 risk is already real.
 
 ## Confirmed bugs (will fail on subscriber org)
 
@@ -96,7 +96,7 @@ or use a `LIKE` on the suffix:
 ```apex
 WHERE DeveloperName LIKE '%Delivery_Hub_Alert'
 ```
-Validate either way with a packaged-context smoke test on MF-Prod. This is the same shape as the `@salesforce/schema` import pattern — the platform knows the package namespace, the query string doesn't.
+Validate either way with a packaged-context smoke test on client-prod. This is the same shape as the `@salesforce/schema` import pattern — the platform knows the package namespace, the query string doesn't.
 
 ### Bug 4 — `PermissionSetGroup.DeveloperName = 'DeliveryHubAdmin'` literal
 
@@ -113,7 +113,7 @@ return ![
 
 `force-app/main/default/classes/DeliverySyncDismissalService.cls:223` — identical filter.
 
-Both PSGs (`DeliveryHubAdmin.permissionsetgroup-meta.xml`, `DeliveryHubUser.permissionsetgroup-meta.xml`) are packaged. PSG DeveloperName behavior on subscriber: typically not namespace-prefixed (Salesforce treats PSG DeveloperName like PermissionSet — no prefix) — **but this needs MF-Prod confirmation** since this controller drives admin-only UI on the dashboard.
+Both PSGs (`DeliveryHubAdmin.permissionsetgroup-meta.xml`, `DeliveryHubUser.permissionsetgroup-meta.xml`) are packaged. PSG DeveloperName behavior on subscriber: typically not namespace-prefixed (Salesforce treats PSG DeveloperName like PermissionSet — no prefix) — **but this needs client-prod confirmation** since this controller drives admin-only UI on the dashboard.
 
 **Fix (defensive, costs ~10ms):**
 ```apex
@@ -121,7 +121,7 @@ AND (PermissionSetGroup.DeveloperName = 'DeliveryHubAdmin'
      OR PermissionSetGroup.DeveloperName = 'delivery__DeliveryHubAdmin')
 ```
 
-**Verification step:** `cci org shell MF-Prod` →
+**Verification step:** `cci org shell client-prod` →
 ```
 SELECT DeveloperName, NamespacePrefix FROM PermissionSetGroup WHERE DeveloperName LIKE '%DeliveryHub%'
 ```
@@ -143,7 +143,7 @@ Also in `DeliveryDocumentRecordPage.flexipage-meta.xml:882-886` and `DeliveryNet
 
 **Why suspicious:** FlexiPage metadata normally gets auto-namespaced by the Metadata API on package install, so `WorkItem__c.Id` materializes as `delivery__WorkItem__c.Id` on subscriber. That's the documented Salesforce behavior. **But** the `DeliveryWorkItemAdmin.flexipage-meta.xml:221` value (`WorkItem__c.ClientNetworkEntityLookup__c`) is non-Id, and the related-list `relationshipName` (`Requests__r`, `Sync_Items__r`) doesn't carry a `__c` suffix — those are the cases where install-time namespace normalization sometimes misses.
 
-**Action:** Pull one of these record pages on MF-Prod, open the related list, click any record — if it renders without error, you're safe. If the dynamic related list shows "Cannot find relationship" or similar, that's the bug.
+**Action:** Pull one of these record pages on client-prod, open the related list, click any record — if it renders without error, you're safe. If the dynamic related list shows "Cannot find relationship" or similar, that's the bug.
 
 ### `<object>X__c</object>` in `*.js-meta.xml` `targetConfigs`
 

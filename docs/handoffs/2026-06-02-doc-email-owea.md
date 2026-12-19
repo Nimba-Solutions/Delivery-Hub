@@ -7,7 +7,7 @@
 `DeliveryDocEmailService` sends DeliveryDocuments (invoices) as the **running user**, so in any org where that user's email domain isn't a verified sender, the send throws `INSUFFICIENT_ACCESS_OR_READONLY … domain isn't verified`. Fix: add a configurable **From Org-Wide Email Address** (`DeliveryHubSettings__c.DocumentFromOrgWideEmailTxt__c`) and call `email.setOrgWideEmailAddressId(...)` before send, falling back to the running user when unset. One field + one code block + one test. Operational verification of the OWEA is the org-owner's step.
 
 ## Symptom
-Sending a `DeliveryDocument__c` (e.g. the monthly At Large invoice) from dh-prod fails:
+Sending a `DeliveryDocument__c` (e.g. the monthly client invoice) from dh-prod fails:
 ```
 SendEmail failed. First exception on row 0; first error: INSUFFICIENT_ACCESS_OR_READONLY,
 We can't send your email because your email address domain isn't verified.
@@ -19,7 +19,7 @@ We can't send your email because your email address domain isn't verified.
 (It already reads `DeliveryHubSettings__c.DocumentCcEmailTxt__c` for CC at L64 — same pattern should drive the From.)
 
 ## Fix — send from a configurable verified OWEA
-1. Add a field to `DeliveryHubSettings__c`: **`DocumentFromOrgWideEmailTxt__c`** (Text) — the OWEA address to send documents from (e.g. `glen@cloudnimbusllc.com`).
+1. Add a field to `DeliveryHubSettings__c`: **`DocumentFromOrgWideEmailTxt__c`** (Text) — the OWEA address to send documents from (e.g. `admin@example.com`).
 2. In `DeliveryDocEmailService`, before `Messaging.sendEmail(...)`:
 ```apex
 DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
@@ -35,7 +35,7 @@ if (settings != null && String.isNotBlank(settings.DocumentFromOrgWideEmailTxt__
 Fall back to the running user if unset/not found (current behavior).
 
 ## Prereqs in the subscriber org (operational, not code)
-- The OWEA must **exist and be VERIFIED**. In dh-prod, `glen@cloudnimbusllc.com` OWEA was created 2026-06-02 (`0D2fj00000040flCAA`) — Glen must click the verification email.
+- The OWEA must **exist and be VERIFIED**. In dh-prod, `admin@example.com` OWEA was created 2026-06-02 — the maintainer must click the verification email.
 - For best deliverability, DKIM/domain-verify `cloudnimbusllc.com` in the org (Setup → Email → Deliverability / Domain). Per-address OWEA verification may suffice for sending; domain verification improves inbox placement.
 - Confirm Email Deliverability "Access to Send Email" = **All email** (not System only).
 
@@ -52,7 +52,7 @@ Fall back to the running user if unset/not found (current behavior).
     <length>255</length>
     <required>false</required>
     <description>Verified Org-Wide Email Address to send DeliveryDocuments (invoices/quotes) FROM. If blank, sends as the running user. The address must exist and be verified in the org.</description>
-    <inlineHelpText>e.g. glen@cloudnimbusllc.com — must be a verified Org-Wide Email Address in this org.</inlineHelpText>
+    <inlineHelpText>e.g. admin@example.com — must be a verified Org-Wide Email Address in this org.</inlineHelpText>
 </CustomField>
 ```
 
@@ -83,18 +83,18 @@ if (settings != null && String.isNotBlank(settings.DocumentFromOrgWideEmailTxt__
 - `setOrgWideEmailAddressId` overrides the From; `setReplyTo` is untouched (replies still go where currently configured). Confirm that's desired, or also set ReplyTo to the OWEA.
 
 ## Operational checklist (subscriber org, after install)
-1. Verify the OWEA: Setup → Org-Wide Addresses → `glen@cloudnimbusllc.com` → click the verification link Salesforce emailed (created in dh-prod 2026-06-02, `0D2fj00000040flCAA`).
-2. Set `DeliveryHubSettings__c.DocumentFromOrgWideEmailTxt__c = glen@cloudnimbusllc.com` (org default).
+1. Verify the OWEA: Setup → Org-Wide Addresses → `admin@example.com` → click the verification link Salesforce emailed (created in dh-prod 2026-06-02).
+2. Set `DeliveryHubSettings__c.DocumentFromOrgWideEmailTxt__c = admin@example.com` (org default).
 3. Confirm Setup → Deliverability → Access to Send Email = **All email**.
 4. (Recommended) DKIM/domain-verify `cloudnimbusllc.com` for inbox deliverability.
-5. Send a DeliveryDocument → confirm From = glen@cloudnimbusllc.com and status flips to Sent.
+5. Send a DeliveryDocument → confirm From = admin@example.com and status flips to Sent.
 
 ## Done when (acceptance)
 - [ ] `DocumentFromOrgWideEmailTxt__c` field added to `DeliveryHubSettings__c` and packaged.
 - [ ] `DeliveryDocEmailService` sets `setOrgWideEmailAddressId` from that setting when present; falls back to running user when blank/unmatched.
 - [ ] `DeliveryDocEmailServiceTest` covers both branches (configured-OWEA path guarded; blank/unmatched fallback) and passes.
-- [ ] New beta/release version cut; install key handed to Glen.
-- [ ] (Subscriber/dh-prod, by Glen) OWEA verified + setting populated → a test DeliveryDocument sends from glen@cloudnimbusllc.com and flips to Sent.
+- [ ] New beta/release version cut; install key handed to the maintainer.
+- [ ] (Subscriber/dh-prod, by the maintainer) OWEA verified + setting populated → a test DeliveryDocument sends from admin@example.com and flips to Sent.
 
 ## Files
 - `force-app/main/default/classes/DeliveryDocEmailService.cls` (L60–86)
@@ -102,5 +102,5 @@ if (settings != null && String.isNotBlank(settings.DocumentFromOrgWideEmailTxt__
 - `DeliveryHubSettings__c` → new field `DocumentFromOrgWideEmailTxt__c`
 
 ## Note
-The invoice itself is correct and unblocked — **DOC-000017** (At Large, May, **236.5h / $21,285**, Draft) is generated in dh-prod. This handoff only concerns sending it *from* `glen@cloudnimbusllc.com` via the in-app button. Until shipped, the invoice PDF can be downloaded from the record and sent manually, then the doc marked Sent.
+The invoice itself is correct and unblocked — the May client invoice (Draft) is generated in dh-prod. This handoff only concerns sending it *from* `admin@example.com` via the in-app button. Until shipped, the invoice PDF can be downloaded from the record and sent manually, then the doc marked Sent.
 
