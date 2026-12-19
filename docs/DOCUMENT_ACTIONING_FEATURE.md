@@ -177,7 +177,7 @@ Files to create:
 ## Phase 5 — Canvas pad signature type
 
 Files created:
-- `lwc/deliverySignaturePad/` — HTML5 canvas pad, ported from `mobilization-funding-githubrepo` with Flow code stripped
+- `lwc/deliverySignaturePad/` — HTML5 canvas pad, ported from a client project repo with Flow code stripped
 - Mouse + touch + Apple Pencil input; base64 PNG export; placed inside the signing modal alongside the text-stamp mode
 
 ## Phase A — Canvas REST API extension (PR #597)

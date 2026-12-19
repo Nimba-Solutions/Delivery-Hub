@@ -150,7 +150,7 @@ Defense-in-depth after a Slack approval handler bug on cloudnimbusllc.com create
 ### Features — Document Actioning + Signatures
 
 #### PR #593 — Phase 5: drawn signature pad (canvas)
-- New `deliverySignaturePad` LWC — HTML5 canvas pad with mouse + touch + Apple Pencil support, ported from mobilization-funding repo with Flow code stripped
+- New `deliverySignaturePad` LWC — HTML5 canvas pad with mouse + touch + Apple Pencil support, ported from a client project with Flow code stripped
 - DocuSign-parity drawn signatures: signer drags in the box, preview renders, signature persists as a ContentVersion attached to the `DocumentAction__c` row
 - `DeliveryDocActionService` accepts `signatureType = 'Image'` with the base64 PNG in `drawnSignature`; normalizes legacy `Drawn` spelling to `Image`
 - Public portal signing LWC wires the pad into the signing modal alongside the existing text-stamp mode

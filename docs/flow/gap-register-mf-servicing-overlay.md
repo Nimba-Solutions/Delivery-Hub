@@ -1,5 +1,5 @@
 # Gap Register — the MF client-servicing overlay
-> **Provenance:** distilled from a grounded 4-agent code audit run from the *seat of actually servicing MF* (Mobilization Funding), cross-checked against MF-Prod with DH `0.288.0.1` installed, 2026-06-18. Source artifact: `Mobilization-Funding-Claude/handoffs/dh-end-to-end-client-servicing-map-0618.md`.
+> **Provenance:** distilled from a grounded 4-agent code audit run from the *seat of actually servicing a client*, cross-checked against MF-Prod with DH `0.288.0.1` installed, 2026-06-18. Source artifact: a private client-servicing map (not in this repo).
 >
 > **Why this doc exists:** phases A–H were written from the package code. This overlay is the *lived-experience* check — it grades each capability by **whether MF could actually use it, and why not**, and flags where the phase docs have **no coverage or under-state a gap**. Several findings below are explicitly undocumented in A–H; this register is where they land until folded into each phase.
 >

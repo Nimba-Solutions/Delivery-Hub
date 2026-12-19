@@ -23,7 +23,7 @@
 | Surface | URL | Role | Drivable |
 |---|---|---|---|
 | cloudnimbus v12 | `cloudnimbusllc.com/mf/delivery-timeline-v12` | Web mount, **git-backed proForma (13 demo items)** — NOT live SF, NOT on the sync rail | ✅ fully (best interaction surface) |
-| MF Production | `mobilizationfunding123.lightning.force.com/.../DeliveryTimelineStandalone.app` | The live system of record (95 sched / 138 total) | ✅ renders + readable (SF LWS: DOM read OK, screenshots freeze under load) |
+| MF Production | `<client-org>.lightning.force.com/.../DeliveryTimelineStandalone.app` | The live system of record (95 sched / 138 total) | ✅ renders + readable (SF LWS: DOM read OK, screenshots freeze under load) |
 | MF Nimba (sandbox) | `…--nimba.sandbox…` | Staging org (109 sched / 158 total) | ✅ renders + readable |
 | Dev org | `orgfarm-…develop…` | Developer sandbox (103 items) | ✅ renders |
 

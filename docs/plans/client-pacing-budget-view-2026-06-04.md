@@ -1,7 +1,7 @@
 # Client Pacing & Budget View — Gap Analysis + Build Plan
 
 **Date:** 2026-06-04
-**Trigger:** MF | AtLarge Billing Sync call (6/4). Jose Santiago (Mobilization Funding) wants
+**Trigger:** client billing sync call (6/4). The client's operations lead wants
 to manage spend against a budget with no surprises. Glen: "this is an actual user story…
 this should be a canned report/dashboard/ui for Delivery Hub frankly."
 **Direction locked by Glen:** View first, emails second. One metadata structure that supports
