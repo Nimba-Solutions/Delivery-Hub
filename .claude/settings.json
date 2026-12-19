@@ -54,11 +54,11 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "CMD=$(echo \"$CLAUDE_TOOL_INPUT\" | jq -r '.command // empty'); if echo \"$CMD\" | grep -qE 'git[[:space:]]+push.*(\\bmain\\b|\\bmaster\\b)'; then echo 'BLOCKED: pushing to main/master requires explicit human approval' >&2; exit 2; fi"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-push-main.js\""
           }
         ]
       }

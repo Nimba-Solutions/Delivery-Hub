@@ -3,7 +3,7 @@
  * @license      BSL 1.1 - See LICENSE.md
  * @description  Tests for DeliveryLegacyFieldFiller. Written to pass in BOTH kinds of org: CI/dev
  *               orgs (no legacy fields exist, fill() must be a no-op) and subscriber orgs such as
- *               MF-Prod (deprecated required legacy fields exist and must be back-filled).
+ *               client-prod (deprecated required legacy fields exist and must be back-filled).
  * @author Cloud Nimbus LLC
  */
 @IsTest

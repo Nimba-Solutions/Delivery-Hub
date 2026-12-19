@@ -19,7 +19,7 @@
 
 ## B. Needs a product decision (defect vs. design — don't auto-fix)
 
-| ID | Item | Evidence | Question for Glen |
+| ID | Item | Evidence | Question for the maintainer |
 |---|---|---|---|
 | **B12** | **Forecast slider input source** — the buyer capacity slider (`DeliveryHoursAnalyticsController`) reads `RecurringHoursPerMonthNumber__c` from settings; it has **zero references to `TeamPoolTxt__c`**. | Code inspection | Is `TeamPoolTxt__c` *supposed* to feed the slider (→ bug), or is settings-driven the intended source and TeamPool is for a different surface (→ design)? Cowork flagged both readings. **Decide before building.** |
 
@@ -69,7 +69,7 @@ Characterized from `DeliveryDocGenerationService` + `DeliveryDocDeferralService`
 1. ~~**T6 inbound ContentVersion ingest**~~ — ✅ root-caused + fix pushed (`fix/inbound-contentversion-orphan-redispatch`, PR pending CI). **Follow-ups (separate, smaller):** (a) inbound **Failed** ContentVersion rows aren't retried — `requeueFailedItems` is Outbound-only, so a fetcher that fails (e.g. keys-blank, transient 5xx) is not re-dispatched even with retries remaining; extend the new sweep or the retry engine to cover inbound files. (b) wire `ApiKeyTxt__c`/`HmacSecretTxt__c` + the `/fileBytes` Site endpoint on the scratch peers so the file actually round-trips (env/config, not code).
 2. **Missing-billable detector / stale-invoice health card** (🟡 T11) — small DH-BUILD, high client value.
 3. **F7 capture-path `WorkItemId__c` cleanup** (🟡 tech-debt).
-4. **B12** — only after Glen's bug-vs-design call on the slider source.
+4. **B12** — only after the maintainer's bug-vs-design call on the slider source.
 
 ---
 *Updated 2026-06-23 overnight. Confirmed defect list: 2 fixed + merged (#932/#933), 1 open (T6), 1 tech-debt (F7). T11 refined to a scoped DH-BUILD. Everything else green or belief-corrected.*

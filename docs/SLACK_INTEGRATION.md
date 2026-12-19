@@ -9,7 +9,7 @@ Two-way bridge between WorkItemComment__c records and a Slack channel. Operator 
 
 ## Production Activation Runbook
 
-Use this section to flip the feature on for the first time on a production org (dh-prod, nimba, or MF-Prod). Default is OFF in every org. Order matters: do the Slack-side config first, then the Salesforce-side flip. ~20 minutes if you have admin access to both sides.
+Use this section to flip the feature on for the first time on a production org (dh-prod, nimba, or client-prod). Default is OFF in every org. Order matters: do the Slack-side config first, then the Salesforce-side flip. ~20 minutes if you have admin access to both sides.
 
 ### Step 1 — Create the Slack app
 
@@ -27,7 +27,7 @@ Use this section to flip the feature on for the first time on a production org (
 
 1. In the left nav, **Event Subscriptions** → toggle **Enable Events** ON.
 2. **Request URL** — paste the org's Slack-facing endpoint:
-   - dh-prod / nimba / MF-Prod (installed-package orgs): `<your-site-url>/services/apexrest/delivery/deliveryhub/v1/webhook/Slack_Webhook`
+   - dh-prod / nimba / client-prod (installed-package orgs): `<your-site-url>/services/apexrest/delivery/deliveryhub/v1/webhook/Slack_Webhook`
    - scratch / unmanaged dev orgs: `<your-site-url>/services/apexrest/deliveryhub/v1/webhook/Slack_Webhook` (no `delivery/` namespace segment)
    - `<your-site-url>` is the Salesforce Site URL — see Step 4 if you haven't set one up yet.
    - **You won't be able to save this until Step 4 + Step 5 are done.** Slack POSTs a `challenge` payload to verify the URL — the receiver echoes it back automatically, but only if the Site Guest User has Apex access to `DeliveryWebhookReceiverApi` (granted by the `Delivery Hub Guest User` permission set) AND the `Slack_Webhook` IntegrationProvider record has `EnabledDateTime__c` populated.
@@ -60,7 +60,7 @@ The signing secret is a SECRET — paste it directly into Setup, never into sour
 Subscriber orgs: prefix custom-setting fields with `delivery__` because the managed package owns them. Paste into **Setup → Developer Console → Debug → Open Execute Anonymous Window**, replace the webhook URL, and run:
 
 ```apex
-// Run on the target org (dh-prod / nimba / MF-Prod).
+// Run on the target org (dh-prod / nimba / client-prod).
 // Replace the URL with the one you copied in Step 2.
 delivery__DeliveryHubSettings__c s = delivery__DeliveryHubSettings__c.getOrgDefaults();
 s.delivery__SlackWebhookUrlTxt__c = '[REPLACE WITH SLACK WEBHOOK URL]';

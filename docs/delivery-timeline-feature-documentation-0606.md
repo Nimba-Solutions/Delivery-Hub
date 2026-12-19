@@ -1,8 +1,8 @@
 # Delivery Hub — Timeline & Forecast: Feature Documentation
 
-**What this is:** the "backend-of-the-application" reference for the Delivery Timeline + Pacing/Forecast — every feature, how it works, what you should expect to see, and what actually happens on the live install today. Built from a live click-through of all surfaces on **2026-06-06** after the **0.265.0.1** install (forecast feed) landed on MF prod.
+**What this is:** the "backend-of-the-application" reference for the Delivery Timeline + Pacing/Forecast — every feature, how it works, what you should expect to see, and what actually happens on the live install today. Built from a live click-through of all surfaces on **2026-06-06** after the **0.265.0.1** install (forecast feed) landed on client-prod.
 
-**Audience:** Glen + the NG / DH / CN Claude Code agents. Each finding is tagged with its owner so the right session picks it up.
+**Audience:** the maintainer + the NG / DH / CN Claude Code agents. Each finding is tagged with its owner so the right session picks it up.
 
 ---
 
@@ -22,9 +22,9 @@
 
 | Surface | URL | Role | Drivable |
 |---|---|---|---|
-| cloudnimbus v12 | `cloudnimbusllc.com/mf/delivery-timeline-v12` | Web mount, **git-backed proForma (13 demo items)** — NOT live SF, NOT on the sync rail | ✅ fully (best interaction surface) |
-| MF Production | `mobilizationfunding123.lightning.force.com/.../DeliveryTimelineStandalone.app` | The live system of record (95 sched / 138 total) | ✅ renders + readable (SF LWS: DOM read OK, screenshots freeze under load) |
-| MF Nimba (sandbox) | `…--nimba.sandbox…` | Staging org (109 sched / 158 total) | ✅ renders + readable |
+| cloudnimbus v12 | The web prototype | Web mount, **git-backed proForma (13 demo items)** — NOT live SF, NOT on the sync rail | ✅ fully (best interaction surface) |
+| client production | `<client-org>.lightning.force.com/.../DeliveryTimelineStandalone.app` | The live system of record (95 sched / 138 total) | ✅ renders + readable (SF LWS: DOM read OK, screenshots freeze under load) |
+| Nimba (sandbox) | `…--nimba.sandbox…` | Staging org (109 sched / 158 total) | ✅ renders + readable |
 | Dev org | `orgfarm-…develop…` | Developer sandbox (103 items) | ✅ renders |
 
 **Bundle note:** the live v12 mount tested is bundle **`f99d990`** (NG **0.199.0**). NG's **0.199.1** (core `68953c51` / app `c4122a88`) — which fixes the Month/Quarter + Views-dropdown bugs below — was **NOT yet deployed** to any live surface at test time. Where a bug is marked ⏳, the fix exists but hasn't been re-copied/installed yet.
@@ -39,9 +39,9 @@
 
 **Expected:** all in-range items render as bars with correct lane, color, dates, and budget label; today-line at the current date.
 
-**Actual:** ✅ **Works.** MF prod renders 95 scheduled / 1,429h / 8.4 months of real items; v12 renders its 13 demo items. Console clean (only standard SF platform warnings). Budget overruns show correctly (e.g. TX duplicate cleanup 192%, CF Session 183% on prod).
+**Actual:** ✅ **Works.** client-prod renders its full set of scheduled real items; v12 renders its 13 demo items. Console clean (only standard SF platform warnings). Budget overruns show correctly (e.g. items at 192% and 183% of budget on prod).
 
-`[SCREENSHOT: MF prod Gantt — 95 scheduled · 1,429h · 8.4 mo; NOW/NEXT/HOLD lanes; today-line ~Jun 6; bars with budget % labels; [sync]-tagged items in HOLD.]`
+`[SCREENSHOT: client-prod Gantt — all scheduled items; NOW/NEXT/HOLD lanes; today-line ~Jun 6; bars with budget % labels; [sync]-tagged items in HOLD.]`
 
 **Owner:** — (no action)
 
@@ -133,7 +133,7 @@
 
 **Expected:** filters change which items show; grouping changes the lane organization.
 
-**Actual:** ⚪ **Unverified on v12** — the controls are clickable but produce no visible change because v12's curated 13-item set is uniform (all active, all one group). **Needs the real 138-item SF orgs to exercise** — re-test on MF prod/nimba where filter/group count-changes are observable.
+**Actual:** ⚪ **Unverified on v12** — the controls are clickable but produce no visible change because v12's curated 13-item set is uniform (all active, all one group). **Needs the real 138-item SF orgs to exercise** — re-test on client-prod/nimba where filter/group count-changes are observable.
 
 `[SCREENSHOT: v12 VIEW filter row (Active/Proposal/Done/Everything) + Group (Priority/Epics) — clickable, no count delta on the uniform demo set.]`
 
@@ -189,7 +189,7 @@
 
 **Expected:** bar moves, dates update.
 
-**Actual:** ◑ **Config-disabled on v12 + automation-resistant.** The v12 mount logs `enableDragReparent=false` and `enableDragBarToReprioritize=false` — so canvas drag-edit is **turned off by configuration** on this mount (not just resisting automation). Where enabled, synthetic drags pan/tooltip instead of moving the bar, so it remains machine-unverified. Decision needed: do we want canvas drag-reschedule enabled in the DH/MF mount? (Reprioritize already works via the Sidebar — §9.)
+**Actual:** ◑ **Config-disabled on v12 + automation-resistant.** The v12 mount logs `enableDragReparent=false` and `enableDragBarToReprioritize=false` — so canvas drag-edit is **turned off by configuration** on this mount (not just resisting automation). Where enabled, synthetic drags pan/tooltip instead of moving the bar, so it remains machine-unverified. Decision needed: do we want canvas drag-reschedule enabled in the DH/client mount? (Reprioritize already works via the Sidebar — §9.)
 
 **Owner:** **DH/CN mount config (enable flags) + human click-through.**
 
@@ -203,13 +203,13 @@
 
 **Actual:** ✅ renders; 🔴 **the data behind it is not forecast-ready, and dupe-detection misses exact dupes.**
 
-- **MF prod:** 138 items · 1,977h sized · **129 needs attention · 39 not sized · 125 no owner** · several over budget (TX cleanup logged 11.5h on a 6h estimate; QuickBooks parent unsized; MF-732 logged 161h vs 12h estimate).
+- **client-prod:** most items flagged **needs attention**, many **not sized** or with **no owner**, several over budget (items logged well past their estimates; one parent item unsized).
 - **Dupe-detection:** reports **"0 dupes"** while `QBAG-PARENT ×2` and `"Can't Save Page Layout Edits" ×3` are visibly present. The detector misses exact/near name matches (inflates the sized-hours total).
 - Stray record `__SCHEMA_PROBE_DELETE_ME__` sitting in prod PROPOSED.
 
-`[SCREENSHOT: MF prod Audit — 138 items · 1,977h · 129 needs attention · 39 not sized · 125 no owner; rows with over-budget reds.]`
+`[SCREENSHOT: client-prod Audit — needs-attention / not-sized / no-owner counts; rows with over-budget reds.]`
 
-**Owner:** **MF/DH data cleanup** (size the 39, assign the 125 owners, true up over-budget estimates, delete the probe record); **NG** for the dupe-detector (0.198.1 claims a fix → confirm on prod once deployed).
+**Owner:** **client/DH data cleanup** (size the 39, assign the 125 owners, true up over-budget estimates, delete the probe record); **NG** for the dupe-detector (0.198.1 claims a fix → confirm on prod once deployed).
 
 ---
 
@@ -229,23 +229,23 @@
 
 **Expected:** on the live SF timeline, subtitle reads **"Actuals · forecast · target"** with DH's real numbers (not "Forecast preview").
 
-**Actual:** ✅ **LIVE on MF Production** (0.265.0.1). Reads **LOGGED 405h · ESTIMATED 1,360h · REMAINING 956h · PACING 30% · 32 active**, subtitle **"Actuals · forecast · target"** — confirmed authoritative, not fallback.
+**Actual:** ✅ **LIVE on client production** (0.265.0.1). Reads the LOGGED / ESTIMATED / REMAINING / PACING / active cards, subtitle **"Actuals · forecast · target"** — confirmed authoritative, not fallback.
 - ⚠️ The "preview" seen on **cloudnimbus v12** is **expected** — v12 has no DH feed (its own 13-item static data). Not a bug; just the wrong surface to judge the forecast on.
 
 ### 12c. Cumulative burn-up
 
 **Actual:** ✅ renders the climbing actuals→projected curve — the "are we tracking to budget / will we go over" view. ⚠️ The budget/target **line** isn't drawn until DH feeds `target`.
 
-### 12d. 🔴 Projected Final is wrong (the number Jose sees)
+### 12d. 🔴 Projected Final is wrong (the number the client PM sees)
 
 **Expected:** Projected-final-at-completion ≈ Logged + Remaining ≈ **1,361h** (= Estimated), and can **never** be below Remaining alone.
 
-**Actual:** 🔴⏳ **PROJECTED FINAL = 543h** on MF prod — **less than Remaining (956h) alone**, which is impossible. Logged (405) + Remaining (956) = 1,361 ✓ internally consistent, but Projected Final is broken.
+**Actual:** 🔴⏳ **PROJECTED FINAL** on client-prod is **less than Remaining alone**, which is impossible. Logged + Remaining is internally consistent, but Projected Final is broken.
 
 - **Root cause:** `applyPortfolioForecast` computes Projected Final as `totalLogged + cumulativeForecast`, where `cumulativeForecast` only sums the **windowed** (±6) periods — so ~818h of out-of-window remaining is dropped. The projection is scoped to the visible horizon instead of total remaining.
 - **Fix:** being built **this session** in the batched-release agent → `totalLogged + total remaining across all in-flight items` (≈ Estimated when on-budget).
 
-`[SCREENSHOT: MF prod Pacing — cards LOGGED 405 / ESTIMATED 1,360 / REMAINING 956 / PROJECTED FINAL 543 / PACING 30% / 32 active; subtitle "Actuals · forecast · target". Projected Final 543 < Remaining 956 = the bug.]`
+`[SCREENSHOT: client-prod Pacing — cards LOGGED / ESTIMATED / REMAINING / PROJECTED FINAL / PACING / active; subtitle "Actuals · forecast · target". Projected Final < Remaining = the bug.]`
 
 **Owner:** **DH (fix in flight this session).**
 
@@ -294,13 +294,13 @@
 
 ---
 
-## 15. Per-client configuration (dollars hidden for MF)
+## 15. Per-client configuration (dollars hidden for the client)
 
 **What it is:** `config.pacing` lets each host tailor the Pacing controls + initial state.
 
-**Expected for MF:** `controls.dollars:false` → no $ measure anywhere.
+**Expected for the client:** `controls.dollars:false` → no $ measure anywhere.
 
-**Actual:** ✅ **Confirmed live** — MF prod Pacing shows hours only, no dollar figures. Per-client config works end-to-end.
+**Actual:** ✅ **Confirmed live** — client-prod Pacing shows hours only, no dollar figures. Per-client config works end-to-end.
 
 **Owner:** — (no action)
 
@@ -311,7 +311,7 @@
 **What it is:** the work items are real `delivery__WorkItem__c` Lightning records, not just timeline rows.
 
 **Actual:** ✅ solid native experience (reviewed on nimba):
-- Standard Work Items tab + list views; New / Import / Change Owner / Assign Label; Maximus-branded MF org alongside full CRM.
+- Standard Work Items tab + list views; New / Import / Change Owner / Assign Label; client-branded org alongside full CRM.
 - Record page: Details + Related tabs, inline-edit on every field, sections for Details / Acceptance Criteria / Steps to Reproduce / Budget & Estimates (Fast Track).
 - Related lists: Work Item Comments, Files.
 
@@ -321,19 +321,19 @@
 - **Developer field blank** → matches the 125-no-owner data gap.
 - 🟡 **LWC debug mode is ON** ("Salesforce is slower in debug mode") — **confirm it's disabled in prod** (perf hit).
 
-**Owner:** **DH/MF — disable debug mode in prod; populate ETA/Developer as part of data cleanup.**
+**Owner:** **DH/client — disable debug mode in prod; populate ETA/Developer as part of data cleanup.**
 
 ---
 
 ## 17. Cross-org sync status
 
-**What it is:** bidirectional HTTP push/poll sync between MF prod ↔ nimba ↔ dh-prod (DeliverySyncItem rail).
+**What it is:** bidirectional HTTP push/poll sync between client-prod ↔ nimba ↔ dh-prod (DeliverySyncItem rail).
 
 **Expected:** new items propagate across orgs (with the predecisional gate holding prod-bound items).
 
 **Actual:** 🔴 **Prod is the isolated/frozen node.** Triangulated across all 3 orgs: the smoke items (NORMAL, PREDECISIONAL, TEST·Bug 2) are present in **both nimba AND dev**, but **absent from prod** — including the NORMAL control that *should* cross. So nimba↔dev sync is moving items, while **prod isn't receiving anything new** (counts: prod 95 < dev 103 < nimba 109). The PREDECISIONAL gate correctly holds for prod.
 
-⚠️ **Important architecture correction:** **cloudnimbus v12 is NOT on the sync rail.** It's a git-backed proForma editor (13 static items); editing it commits to `proFormaPatches.ts` via `/api/pro-forma/submit`, **not** a Salesforce DML. "Create on CN → syncs to MF prod" does not exist. The sync rail is **Salesforce↔Salesforce only.**
+⚠️ **Important architecture correction:** **cloudnimbus v12 is NOT on the sync rail.** It's a git-backed proForma editor (13 static items); editing it commits to `proFormaPatches.ts` via `/api/pro-forma/submit`, **not** a Salesforce DML. "Create on CN → syncs to client-prod" does not exist. The sync rail is **Salesforce↔Salesforce only.**
 
 **Owner:** **DH — investigate prod inbound (the frozen node).**
 
@@ -346,12 +346,12 @@
 | 1 | Month/Quarter zoom → blank canvas | timeline (all) | NG → CN/DH re-copy | ⏳ fixed in 0.199.1, **not deployed** |
 | 2 | Views dropdown clips Save UI | timeline (all) | NG → re-copy | ⏳ fixed in 0.199.1, **not deployed** |
 | 3 | Auto-Schedule blocked on v12 (stale core version string) | v12 | NG version bump → CN | 🔴 open |
-| 4 | Projected Final = 543h (< Remaining) | Pacing (prod) | DH | ⏳ fix in flight this session |
+| 4 | Projected Final < Remaining | Pacing (prod) | DH | ⏳ fix in flight this session |
 | 5 | Pacing count vs board (95 vs 99) | Pacing | DH (PR #879) | ⏳ PR open |
 | 6 | Dupe-detection misses exact dupes | Audit | NG (0.198.1) | ⏳ confirm on prod |
 | 7 | Prod sync node frozen (not receiving) | sync rail | DH | 🔴 open |
-| 8 | Data not forecast-ready (39 unsized / 125 no-owner / over-budget / probe record) | data | MF/DH | 🔴 open |
-| 9 | LWC debug mode ON in prod | prod config | DH/MF | 🔴 open |
+| 8 | Data not forecast-ready (39 unsized / 125 no-owner / over-budget / probe record) | data | client/DH | 🔴 open |
+| 9 | LWC debug mode ON in prod | prod config | DH/client | 🔴 open |
 | 10 | Canvas drag-edit config-disabled | v12 mount | DH/CN config decision | ⚪ by design? |
 
 ---
@@ -366,11 +366,11 @@
 
 ---
 
-## 20. The forecast bottom line (for Jose / the retainer conversation)
+## 20. The forecast bottom line (for the client PM / the retainer conversation)
 
-The forecast **screen is ready and the feed is live** on MF prod (authoritative "Actuals · forecast · target", 405h logged / 1,360h estimated). Two things still make the **number** soft:
+The forecast **screen is ready and the feed is live** on client-prod (authoritative "Actuals · forecast · target"). Two things still make the **number** soft:
 
-1. **Projected Final is miscalculated** (543h, impossibly low) — fix in flight this session.
+1. **Projected Final is miscalculated** (impossibly low) — fix in flight this session.
 2. **Source data is incomplete** — 39 unsized items + estimates below actuals understate the true total until trued up.
 
 **Sequence to a defensible number:** land the Projected-Final fix → true up the 39 unsized + over-budget estimates → set the budget/target line → then the cumulative burn-up becomes the clean "on track / will we go over" view for the client.

@@ -10,12 +10,12 @@
  *
  *               POST body shape:
  *                 {
- *                   "signerName": "Coleman Cameron",
- *                   "signerEmail": "coleman@example.com",
+ *                   "signerName": "Jordan Taylor",
+ *                   "signerEmail": "signer@example.com",
  *                   "consentGiven": true,
  *                   "signatureType": "Image",                       // optional, defaults to "Text"
  *                   "signatureData": "data:image/png;base64,iVBOR…", // base64 PNG when signatureType is Image
- *                   "portalSessionEmail": "coleman@example.com"      // tamper-evident portal session id
+ *                   "portalSessionEmail": "signer@example.com"      // tamper-evident portal session id
  *                 }
  *
  *               GET also supported for clients that need to fetch the document

@@ -1,8 +1,8 @@
 # Code Quality Audit — 2026-05-26
 
 > Source rules: `CLAUDE.md` (project root) + memory feedback files in
-> `~/.claude/projects/C--Projects-Delivery-Hub/memory/feedback_*.md`.
-> Built from the index in `MEMORY.md`. Glen's explicit ask: "do a repo
+> The maintainer's local notes.
+> Built from the index in `MEMORY.md`. The maintainer's explicit ask: "do a repo
 > audit for best practices; make sure we aren't using booleans, etc."
 >
 > Comparison points:
@@ -73,7 +73,7 @@ a mechanical rewrite without design review.
 
 ## Per-rule findings
 
-### 1. Boolean / Checkbox field toggles (Glen's headline ask)
+### 1. Boolean / Checkbox field toggles (the maintainer's headline ask)
 
 **Rule:** "Use DateTime stamps, not Booleans, for feature toggles
 (`EnableXDateTime__c` pattern)" (CLAUDE.md). Forbidden Checkbox per

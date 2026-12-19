@@ -15,13 +15,13 @@ sender ──Outbound──► receiver
                 ◄── Inbound
 ```
 
-The current production mesh: **MF-Prod ↔ Nimba ↔ dh-prod**. Pick a sender + receiver pair and run.
+The current production mesh: **client-prod ↔ Nimba ↔ dh-prod**. Pick a sender + receiver pair and run.
 
 ## Steps
 
 ```bash
 # 1. SENDER — insert tagged records under a routed WorkRequest.
-sf apex run --target-org MF-Prod --file scripts/apex/smoke-cross-org-sender.apex
+sf apex run --target-org client-prod --file scripts/apex/smoke-cross-org-sender.apex
 
 # 2. Wait ~30 seconds for the cross-org dispatcher to land them on the receiver.
 
@@ -30,7 +30,7 @@ sf apex run --target-org nimba --file scripts/apex/smoke-cross-org-receiver.apex
 
 # 4. CLEANUP — once satisfied, remove the SMOKE_ records on the sender.
 #    Receiver-side rows tombstone via the cross-org DELETE flow.
-sf apex run --target-org MF-Prod --file scripts/apex/smoke-cross-org-cleanup.apex
+sf apex run --target-org client-prod --file scripts/apex/smoke-cross-org-cleanup.apex
 ```
 
 ## What each leg proves

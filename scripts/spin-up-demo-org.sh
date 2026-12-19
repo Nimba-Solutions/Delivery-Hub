@@ -12,12 +12,12 @@
 # The reliable path: resolve namespace tokens -> convert to metadata (mdapi)
 # -> deploy with --metadata-dir -> assign permset -> seed.
 #
-# Requires: sf CLI, python, a connected Dev Hub aliased "MF".
+# Requires: sf CLI, python, a connected Dev Hub aliased "devhub".
 # ============================================================================
 set -euo pipefail
 
 ALIAS="${1:-dh-demo}"
-DEVHUB="${DEVHUB:-MF}"
+DEVHUB="${DEVHUB:-devhub}"
 SCRATCH_DEF="orgs/dev.json"
 DAYS=7
 PERMSET="DeliveryHubAdmin_App"

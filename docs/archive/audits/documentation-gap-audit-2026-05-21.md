@@ -73,7 +73,7 @@ Complex state machines without visuals are harder to grok for a new admin or con
 
 ## 8. Stale Docs — none critical
 
-`docs/SUBTRACT_GLEN_ROADMAP_2026-04-24.md` is still useful context; no contradictions with current state. No `*-RESOLVED.md` markers needed.
+The earlier subtract-the-maintainer roadmap (an internal note) is still useful context; no contradictions with current state. No `*-RESOLVED.md` markers needed.
 
 ---
 

@@ -232,7 +232,7 @@ global with sharing class DeliveryDashboardCardController {
             when 'hoursByMonthLast6' {
                 // Bar chart series: each bar = one calendar month, value = sum of hours
                 // logged that month (by WorkDateDate__c — when the work was actually done,
-                // matching what Jose's report uses). Rolling last-6-months window so the
+                // matching what the client PM's report uses). Rolling last-6-months window so the
                 // dashboard tile shows a familiar shape: April | May | June | ... at a glance.
                 Date sixMonthsAgo = Date.today().addMonths(-5).toStartOfMonth();
                 Map<String, Decimal> monthly = new Map<String, Decimal>();

@@ -62,7 +62,7 @@ This is the standard pattern enterprise Salesforce consultancies (Veeva, nCino, 
 Flagged for a future session (especially when DH has more developer capacity or hires help).
 
 Path A would:
-1. Export all row data from the 4 columns on all installed orgs (currently dh-prod, Nimba, MF-Prod — Glen controls all three)
+1. Export all row data from the 4 columns on all installed orgs (currently dh-prod, Nimba, client-prod — the maintainer controls all three)
 2. Destructive change to remove each field from the package
 3. Recreate each field with `<valueSetName>` referencing the appropriate GVS + `<restricted>true</restricted>`
 4. Re-import the exported data

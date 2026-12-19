@@ -21,7 +21,7 @@ public inherited sharing class DeliveryWorkItemCommentTriggerHandler {
         // We explicitly define which fields constitute the "Payload" for a comment to keep it clean.
         // WorkItemId__c is the parent FK — without it the receiver-side ingestor can't
         // resolve which WorkItem to attach the comment to. Caused 6 stuck failures with
-        // REQUIRED_FIELD_MISSING [WorkItemId__c] on MF-Prod (audit 2026-04-30 17:00Z).
+        // REQUIRED_FIELD_MISSING [WorkItemId__c] on client-prod (audit 2026-04-30 17:00Z).
         Set<String> syncFields = new Set<String>{'BodyTxt__c', 'AuthorTxt__c', 'WorkItemId__c'};
 
         // Pass to Engine

@@ -126,7 +126,7 @@ New contributors don't need to edit the changelog as part of a PR. The release-p
 
 | Alias | Purpose |
 |---|---|
-| `MF-Prod` | Internal production for the cross-org sync partner |
+| `client-prod` | Internal production for the cross-org sync partner |
 | `nimba` | Sandbox where invoices are cut |
 | `dh-prod` | Dev hub org (separate from Nimba) |
 

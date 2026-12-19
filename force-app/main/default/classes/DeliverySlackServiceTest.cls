@@ -211,7 +211,7 @@ private class DeliverySlackServiceTest {
         Test.setMock(HttpCalloutMock.class, mock);
         Test.startTest();
         WorkItemComment__c c = new WorkItemComment__c(
-            WorkItemId__c = wi.Id, BodyTxt__c = 'Comment body', AuthorTxt__c = 'Glen'
+            WorkItemId__c = wi.Id, BodyTxt__c = 'Comment body', AuthorTxt__c = 'Alex'
         );
         insert c;
         Test.stopTest();
@@ -230,7 +230,7 @@ private class DeliverySlackServiceTest {
             DeliveryWorkItemTriggerHandler.triggerDisabled = false;
         }
         WorkItemComment__c c = new WorkItemComment__c(
-            WorkItemId__c = wi.Id, BodyTxt__c = 'Body', AuthorTxt__c = 'Glen'
+            WorkItemId__c = wi.Id, BodyTxt__c = 'Body', AuthorTxt__c = 'Alex'
         );
         insert c;
 
