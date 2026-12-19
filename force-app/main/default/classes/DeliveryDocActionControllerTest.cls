@@ -114,7 +114,7 @@ private class DeliveryDocActionControllerTest {
 
             Test.startTest();
             Map<String, Object> result = DeliveryDocActionController.signActionAdmin(
-                firstActionId, signAdminPayload('Glen Bradford', 'glen@cloudnimbusllc.com', true)
+                firstActionId, signAdminPayload('Alex Rivera', 'alex@example.com', true)
             );
             Test.stopTest();
 
@@ -129,8 +129,8 @@ private class DeliveryDocActionControllerTest {
                 FROM DocumentAction__c WHERE Id = :firstActionId LIMIT 1
             ];
             System.assertEquals('Completed', reloaded.StatusPk__c, 'Action should be Completed');
-            System.assertEquals('Glen Bradford', reloaded.SignerNameTxt__c, 'Signer name persisted');
-            System.assert(reloaded.SignatureDataTxt__c.startsWith('Glen Bradford (digitally signed'),
+            System.assertEquals('Alex Rivera', reloaded.SignerNameTxt__c, 'Signer name persisted');
+            System.assert(reloaded.SignatureDataTxt__c.startsWith('Alex Rivera (digitally signed'),
                 'Signature data should be the formatted stamp');
             System.assertNotEquals(null, reloaded.CompletedDateTime__c, 'CompletedDateTime persisted');
             System.assertNotEquals(null, reloaded.ElectronicConsentDateTime__c, 'Consent timestamp persisted');
@@ -146,7 +146,7 @@ private class DeliveryDocActionControllerTest {
 
             Test.startTest();
             try {
-                DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Glen', null, false));
+                DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Alex', null, false));
                 System.assert(false, 'Expected AuraHandledException for missing consent');
             } catch (AuraHandledException e) {
                 // Expected — do not assert on getMessage() per CLAUDE.md
@@ -169,7 +169,7 @@ private class DeliveryDocActionControllerTest {
 
             Test.startTest();
             try {
-                DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Glen', null, true));
+                DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Alex', null, true));
                 System.assert(false, 'Expected AuraHandledException when feature flag is off');
             } catch (AuraHandledException e) {
                 // Expected — do not assert on getMessage() per CLAUDE.md
@@ -215,7 +215,7 @@ private class DeliveryDocActionControllerTest {
             Id firstActionId = getActions(doc.Id)[0].Id;
 
             Test.startTest();
-            DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Glen', null, true));
+            DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Alex', null, true));
             Test.stopTest();
 
             List<ActivityLog__c> logs = [
@@ -238,11 +238,11 @@ private class DeliveryDocActionControllerTest {
             DeliveryDocument__c doc = getDoc();
             Id firstActionId = getActions(doc.Id)[0].Id;
 
-            DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Glen', null, true));
+            DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Alex', null, true));
 
             Test.startTest();
             try {
-                DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Glen Again', null, true));
+                DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Alex Again', null, true));
                 System.assert(false, 'Expected AuraHandledException for double-sign');
             } catch (AuraHandledException e) {
                 // Expected — do not assert on getMessage() per CLAUDE.md
@@ -282,7 +282,7 @@ private class DeliveryDocActionControllerTest {
             NetworkEntity__c entity = [SELECT Id FROM NetworkEntity__c LIMIT 1];
             Id firstActionId = getActions(doc.Id)[0].Id;
 
-            DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Glen', null, true));
+            DeliveryDocActionController.signActionAdmin(firstActionId, signAdminPayload('Alex', null, true));
 
             Test.startTest();
             try {
@@ -299,8 +299,8 @@ private class DeliveryDocActionControllerTest {
     @IsTest
     static void testFormatTextSignatureStamp() {
         Datetime signedAt = Datetime.newInstance(2026, 4, 6, 14, 30, 0);
-        String stamp = DeliveryDocActionService.formatTextSignatureStamp('Coleman Cameron', signedAt);
-        System.assert(stamp.contains('Coleman Cameron'), 'Stamp should include name');
+        String stamp = DeliveryDocActionService.formatTextSignatureStamp('Jordan Taylor', signedAt);
+        System.assert(stamp.contains('Jordan Taylor'), 'Stamp should include name');
         System.assert(stamp.contains('digitally signed'), 'Stamp should include phrase');
         System.assert(stamp.contains('Apr 6, 2026'), 'Stamp should include formatted date');
     }
@@ -326,7 +326,7 @@ private class DeliveryDocActionControllerTest {
             DeliveryDocActionController.signActionAdmin(
                 firstActionId,
                 new Map<String, Object>{
-                    'signerName'     => 'Coleman Cameron',
+                    'signerName'     => 'Jordan Taylor',
                     'consentGiven'   => true,
                     'signatureType'  => 'Image',
                     'drawnSignature' => TINY_PNG_BASE64
@@ -363,7 +363,7 @@ private class DeliveryDocActionControllerTest {
                 DeliveryDocActionController.signActionAdmin(
                     firstActionId,
                     new Map<String, Object>{
-                        'signerName'     => 'Coleman Cameron',
+                        'signerName'     => 'Jordan Taylor',
                         'consentGiven'   => true,
                         'signatureType'  => 'Image'
                         // intentionally omitted: drawnSignature
@@ -453,8 +453,8 @@ private class DeliveryDocActionControllerTest {
             Map<String, Object> result = DeliveryDocActionController.signActionPublic(
                 token,
                 new Map<String, Object>{
-                    'signerName'   => 'Coleman Cameron',
-                    'signerEmail'  => 'coleman@example.com',
+                    'signerName'   => 'Jordan Taylor',
+                    'signerEmail'  => 'signer@example.com',
                     'consentGiven' => true,
                     'userAgent'    => 'Mozilla/5.0 Test'
                 }
@@ -471,7 +471,7 @@ private class DeliveryDocActionControllerTest {
                 WHERE Id = :firstActionId
             ];
             System.assertEquals('Completed', reloaded.StatusPk__c, 'Slot should be Completed');
-            System.assertEquals('Coleman Cameron', reloaded.SignerNameTxt__c, 'Name should persist');
+            System.assertEquals('Jordan Taylor', reloaded.SignerNameTxt__c, 'Name should persist');
             System.assertEquals('Mozilla/5.0 Test', reloaded.UserAgentTxt__c, 'User-agent should persist');
         }
     }
@@ -490,7 +490,7 @@ private class DeliveryDocActionControllerTest {
             DeliveryDocActionController.signActionPublic(
                 token,
                 new Map<String, Object>{
-                    'signerName'   => 'Coleman Cameron',
+                    'signerName'   => 'Jordan Taylor',
                     'consentGiven' => true
                 }
             );
@@ -526,7 +526,7 @@ private class DeliveryDocActionControllerTest {
                 DeliveryDocActionController.signActionPublic(
                     token,
                     new Map<String, Object>{
-                        'signerName'   => 'Coleman',
+                        'signerName'   => 'Jordan',
                         'consentGiven' => false
                     }
                 );
@@ -583,8 +583,8 @@ private class DeliveryDocActionControllerTest {
             req.headers.put('X-Salesforce-SIP', '203.0.113.42');
             req.headers.put('User-Agent', 'curl/8.0 Test');
             req.requestBody = Blob.valueOf(JSON.serialize(new Map<String, Object>{
-                'signerName'   => 'Coleman Cameron',
-                'signerEmail'  => 'coleman@example.com',
+                'signerName'   => 'Jordan Taylor',
+                'signerEmail'  => 'signer@example.com',
                 'consentGiven' => true
             }));
             RestContext.request = req;
@@ -639,12 +639,12 @@ private class DeliveryDocActionControllerTest {
             req.headers.put('X-Salesforce-SIP', '203.0.113.42');
             req.headers.put('User-Agent', 'Mozilla/5.0 Portal');
             req.requestBody = Blob.valueOf(JSON.serialize(new Map<String, Object>{
-                'signerName'         => 'Coleman Cameron',
-                'signerEmail'        => 'coleman@example.com',
+                'signerName'         => 'Jordan Taylor',
+                'signerEmail'        => 'signer@example.com',
                 'consentGiven'       => true,
                 'signatureType'      => 'Image',
                 'signatureData'      => dataUri,
-                'portalSessionEmail' => 'coleman@example.com'
+                'portalSessionEmail' => 'signer@example.com'
             }));
             RestContext.request = req;
             RestContext.response = new RestResponse();
@@ -687,7 +687,7 @@ private class DeliveryDocActionControllerTest {
                     && reloaded.UserAgentTxt__c.contains('Mozilla/5.0 Portal'),
                 'User-agent prefix should still be the original UA');
             System.assert(reloaded.UserAgentTxt__c != null
-                    && reloaded.UserAgentTxt__c.contains('portalSession=coleman@example.com'),
+                    && reloaded.UserAgentTxt__c.contains('portalSession=signer@example.com'),
                 'portalSessionEmail should be embedded in user-agent until a dedicated field exists');
 
             // The persisted ContentVersion should be linked to the parent document

@@ -114,7 +114,7 @@ private class DeliveryDocCertificateServiceTest {
             Id firstActionId = getActions(doc.Id)[0].Id;
 
             Test.startTest();
-            DeliveryDocActionController.signActionAdmin(firstActionId, signPayload('Glen Bradford'));
+            DeliveryDocActionController.signActionAdmin(firstActionId, signPayload('Alex Rivera'));
             Map<String, Object> cert = DeliveryDocCertificateService.buildCertificate(doc.Id);
             Test.stopTest();
 
@@ -126,7 +126,7 @@ private class DeliveryDocCertificateServiceTest {
             System.assertEquals(1, signers.size(),
                 'One completed signer');
             Map<String, Object> first = (Map<String, Object>) signers[0];
-            System.assertEquals('Glen Bradford', first.get('signerName'));
+            System.assertEquals('Alex Rivera', first.get('signerName'));
             System.assertNotEquals(null, first.get('priorHash'),
                 'Phase 4: priorHash should be materialized from the audit log');
             System.assertNotEquals(null, cert.get('chainHead'),

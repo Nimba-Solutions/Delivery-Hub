@@ -21,7 +21,7 @@ global virtual class SignalEntryDTO {
     /** @description Human-readable title — typically `Name — BriefDescription`. */
     @AuraEnabled public String label;
 
-    /** @description One-line detail string (e.g. `3 days breached · stage: In Review · owner Jose`). */
+    /** @description One-line detail string (e.g. `3 days breached · stage: In Review · owner Sam`). */
     @AuraEnabled public String detailLine;
 
     /** @description Optional record-page URL for the Slack action button. May be null. */

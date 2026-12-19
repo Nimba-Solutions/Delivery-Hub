@@ -21,10 +21,10 @@
  *              EventTypePk='Forecast_Risk'.
  *
  *              Persona routing (root-WI-only):
- *              - Primary recipient: WorkItem.OwnerId (when a User; Jose-class PM persona).
+ *              - Primary recipient: WorkItem.OwnerId (when a User; client PM persona).
  *              - CC: WorkItem.DeveloperLookup__c if distinct from owner.
  *              - NEVER ClientNetworkEntityLookup — internal risk doesn't go to clients.
- *              - Glen is no recipient; he sees Project_Health_Pills on Home as the
+ *              - The maintainer is not a recipient; they see Project_Health_Pills on Home as the
  *                pull surface. This service is the transition push.
  *
  *              Re-alert rule (cooldown):

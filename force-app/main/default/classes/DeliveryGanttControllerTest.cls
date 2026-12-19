@@ -961,7 +961,7 @@ private class DeliveryGanttControllerTest {
      * @description Parent row with two children should aggregate hours +
      *              dates from the children. Children's worklog drives the
      *              parent's progress without manual updates — the
-     *              subtract-Glen rollup story.
+     *              subtract-the-maintainer rollup story.
      */
     @IsTest
     static void testProFormaParentRollupAggregatesChildrenHoursAndDates() {
@@ -1367,7 +1367,7 @@ private class DeliveryGanttControllerTest {
     @IsTest
     static void testGetTeamPoolParsesSettingAndSkipsMalformed() {
         DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
-        settings.TeamPoolTxt__c = 'Ana|Lead Dev|80; Bo|SFDC Dev|45.5 ;bad-entry;|NoName|10;Cy|Zero|0';
+        settings.TeamPoolTxt__c = 'Alex|Lead Dev|80; Sam|SFDC Dev|45.5 ;bad-entry;|NoName|10;Cy|Zero|0';
         upsert settings;
 
         Test.startTest();
@@ -1376,7 +1376,7 @@ private class DeliveryGanttControllerTest {
 
         System.assertEquals(2, pool.size(),
             'two well-formed entries parse; malformed, nameless, and zero-hour entries are skipped');
-        System.assertEquals('Ana', pool[0].name, 'name parsed');
+        System.assertEquals('Alex', pool[0].name, 'name parsed');
         System.assertEquals('Lead Dev', pool[0].role, 'role parsed');
         System.assertEquals(80, pool[0].hoursPerMonth, 'hours parsed');
         System.assertEquals(true, pool[0].active, 'members default active');

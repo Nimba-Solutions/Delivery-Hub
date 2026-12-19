@@ -496,7 +496,7 @@ public with sharing class DeliveryDocActionService {
     }
 
     /**
-     * @description Builds the standard text-stamp signature string in the GSU
+     * @description Builds the standard text-stamp signature string in the
      *              AutomatedDocuments format: "<Name> (digitally signed Apr 6, 2026)".
      * @param signerName The printed name to embed.
      * @param signedAt The signing timestamp.

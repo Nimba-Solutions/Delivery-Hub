@@ -33,14 +33,14 @@ private class DeliveryDocumentControllerTest {
         insert vendor;
 
         WorkItem__c item1 = new WorkItem__c(
-            BriefDescriptionTxt__c = 'MF-699 QuickBooks Integration',
+            BriefDescriptionTxt__c = 'WI-699 QuickBooks Integration',
             StageNamePk__c = 'In Development',
             ClientNetworkEntityLookup__c = entity.Id,
             BillableRateCurrency__c = 150,
             EstimatedHoursNumber__c = 100
         );
         WorkItem__c item2 = new WorkItem__c(
-            BriefDescriptionTxt__c = 'MF-726 HubSpot Investigation',
+            BriefDescriptionTxt__c = 'WI-726 HubSpot Investigation',
             StageNamePk__c = 'Ready for Development',
             ClientNetworkEntityLookup__c = entity.Id,
             BillableRateCurrency__c = 150,
@@ -428,7 +428,7 @@ private class DeliveryDocumentControllerTest {
 
             // Create a third work item with NO billable rate (should use entity default of 100)
             WorkItem__c itemNoRate = new WorkItem__c(
-                BriefDescriptionTxt__c = 'MF-800 No Rate Item',
+                BriefDescriptionTxt__c = 'WI-800 No Rate Item',
                 StageNamePk__c = 'In Development',
                 ClientNetworkEntityLookup__c = entity.Id,
                 EstimatedHoursNumber__c = 10
@@ -543,7 +543,7 @@ private class DeliveryDocumentControllerTest {
         System.runAs(testUser) {
             NetworkEntity__c entity = getEntity();
             // Set contact email so the method has a recipient
-            entity.ContactEmailTxt__c = 'danny@atlarge.com';
+            entity.ContactEmailTxt__c = 'contact@example.com';
             update entity;
 
             Id docId = generateTestDocument(entity.Id);
@@ -558,7 +558,7 @@ private class DeliveryDocumentControllerTest {
             Test.stopTest();
 
             System.assertEquals(true, result.get('success'), 'Should return success');
-            System.assertEquals('danny@atlarge.com', result.get('recipientEmail'), 'Should fall back to entity email');
+            System.assertEquals('contact@example.com', result.get('recipientEmail'), 'Should fall back to entity email');
 
             doc = [SELECT StatusPk__c, SentDateTime__c, DueDateDate__c FROM DeliveryDocument__c WHERE Id = :docId];
             System.assertEquals('Sent', doc.StatusPk__c, 'Status should be Sent after email');
@@ -1057,7 +1057,7 @@ private class DeliveryDocumentControllerTest {
 
             Test.startTest();
             Map<String, Object> result = DeliveryDocumentController.disputeDocumentByToken(
-                doc.PublicTokenTxt__c, 'Hours on item MF-699 are incorrect'
+                doc.PublicTokenTxt__c, 'Hours on item WI-699 are incorrect'
             );
             Test.stopTest();
 
@@ -1066,7 +1066,7 @@ private class DeliveryDocumentControllerTest {
                 SELECT StatusPk__c, DisputeReasonTxt__c FROM DeliveryDocument__c WHERE Id = :docId
             ];
             System.assertEquals('Disputed', updated.StatusPk__c, 'Document status should be Disputed');
-            System.assertEquals('Hours on item MF-699 are incorrect', updated.DisputeReasonTxt__c, 'Dispute reason stored');
+            System.assertEquals('Hours on item WI-699 are incorrect', updated.DisputeReasonTxt__c, 'Dispute reason stored');
         }
     }
 

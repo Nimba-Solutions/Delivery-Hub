@@ -2,7 +2,7 @@
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
  * @description  Resolved Checkout Cart experience capabilities for the running org.
- *               The cart UI is a pure function of (cartData, profile): MF and a
+ *               The cart UI is a pure function of (cartData, profile): a managed client and a
  *               self-serve client run identical bytes — only this profile differs.
  *               Capabilities are orthogonal flags resolved from DeliveryHubSettings__c
  *               org defaults (DateTime != null => true; CheckoutModeTxt default 'Invoice'

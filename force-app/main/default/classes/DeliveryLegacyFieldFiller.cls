@@ -9,7 +9,7 @@
  *               ClaimantEmail__c) and the old WorkItemDependency__c Blocked/BlockingWorkItemId__c
  *               lookups were removed from source, but an unlocked-package upgrade does NOT delete
  *               them from a subscriber org: they stay behind as manageableState
- *               "deprecatedEditable" with Required=true (verified in MF-Prod 2026-11-23, and the
+ *               "deprecatedEditable" with Required=true (verified in client-prod 2026-11-23, and the
  *               unpackaged/pre destructive step only runs in CI flows, never on a subscriber).
  *               Every insert that leaves them blank fails with REQUIRED_FIELD_MISSING, in tests
  *               AND in production (Gantt dependency create, bounty claim).

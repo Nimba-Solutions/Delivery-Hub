@@ -15,7 +15,7 @@ private class DeliveryHubPollerTest {
     private static String getNamespace() {
         // Derive the prefix from the package's own SObject type, NOT from the Organization
         // row: Organization.NamespacePrefix is only set in a namespaced packaging/scratch
-        // org. In a subscriber org (e.g. MF-Prod) it is null while the package's fields are
+        // org. In a subscriber org (e.g. client-prod) it is null while the package's fields are
         // still delivery__-prefixed, so an Organization-based prefix silently produces
         // un-prefixed JSON keys that JSON.deserialize drops.
         String fullName = WorkflowEscalationRule__mdt.SObjectType.getDescribe().getName();

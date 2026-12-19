@@ -694,7 +694,7 @@ public class DeliveryWorkItemTriggerHandlerTest {
      *              EstimatedStartDevDate__c / EstimatedEndDevDate__c /
      *              SortOrderNumber__c. These fields gate gantt visibility;
      *              clearing them silently makes WIs vanish from the user's
-     *              view (recurring issue per MF-Claude 5/11 finding).
+     *              view (recurring issue per a 5/11 client-org finding).
      */
     @IsTest
     static void testGanttFieldGuardRefusesEstimatedStartNullOut() {

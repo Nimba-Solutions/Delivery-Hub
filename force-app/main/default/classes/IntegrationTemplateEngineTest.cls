@@ -30,9 +30,9 @@ private class IntegrationTemplateEngineTest {
         String out = IntegrationTemplateEngine.render(
             'user={{user.name}}',
             new Map<String, Object>{
-                'user' => new Map<String, Object>{ 'name' => 'glen' }
+                'user' => new Map<String, Object>{ 'name' => 'alex' }
             });
-        System.assertEquals('user=glen', out);
+        System.assertEquals('user=alex', out);
     }
 
     @IsTest
