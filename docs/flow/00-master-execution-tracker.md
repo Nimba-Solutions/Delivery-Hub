@@ -1,5 +1,5 @@
 # Delivery Hub — Master Execution Tracker
-> **Created:** 2026-06-19 · **Owner lanes:** DH-Claude (package code) · MF-Claude (MF data/config) · Cowork (live verification). **This is the single entry point** on top of the phase docs (A–H), the MF client-servicing overlay, and the build storyline. It exists to let Cowork run **async**: pick a row, verify it on a sandbox/MF-Prod, stamp the result, move on.
+> **Created:** 2026-06-19 · **Owner lanes:** DH-Claude (package code) · client-ops session (client data/config) · Cowork (live verification). **This is the single entry point** on top of the phase docs (A–H), the client-servicing overlay, and the build storyline. It exists to let Cowork run **async**: pick a row, verify it on a sandbox/client-prod, stamp the result, move on.
 >
 > **How to use:** each row is a capability or test-group that expands to detailed Pre→Action→Expected→Verify scenarios in the linked phase §6. Work **top to bottom** (rows are ordered by the build-history fragility ranking — test the spine before the surfaces that ride it). On each row: run it → set **Status** → fill **Confirmed (UTC)** with the datetime you verified → drop an **Evidence** link (screenshot/SOQL/PR) → route any failure to the right lane.
 >
@@ -30,7 +30,7 @@ DH was built **board-first → spine-first → surface-by-surface**. A foundatio
 |---|---|---|---|---|---|---|---|
 | 0.1 | Install + permset auto-assign (zero-touch) | C §1 | 🟡 | ⬜ | | | DH |
 | 0.2 | Status defaults to Active (no invisible WIs) | C/D | ✅? | ⬜ | | | DH |
-| 0.3 | Cron scheduled (`scheduleAll` → 4 triggers) | H/CW-8c #1-2 | 🟡 must-run-per-org | ⬜ | | | MF-config |
+| 0.3 | Cron scheduled (`scheduleAll` → 4 triggers) | H/CW-8c #1-2 | 🟡 must-run-per-org | ⬜ | | | client-config |
 | 0.4 | Board renders / regroup-archive (bulk action?) | overlay TS.4 | 🟡 NEEDS-VERIFY | ⬜ | | | DH+data |
 
 ### TIER 1 — Sync spine (highest residual risk — test deepest)
@@ -54,7 +54,7 @@ DH was built **board-first → spine-first → surface-by-surface**. A foundatio
 | 2.5 | **Date-guard vs nightly ETA-job collision** | overlay TS.1 | 🔴 ships green, CI-blind | ⬜ | | | DH-FIX |
 | 2.6 | Dateless-from-creation WIs invisible, no warning | overlay TS.2 | 🔴 | ⬜ | | | DH |
 
-### TIER 3 — Intake → Estimate → Approve (the loop that never stood up for MF)
+### TIER 3 — Intake → Estimate → Approve (the loop that never stood up for the client)
 | # | Capability | Phase ref | Believed | Status | Confirmed (UTC) | Evidence | Lane |
 |---|---|---|---|---|---|---|---|
 | 3.1 | **No UI to create estimate / submit for approval** | E §4(5), overlay #1 | 🔴 RANKED BLOCKER #1 | ⬜ | | | DH-BUILD |
@@ -63,7 +63,7 @@ DH was built **board-first → spine-first → surface-by-surface**. A foundatio
 | 3.4 | Cart admin-only (no buyer self-serve surface) | H/CW-8a #49-51 | 🟡 selfServe inert | ⬜ | | | DH |
 | 3.5 | Approval queue decide/approve/decline/bulk | E/CW-8c | 🟡 decide-only | ⬜ | | | DH |
 | 3.6 | Auto-approve ≤ threshold within cap | E/CW-8c #17 | 🟡 works-when-fed | ⬜ | | | DH |
-| 3.7 | Approval-cap **enforcement** (flag vs hard-block) | E/CW-8c #48-49 | 🟡 built, OFF | ⬜ | | | MF-config |
+| 3.7 | Approval-cap **enforcement** (flag vs hard-block) | E/CW-8c #48-49 | 🟡 built, OFF | ⬜ | | | client-config |
 
 ### TIER 4 — Deliver / Forecast / Pacing
 | # | Capability | Phase ref | Believed | Status | Confirmed (UTC) | Evidence | Lane |
@@ -74,7 +74,7 @@ DH was built **board-first → spine-first → surface-by-surface**. A foundatio
 | 4.4 | Forecast estimate-based, not velocity | overlay T6.3 | 🔴 | ⬜ | | | DH |
 | 4.5 | Approval re-tiers but does NOT re-scope forecast | H/CW-8c #20 | 🟡 by-design-confusing | ⬜ | | | DH |
 | 4.6 | Closed/historical rear-view (controller-ready, no UI) | overlay T6.4 | 🟡 | ⬜ | | | DH |
-| 4.7 | Forecast-alert sweep (20-WI cap) | H/CW-8b #66-75 | 🟡 OFF/capped | ⬜ | | | MF-config |
+| 4.7 | Forecast-alert sweep (20-WI cap) | H/CW-8b #66-75 | 🟡 OFF/capped | ⬜ | | | client-config |
 
 ### TIER 5 — Invoice / Pay (the #1 money pain)
 | # | Capability | Phase ref | Believed | Status | Confirmed (UTC) | Evidence | Lane |
@@ -84,24 +84,24 @@ DH was built **board-first → spine-first → surface-by-surface**. A foundatio
 | 5.3 | AR/prior-balance excludes Superseded | F, overlay T7.2 | ✅? FIXED at gen | ⬜ | | | DH |
 | 5.4 | Stripe webhook idempotency (chargeId) | F, overlay T8.1 | 🔴 non-idempotent | ⬜ | | | DH |
 | 5.5 | DueDate/aging (unsent + portal-Approved never age) | F, overlay T8.2 | 🔴 holes | ⬜ | | | DH |
-| 5.6 | QuickBooks JE dirty-field gate | overlay T8.3 | ⚫ MF-Prod, not DH pkg · ON HOLD | ⬜ | | | MF-Prod |
+| 5.6 | QuickBooks JE dirty-field gate | overlay T8.3 | ⚫ client-prod, not DH pkg · ON HOLD | ⬜ | | | client-prod |
 
 ### TIER 6 — Inbound channels / onboarding / process / the machine
 | # | Capability | Phase ref | Believed | Status | Confirmed (UTC) | Evidence | Lane |
 |---|---|---|---|---|---|---|---|
-| 6.1 | Slack two-way (ships OFF) | D | 🟡 OFF | ⬜ | | | MF-config |
-| 6.2 | Inbound email (no Email Service in metadata) | D | 🟡 manual setup | ⬜ | | | MF-config |
+| 6.1 | Slack two-way (ships OFF) | D | 🟡 OFF | ⬜ | | | client-config |
+| 6.2 | Inbound email (no Email Service in metadata) | D | 🟡 manual setup | ⬜ | | | client-config |
 | 6.3 | Public submit / portal API intake | D | 🟡 no estimate gate | ⬜ | | | DH |
 | 6.4 | Onboarding → contract → e-sign | A | 🟡 | ⬜ | | | DH |
 | 6.5 | Hash-chain tamper validator | A §4 | 🔴 can't reconcile | ⬜ | | | DH |
 | 6.6 | Non-dev process can RUN (not just display) | B §4 | 🔴 picklist-coupled | ⬜ | | | DH |
-| 6.7 | SEE field-capture ON | G/overlay #2 | 🔴 OFF | ⬜ | | | MF-config |
+| 6.7 | SEE field-capture ON | G/overlay #2 | 🔴 OFF | ⬜ | | | client-config |
 | 6.8 | Auto-diagnose drafts into queue (ships ruleless) | G/overlay | 🔴 0 rules | ⬜ | | | DH+config |
 
 ---
 
 ## Part 3 — Environment / Install DIMENSIONS (the real "what's left" — mostly UNTESTED)
-**This is the gap class Glen flagged.** All ~700 functional cases above test **one** environment: namespaced (`delivery__`), fresh-ish install, the 3 known orgs (MF/nimba/dh-prod), admin profile. The same functionality can behave differently across these **axes** — and almost none are covered today. Each axis multiplies risk, not test count: you re-run the *high-risk* functional rows under each axis, not all 700.
+**This is the gap class the maintainer flagged.** All ~700 functional cases above test **one** environment: namespaced (`delivery__`), fresh-ish install, the 3 known orgs (client-prod/nimba/dh-prod), admin profile. The same functionality can behave differently across these **axes** — and almost none are covered today. Each axis multiplies risk, not test count: you re-run the *high-risk* functional rows under each axis, not all 700.
 
 | Axis | Variants | Covered today? | Why it matters / known signal |
 |---|---|---|---|
@@ -118,20 +118,20 @@ DH was built **board-first → spine-first → surface-by-surface**. A foundatio
 
 ---
 
-## Part 4 — Open gaps / domain-input invitation (Glen + MF-Claude add here)
-The catalog is only as comprehensive as the gaps we've named. Glen's namespace point already added axis D1. **Add candidate gaps below — they become tracker rows or new dimensions:**
+## Part 4 — Open gaps / domain-input invitation (the maintainer + client-ops session add here)
+The catalog is only as comprehensive as the gaps we've named. The maintainer's namespace point already added axis D1. **Add candidate gaps below — they become tracker rows or new dimensions:**
 - _(open)_ white-label / branding per-client (Tier-2 thesis enabler) — is it a dimension or a feature?
 - _(open)_ multi-currency / international clients?
 - _(open)_ data residency / compliance per client?
-- _(open)_ … _(Glen / MF-Claude: append here)_
+- _(open)_ … _(the maintainer / client-ops session: append here)_
 
 ---
 
 ## Part 5 — How Cowork runs this async
-1. **Claim a row** (top-down by tier). Run its scenarios from the linked phase §6 on a **sandbox** (or read-only on MF-Prod).
+1. **Claim a row** (top-down by tier). Run its scenarios from the linked phase §6 on a **sandbox** (or read-only on client-prod).
 2. **Stamp it:** Status + Confirmed (UTC datetime) + Evidence link. A row designed to *prove a gap* (e.g. 3.2 auto-activation) is ✅-confirmed when you've reproduced the gap with evidence — that's a successful test, not a pass of the feature.
-3. **On 🔴/🟡 → route:** DH-code → DH-Claude (PR) · MF-config/data → MF-Claude · DH-BUILD/DH-FIX rows are net-new work, not just verification.
+3. **On 🔴/🟡 → route:** DH-code → DH-Claude (PR) · client-config/data → client-ops session · DH-BUILD/DH-FIX rows are net-new work, not just verification.
 4. **Re-run under dimensions:** once a high-risk row is ✅ in the happy env, re-run it under the relevant D1–D8 axis and stamp separately.
 5. **"Done" = ** all Tier rows ✅ in happy env **+** high-risk rows ✅ under D1–D8 **+** the DH-BUILD/DH-FIX rows shipped. Only then does "confirming it works" fully simplify the operator's life — and even then, the autonomy payoff is client-dependent (see overlay §0.5, the adoption ceiling).
 
-**Source docs:** `phase-a..h-*.md` (functional scenarios) · `gap-register-mf-servicing-overlay.md` (client-servicing gaps + Tn.x) · this tracker (order + status). Render target: these become DH docs as native web pages (replacing cloudnimbus/mf stand-ins) — an interactive, checkable runbook with live status per row.
+**Source docs:** `phase-a..h-*.md` (functional scenarios) · `gap-register-client-servicing-overlay.md` (client-servicing gaps + Tn.x) · this tracker (order + status). Render target: these become DH docs as native web pages (replacing the web-prototype stand-ins) — an interactive, checkable runbook with live status per row.

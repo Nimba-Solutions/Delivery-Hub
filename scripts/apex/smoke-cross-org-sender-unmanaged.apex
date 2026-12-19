@@ -5,12 +5,12 @@
 // =============================================================================
 // Cross-org sync smoke test — SENDER side
 //
-// Run on the sender org (e.g. MF-Prod). Inserts a tagged WorkItem + Comment +
+// Run on the sender org (e.g. client-prod). Inserts a tagged WorkItem + Comment +
 // WorkLog under an existing routed WorkRequest, then prints the GlobalSourceIds
 // for the receiver-side script to look up.
 //
 // Usage:
-//   sf apex run --target-org MF-Prod --file scripts/apex/smoke-cross-org-sender.apex
+//   sf apex run --target-org client-prod --file scripts/apex/smoke-cross-org-sender.apex
 //
 // Pair with smoke-cross-org-receiver.apex on the receiver org.
 //

@@ -1,6 +1,6 @@
 # DH-MCP Server — Design Doc (2026-06-12)
 
-> Glen, 6/11 call with Mahi: *"we should be building Delivery Hub into the endpoints
+> The maintainer, 6/11 call with a client developer: *"we should be building Delivery Hub into the endpoints
 > that it needs to access so that it can access its own thing through its own MCP
 > server and make the appropriate updates without having to do the Salesforce CLI."*
 
@@ -81,14 +81,14 @@ rows (`ActivityLog__c`, SHA-256 hash-chained) stamp the running user, and
 unassigned requests stamp the decider as the approver. With an integration user
 every decision would attribute to the bot. **Recommendation: per-user OAuth**
 (Connected App, PKCE or JWT per user; v0 can bootstrap from `sf org display`'s
-access token the way the companion extension does). This matches Glen's stated
-preference from the Jose MCP rollout — *"it layers through their user
+access token the way the companion extension does). This matches the maintainer's stated
+preference from the client PM MCP rollout — *"it layers through their user
 permissions"* — the MCP server should inherit the human's authority, not mint
 its own.
 
 ### Where does the server live? (delivery-hub-companion inspected)
 
-`C:\Projects\delivery-hub-companion` is a **Manifest V3 Chrome extension** —
+The companion repo (`delivery-hub-companion`) is a **Manifest V3 Chrome extension** —
 vanilla JS, popup/background/content scripts, and an explicit repo rule: *"Keep
 it zero-dependency — no npm, no build step, no bundler."* An MCP server is the
 opposite animal: a Node stdio process with npm deps (`@modelcontextprotocol/sdk`,
@@ -148,7 +148,7 @@ confirmation.
 
 ## 3. Rollout: crawl / walk / run
 
-Mirrors the MF org-MCP rollout decision — **read-only toolset first**, writes
+Mirrors the client org-MCP rollout decision — **read-only toolset first**, writes
 only after the read layer has been used in anger.
 
 1. **Crawl (read-only)** — ship the 8 existing-endpoint read tools. Zero new
@@ -174,7 +174,7 @@ work-approval (WorkRequest decision) routes at all**.
 | **G1** | Work-approval verbs not exposed via REST | New routes wrapping the now-global `DeliveryWorkApprovalService`: `POST /api/work-approvals/submit` (workItemIds + optional quoted hours), `POST /api/work-requests/{id}/approve` (`approvedHours`, `note`), `POST /api/work-requests/{id}/decline` (`reason`), `POST /api/work-items/{id}/request-increase` (`extraHours`, `reason`), `GET /api/work-approvals/pending` | The service is decision-complete (discretionary auto-approve, increase-delta math, backup approver, pings, audit rows). Routes are thin adapters + tests. Follow the PR #842 pattern: add as a NEW router tier to dodge the PMD complexity cap. |
 | **G2** | No billing-preview endpoint | `GET /api/billing-preview?entityId=&periodStart=&periodEnd=` — dry-run of `DeliveryDocGenerationService`'s snapshot math (hours × 3-tier rate hierarchy, prior balance) **without inserting** a `DeliveryDocument__c` | The billing-preview PR was **not merged** as of 0.276 — checked the merge log through #905. Until it ships, the MCP tool is blocked (nearest read-only approximations: `/api/documents` + `/api/work-logs`). |
 | **G3** | Work-item update is stage+priority only | Task API `PATCH /tasks/{id}` accepts `{stage, priority}` and is tenant-less (any active entity key). Either extend the Public API with an entity-scoped `PATCH /api/work-items/{id}` (estimate, developer, dates) or accept the narrow Task API surface for v1 | v1 can ship with the narrow surface; flag the tenant-less auth in the tool description. |
-| **G4** | Per-user attribution | Connected App + per-user OAuth flow for the MCP server (PKCE; v0 bootstrap from `sf org display` token is acceptable for Glen-only use) | Without it, decisions/audit stamp the integration user — conflicts with the "layers through their user permissions" model. |
+| **G4** | Per-user attribution | Connected App + per-user OAuth flow for the MCP server (PKCE; v0 bootstrap from `sf org display` token is acceptable for maintainer-only use) | Without it, decisions/audit stamp the integration user — conflicts with the "layers through their user permissions" model. |
 | **G5** | Idempotency on POSTs | `POST /api/work-items` and `POST /api/log-hours` create duplicates on retry (same known gap as `/scratch-orgs`) | Acceptable for v1 (agent retries are rare); v2 adds an `Idempotency-Key` header. |
 | **G6** | Rate-limit headroom | Agent traffic vs `PublicApiRateLimitNumber__c` (100/hr default when enabled) | Operational knob, not code — document in the server README. |
 

@@ -44,7 +44,7 @@ High-level architecture overview of the Delivery Hub Salesforce managed package.
 | **DocumentTemplate\_\_mdt** | Registry of document templates (Invoice, Status\_Report, Client\_Agreement, Contractor\_Agreement, Security\_Audit, Certificate\_Of\_Completion) | PortalComponentTxt\_\_c, DataQueryTxt\_\_c, OutputFormatsTxt\_\_c, AiPromptTxt\_\_c, WorkflowTypeTxt\_\_c, DescriptionTxt\_\_c, RequiresSigningCheckbox\_\_c, ElectronicConsentTextTxt\_\_c |
 | **DocumentTemplateSlot\_\_mdt** | Signer slot configuration per template (one record per signer role) | TemplateTypeTxt\_\_c, ActionLabelTxt\_\_c, RoleTxt\_\_c, SortOrderNumber\_\_c, AutoAssignTxt\_\_c |
 | **TrackedField\_\_mdt** | Fields the Activity Tracking system monitors for change logging | ObjectApiNameTxt\_\_c, FieldApiNameTxt\_\_c, FieldLabelTxt\_\_c, EnabledDateTime\_\_c, SortOrderNumber\_\_c |
-| **DashboardCard\_\_mdt** | Executive Dashboard card configuration (CMT-driven, no code deploy to add cards). PR #755 added click-drill (`DrillReportTxt__c` / `DrillListViewTxt__c`) and info-popover (`InfoTextTxt__c`) so Jose-style hours-visibility tiles work without rebuilding the LWC. | TitleTxt\_\_c, QueryTxt\_\_c, SizePk\_\_c, TargetAppPk\_\_c, SortOrderNumber\_\_c, DrillReportTxt\_\_c, DrillListViewTxt\_\_c, InfoTextTxt\_\_c |
+| **DashboardCard\_\_mdt** | Executive Dashboard card configuration (CMT-driven, no code deploy to add cards). PR #755 added click-drill (`DrillReportTxt__c` / `DrillListViewTxt__c`) and info-popover (`InfoTextTxt__c`) so PM-style hours-visibility tiles work without rebuilding the LWC. | TitleTxt\_\_c, QueryTxt\_\_c, SizePk\_\_c, TargetAppPk\_\_c, SortOrderNumber\_\_c, DrillReportTxt\_\_c, DrillListViewTxt\_\_c, InfoTextTxt\_\_c |
 | **DeveloperCapacity\_\_mdt** | Developer capacity for allocation calculations (Phase 4 velocity planning) | DeveloperUserIdTxt\_\_c, WeeklyCapacityNumber\_\_c, UtilizationTargetPct\_\_c |
 | **IntegrationProvider\_\_mdt** | Inbound webhook receiver registry (Stripe payment webhook today; framework supports more). HMAC secret + direction + enable-toggle stored per provider. | NameTxt\_\_c, DirectionTxt\_\_c, SignatureSecretTxt\_\_c, EnabledDateTime\_\_c, HandlerClassTxt\_\_c |
 | **UserAutoAssignConfig\_\_mdt** | Maps inbound users to default permission-set group + role at zero-touch install (PR #722). | UserCriteriaTxt\_\_c, PermissionSetGroupTxt\_\_c |
@@ -612,12 +612,12 @@ The whole chain can be verified programmatically via `DeliveryAuditChainService.
 ```json
 POST /services/apexrest/sign/<signerToken>
 {
-  "signerName": "Coleman Cameron",
-  "signerEmail": "coleman@example.com",
+  "signerName": "Jordan Taylor",
+  "signerEmail": "signer@example.com",
   "consentGiven": true,
   "signatureType": "Image",
   "signatureData": "data:image/png;base64,iVBOR…",
-  "portalSessionEmail": "coleman@example.com"
+  "portalSessionEmail": "signer@example.com"
 }
 ```
 

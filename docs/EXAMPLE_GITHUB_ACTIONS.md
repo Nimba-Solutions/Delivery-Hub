@@ -117,7 +117,7 @@ curl -s -X POST \
   -H "X-Api-Key: $DH_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "orgId": "00DSB000005xY1z",
+    "orgId": "00Dxx0000000001",
     "branch": "feature/new-experimental-thing",
     "loginUrl": "https://scratch-org-12345.my.salesforce.com",
     "cciFlow": "ci_feature",

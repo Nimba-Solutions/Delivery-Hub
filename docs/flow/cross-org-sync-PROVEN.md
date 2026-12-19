@@ -9,23 +9,23 @@
 
 ## 1. THE PROOF (2026-07-13, ~14:20–14:22 UTC)
 
-Two orgs: **child** = `DHglen2` scratch org (non-namespaced, `test-kjfqdxzloott`), **mothership** =
+Two orgs: **child** = `DHchild2` scratch org (non-namespaced, `<scratch-username>`), **mothership** =
 `dh-prod` (namespaced `delivery__`, live Force.com Site `Deliver_Hub_Mothership`).
 
 | Direction | Created where | Record | Landed where | Mechanism |
 |-----------|---------------|--------|--------------|-----------|
-| **Forward** (child→mothership) | DHglen2 | "FORWARD-PATH-PROOF child to mothership" | dh-prod as **T-1089** | outbound SyncItem → **PUSH** (HTTP POST to mothership Site) → `Synced` |
-| **Return** (mothership→child) | dh-prod | "RETURN-PATH-PROOF cross-org pull test" (T-1087) | DHglen2 as **T-0000** | mothership stages SyncItem → child **PULLS** via poller |
+| **Forward** (child→mothership) | DHchild2 | "FORWARD-PATH-PROOF child to mothership" | dh-prod as **T-1089** | outbound SyncItem → **PUSH** (HTTP POST to mothership Site) → `Synced` |
+| **Return** (mothership→child) | dh-prod | "RETURN-PATH-PROOF cross-org pull test" (T-1087) | DHchild2 as **T-0000** | mothership stages SyncItem → child **PULLS** via poller |
 
-Yesterday (2026-07-11) the child's handshake also created NetworkEntity `a02fj00000jTStdAAG`
-("DHglen2 Probe Child") in dh-prod — proving the connection/identity leg.
+Yesterday (2026-07-11) the child's handshake also created a NetworkEntity record
+("DHchild2 Probe Child") in dh-prod — proving the connection/identity leg.
 
 **Nothing was hand-patched.** Each record was created by the real engine and moved by the real
 transport. Both directions verified by SOQL on both orgs.
 
 ---
 
-## 2. THE TWO MODES (Glen's design, confirmed correct by code + two independent audits)
+## 2. THE TWO MODES (the maintainer's design, confirmed correct by code + two independent audits)
 
 Sync has **two transport modes, backwards-compatible, selectable per connection**:
 
@@ -130,7 +130,7 @@ flows along the chain. Zero barrier to entry; a spoke needs nothing but outbound
 
 ---
 
-## 6. MVP THIS WEEK + WORKING WITH DAVID
+## 6. MVP THIS WEEK + WORKING WITH THE COLLABORATOR
 
 **MVP (demonstrable to a buyer this week):** the two-org Mode-A round trip above, driven through the
 UI instead of anon apex — install DH in a client org, run Quick Setup (handshake → `scheduleAll`),
@@ -140,18 +140,18 @@ have the handshake NOT advertise a spoke endpoint by default (so hub→spoke def
 i.e. Mode A is the out-of-box default and Mode B is opt-in. (Today it's armed by data edits; the PR
 makes it automatic.)
 
-**Where David's Nimba fits — cleanly, on the two gaps pull does NOT close:**
+**Where Nimba fits — cleanly, on the two gaps pull does NOT close:**
 1. **Org spin-up / toolchain** — the install path (cci auth bug, sf false-green, silent field drops)
-   is the real pain. David's Nimba (Node port of the cci/sf toolchain, API-callable) is exactly the
+   is the real pain. Nimba (Node port of the cci/sf toolchain, API-callable) is exactly the
    "generate a scratch org / run tests / cut a release from a button" layer DH would call out to.
 2. **Mode B instant-push relay** — since a spoke can't host a packageable Site, the "instant" tier can
    route hub→spoke pushes through a Nimba relay server instead of requiring each spoke to stand up a
-   Site. This is the natural home for David's "DH makes API calls to a Nimba server" vision.
+   Site. This is the natural home for the collaborator's "DH makes API calls to a Nimba server" vision.
 
-**Question to bring David (his metadata-deploy point):** confirmed — `CustomSite` is **not**
+**Question to bring the collaborator (his metadata-deploy point):** confirmed — `CustomSite` is **not**
 packageable in 2GP, and even a scripted mdapi Site deploy needs the subscriber to have registered a
 Force.com Sites domain first (a manual Setup step, no metadata API). So Mode B can't ship as pure
-package metadata. **This is the concrete thing to design with David:** either (a) a guided post-install
+package metadata. **This is the concrete thing to design with the collaborator:** either (a) a guided post-install
 "create your Site" step for self-hosted instant-push, or (b) a Nimba relay so spokes never need a Site.
 Mode A (default) sidesteps it entirely and works today.
 
