@@ -1,6 +1,6 @@
 // =============================================================================
 // Data Migration: WorkItem__c Renamed Fields + Bool→DateTime Backfills
-// Run this script on each org (MF-Prod, Nimba, dh-prod) AFTER package upgrade.
+// Run this script on each org (client-prod, Nimba, dh-prod) AFTER package upgrade.
 //
 // PART 1 — Original migrations (static SOQL, assumes orphan fields exist):
 //   Developer__c           → DeveloperLookup__c       (Lookup to User)

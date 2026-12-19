@@ -522,7 +522,7 @@ public with sharing class DeliveryGanttController {
                 BlockedWorkItemLookup__c = blockedId,
                 TypePk__c = resolvedType
             );
-            // SYSTEM_MODE: running user on subscriber orgs (e.g. MF-Prod) may
+            // SYSTEM_MODE: running user on subscriber orgs (e.g. client-prod) may
             // lack Edit FLS on delivery__BlockingWorkItemLookup__c /
             // delivery__BlockedWorkItemLookup__c. Plain insert strips those
             // fields and fails with REQUIRED_FIELD_MISSING.
@@ -934,7 +934,7 @@ public with sharing class DeliveryGanttController {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    //  PRO FORMA TIMELINE — ported from cloudnimbusllc.com /mf/delivery-timeline-v5
+    //  PRO FORMA TIMELINE — ported from the delivery-timeline-v5 web prototype
     // ═══════════════════════════════════════════════════════════════════════
     // The v5 page on cloudnimbusllc.com renders a pro forma timeline grouped
     // by priority bucket (NOW / NEXT / PLANNED / PROPOSED / HOLD), powered by
@@ -1160,7 +1160,7 @@ public with sharing class DeliveryGanttController {
      *              doneChildrenCount. Only applied when the row has children
      *              in the result set; leaf rows are untouched.
      *
-     *              Subtract-Glen lever: with this in place, daily worklogs
+     *              Subtract-the-maintainer lever: with this in place, daily worklogs
      *              against children automatically move the parent's bar +
      *              variance signal — no manual parent updates required.
      * @param rows All rows in the result set (mutated in place).

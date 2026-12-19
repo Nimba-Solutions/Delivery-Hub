@@ -8,12 +8,12 @@ The portfolio forecast number (Pacing & Forecast view, backed by `DeliveryHoursA
 
 ## How to run
 
-- Run **the same pack on all three orgs** to expose divergence: `MF-Prod` (subscriber prod, invoices cut here is nimba — MF is the canonical work org), `nimba` (sandbox), `dh-prod` (separate dev hub). Counts will differ per org; that divergence is itself a signal.
+- Run **the same pack on all three orgs** to expose divergence: `client-prod` (subscriber prod, invoices cut here is nimba — the client is the canonical work org), `nimba` (sandbox), `dh-prod` (separate dev hub). Counts will differ per org; that divergence is itself a signal.
 - **Two forms are given where namespacing matters:**
   - **Plain form** — for a NON-namespaced org / Developer Console where DH is deployed unmanaged (e.g. a scratch org). Fields are bare: `EstimatedHoursNumber__c`.
-  - **`delivery__`-prefixed form** — for a SUBSCRIBER org where DH is installed as the managed package (`MF-Prod`, `nimba`, `dh-prod` all have the namespace). Object + every custom field gets the `delivery__` prefix: `delivery__WorkItem__c`, `delivery__EstimatedHoursNumber__c`. Standard fields (`Id`, `Name`, `OwnerId`, `Owner.Name`, `CreatedDate`, `LastModifiedDate`) are **never** prefixed.
+  - **`delivery__`-prefixed form** — for a SUBSCRIBER org where DH is installed as the managed package (`client-prod`, `nimba`, `dh-prod` all have the namespace). Object + every custom field gets the `delivery__` prefix: `delivery__WorkItem__c`, `delivery__EstimatedHoursNumber__c`. Standard fields (`Id`, `Name`, `OwnerId`, `Owner.Name`, `CreatedDate`, `LastModifiedDate`) are **never** prefixed.
 - Run via **Developer Console → Query Editor**, **`sf data query`**, or **Workbench**. For `sf data query` on a subscriber org use the `delivery__`-prefixed form, e.g.:
-  `sf data query --target-org MF-Prod --query "SELECT ..."`
+  `sf data query --target-org client-prod --query "SELECT ..."`
 
 ## Fields used (all confirmed against `docs/FIELD_NAMING.md` + `WorkItem__c` field metadata)
 
@@ -508,7 +508,7 @@ System.debug(LoggingLevel.ERROR, '=== symmetric difference = ' + (onlyBoard + on
 
 After running on all three orgs, the divergence table to fill in:
 
-| Section | MF-Prod | nimba | dh-prod |
+| Section | client-prod | nimba | dh-prod |
 |---|---|---|---|
 | 1. Unsized active | | | |
 | 2. Variance offenders | | | |

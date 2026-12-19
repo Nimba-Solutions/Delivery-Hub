@@ -574,7 +574,7 @@ private class DeliverySyncItemIngestorTest {
     }
 
     /**
-     * @description Regression guard for MF-Prod failure mode (2026-04-22):
+     * @description Regression guard for client-prod failure mode (2026-04-22):
      *              17 Inbound SyncItems stuck Failed with
      *              "Field delivery__SLAStatusTxt__c is not editable" because
      *              the sender serializes the full record — including the
@@ -931,8 +931,8 @@ private class DeliverySyncItemIngestorTest {
 
     /**
      * @description Cross-path dedup regression guard. When the same record
-     *              arrives via two different sync paths (e.g. MF → dh-prod
-     *              direct AND MF → Nimba → dh-prod), the two payloads carry
+     *              arrives via two different sync paths (e.g. client → dh-prod
+     *              direct AND client → Nimba → dh-prod), the two payloads carry
      *              DIFFERENT SourceIds (each path's immediate-sender record Id)
      *              but the SAME GlobalSourceId (origin record Id). Pre-fix:
      *              findLocalId returned null on the second path's SourceId
@@ -942,24 +942,24 @@ private class DeliverySyncItemIngestorTest {
      *              entry, the second path becomes an UPDATE.
      *
      *              Scenario: dh-prod's perspective. WorkItem X originates
-     *              on MF. Path A: MF → dh-prod direct (SourceId = MF's
-     *              record Id). Path B: MF → Nimba → dh-prod (SourceId =
-     *              Nimba's record Id, GlobalSourceId = MF's record Id).
+     *              on the client org. Path A: client → dh-prod direct (SourceId = the client's
+     *              record Id). Path B: client → Nimba → dh-prod (SourceId =
+     *              Nimba's record Id, GlobalSourceId = the client's record Id).
      *              Both should result in ONE local WI on dh-prod.
      */
     @IsTest
     static void testInboundCrossPathDedupViaGlobalSourceId() {
         System.runAs(testUser) {
             // Path A already happened: an existing local WorkItem exists, with
-            // an inbound ledger entry that recorded MF's GlobalSourceId.
+            // an inbound ledger entry that recorded the client's GlobalSourceId.
             WorkItem__c existingLocal = new WorkItem__c(BriefDescriptionTxt__c = 'Path-A-arrived');
             insert existingLocal;
             insert new SyncItem__c(
                 DirectionPk__c = 'Inbound',
                 StatusPk__c = 'Synced',
                 ObjectTypePk__c = 'WorkItem__c',
-                RemoteExternalIdTxt__c = 'MF-PATH-A-SOURCE',
-                GlobalSourceIdTxt__c = 'MF-ORIGIN-RECORD-ID',
+                RemoteExternalIdTxt__c = 'CLIENT-PATH-A-SOURCE',
+                GlobalSourceIdTxt__c = 'CLIENT-ORIGIN-RECORD-ID',
                 LocalRecordIdTxt__c = existingLocal.Id,
                 WorkItemLookup__c = existingLocal.Id
             );
@@ -970,7 +970,7 @@ private class DeliverySyncItemIngestorTest {
             // duplicate WorkItem.
             Map<String, Object> pathBPayload = new Map<String, Object>{
                 'SourceId' => 'NIMBA-PATH-B-SOURCE',
-                'GlobalSourceId' => 'MF-ORIGIN-RECORD-ID',
+                'GlobalSourceId' => 'CLIENT-ORIGIN-RECORD-ID',
                 'BriefDescriptionTxt__c' => 'Path-B-arrived (should update Path A record, not insert)'
             };
 
@@ -1294,8 +1294,8 @@ private class DeliverySyncItemIngestorTest {
                 DirectionPk__c = 'Inbound',
                 StatusPk__c = 'Synced',
                 ObjectTypePk__c = 'WorkItem__c',
-                RemoteExternalIdTxt__c = 'MF-PATH-A-SOURCE-DELETED',
-                GlobalSourceIdTxt__c = 'MF-ORIGIN-DELETED-LOCAL',
+                RemoteExternalIdTxt__c = 'CLIENT-PATH-A-SOURCE-DELETED',
+                GlobalSourceIdTxt__c = 'CLIENT-ORIGIN-DELETED-LOCAL',
                 LocalRecordIdTxt__c = orphanId,
                 WorkItemLookup__c = orphanId
             );
@@ -1303,7 +1303,7 @@ private class DeliverySyncItemIngestorTest {
 
             Map<String, Object> pathBPayload = new Map<String, Object>{
                 'SourceId' => 'NIMBA-PATH-B-SOURCE-NEW',
-                'GlobalSourceId' => 'MF-ORIGIN-DELETED-LOCAL',
+                'GlobalSourceId' => 'CLIENT-ORIGIN-DELETED-LOCAL',
                 'BriefDescriptionTxt__c' => 'Should INSERT (orphan local was deleted)'
             };
 

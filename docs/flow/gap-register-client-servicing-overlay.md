@@ -1,23 +1,23 @@
-# Gap Register — the MF client-servicing overlay
-> **Provenance:** distilled from a grounded 4-agent code audit run from the *seat of actually servicing MF* (Mobilization Funding), cross-checked against MF-Prod with DH `0.288.0.1` installed, 2026-06-18. Source artifact: `Mobilization-Funding-Claude/handoffs/dh-end-to-end-client-servicing-map-0618.md`.
+# Gap Register — the client-servicing overlay
+> **Provenance:** distilled from a grounded 4-agent code audit run from the *seat of actually servicing a client*, cross-checked against client-prod with DH `0.288.0.1` installed, 2026-06-18. Source artifact: a private client-servicing map (not in this repo).
 >
-> **Why this doc exists:** phases A–H were written from the package code. This overlay is the *lived-experience* check — it grades each capability by **whether MF could actually use it, and why not**, and flags where the phase docs have **no coverage or under-state a gap**. Several findings below are explicitly undocumented in A–H; this register is where they land until folded into each phase.
+> **Why this doc exists:** phases A–H were written from the package code. This overlay is the *lived-experience* check — it grades each capability by **whether the client could actually use it, and why not**, and flags where the phase docs have **no coverage or under-state a gap**. Several findings below are explicitly undocumented in A–H; this register is where they land until folded into each phase.
 >
-> **Honesty rules:** every claim is attributed to the audit. Items the audit itself marked **NEEDS-VERIFY** are labeled — do not treat them as confirmed. MF-Prod state claims reflect what the audit observed on 0.288.0.1, not a fresh query.
+> **Honesty rules:** every claim is attributed to the audit. Items the audit itself marked **NEEDS-VERIFY** are labeled — do not treat them as confirmed. client-prod state claims reflect what the audit observed on 0.288.0.1, not a fresh query.
 
 ---
 
 ## 0. The one-picture thesis (from the audit)
-The DH "machine" is a pipeline — `SEE → DIAGNOSE → INTAKE → ESTIMATE → APPROVE → SCHEDULE → DELIVER/TRACK → INVOICE → PAY`. The problem is **not missing capability** — it's that the stages ship **OFF, un-wired, or fighting each other at exactly the seams a delivery operator hits.** That is why so much MF work happened by hand or via cloudnimbus stand-in pages. Turn each red/yellow green → a Cowork can verify it → it runs unattended.
+The DH "machine" is a pipeline — `SEE → DIAGNOSE → INTAKE → ESTIMATE → APPROVE → SCHEDULE → DELIVER/TRACK → INVOICE → PAY`. The problem is **not missing capability** — it's that the stages ship **OFF, un-wired, or fighting each other at exactly the seams a delivery operator hits.** That is why so much the client work happened by hand or via cloudnimbus stand-in pages. Turn each red/yellow green → a Cowork can verify it → it runs unattended.
 
 ## 0.5 The adoption ceiling (non-code, but the most important context)
-The instruction-engine / "subtract-Glen" thesis (Phase G/H) assumes the operator *wants* the machine. The MF engagement surfaced the opposite: **the people running the client's business do not want to automate or systematize their work** — a maintainer relationship, not a transformation partner. This is a real ceiling on the autonomy vision and belongs in any honest read of "the machine": the buyer who would be automated may resist the automation that removes them. DH's value to such a client is reliable *delivery + billing hygiene*, not autonomy. The autonomy layer pays off only where the buyer is bought-in to being subtracted.
+The instruction-engine / "subtract-the-maintainer" thesis (Phase G/H) assumes the operator *wants* the machine. The client engagement surfaced the opposite: **the people running the client's business do not want to automate or systematize their work** — a maintainer relationship, not a transformation partner. This is a real ceiling on the autonomy vision and belongs in any honest read of "the machine": the buyer who would be automated may resist the automation that removes them. DH's value to such a client is reliable *delivery + billing hygiene*, not autonomy. The autonomy layer pays off only where the buyer is bought-in to being subtracted.
 
 ---
 
 ## Ranked blockers (the audit's priority order — fix these first, they gate the most)
-1. **🔴 No UI to create an estimate / submit work for approval.** `DeliveryWorkApprovalService.submitForApproval` has **zero LWC callers** (grep-confirmed); the only in-package caller is the dark auto-diagnose engine. The approval queue can DECIDE but never INTAKE. **This is the single reason the approval flow never stood up for MF.** → *Phase E §4(5) names it; this register elevates it to THE gating blocker.*
-2. **🔴 SEE / DML field-capture is OFF** (`EnableFieldTrackingDateTime__c = null` on MF-Prod). The eyes of the interpretation engine are dark — nothing to diagnose or route. → *Phase G §2/§4 (documented as "ships dark").*
+1. **🔴 No UI to create an estimate / submit work for approval.** `DeliveryWorkApprovalService.submitForApproval` has **zero LWC callers** (grep-confirmed); the only in-package caller is the dark auto-diagnose engine. The approval queue can DECIDE but never INTAKE. **This is the single reason the approval flow never stood up for the client.** → *Phase E §4(5) names it; this register elevates it to THE gating blocker.*
+2. **🔴 SEE / DML field-capture is OFF** (`EnableFieldTrackingDateTime__c = null` on client-prod). The eyes of the interpretation engine are dark — nothing to diagnose or route. → *Phase G §2/§4 (documented as "ships dark").*
 3. **🔴 Intake auto-activates with no gate.** → see §INTAKE below. **Undocumented in A–H.**
 4. **🔴 Invoice is a frozen day-1 snapshot** that drops late billables; no completeness detector. → *Phase F §4 / Phase H — well covered; this is the recurring monthly manual-regen pain.*
 5. **🔴 Date-guard vs ETA-job collision ships green, CI blind.** → see §SUBSTRATE below. **Undocumented in A–H — the audit's single most important new finding.**
@@ -39,7 +39,7 @@ The gantt guard only catches non-null→null. A WorkItem created with no Estimat
 - **Belongs in:** phase-c §4 / phase-h forecast gaps (pairs with the date-guard collision).
 
 ### INTAKE — `deliveryQuickRequest` auto-activates with no approval gate  ·  **undocumented in A–H**
-`DeliveryQuickRequestController` stamps `ActivatedDateTime__c = now()` at creation and **never calls `submitForApproval`** → the request goes straight into the live pipeline with no estimate, no approval. This inverts the "estimate-before-every-item" rule Danny asked for. (Phase H documented the *cart-checkout* activation seam but missed this second, more common front door.)
+`DeliveryQuickRequestController` stamps `ActivatedDateTime__c = now()` at creation and **never calls `submitForApproval`** → the request goes straight into the live pipeline with no estimate, no approval. This inverts the "estimate-before-every-item" rule the client sponsor asked for. (Phase H documented the *cart-checkout* activation seam but missed this second, more common front door.)
 - **Cowork test (T2.1):** submit one QuickRequest → new WorkItem has `ActivatedDateTime__c` non-null and no `WorkRequest__c` in "Offer Sent" → proves no gate.
 - **Belongs in:** phase-d §1E / phase-e §7.
 
@@ -61,7 +61,7 @@ The buyer capacity slider got the cohort-segment fix, but `deliveryPacingForecas
 Stripe handler keys on `metadata.document_id` with no chargeId idempotency (duplicate webhook double-credits); `DueDateDate__c` is set only at send, so generated-but-unsent and portal-Approved invoices **never age into AR / never get reminded.** Audit re-confirms Phase F §4.
 
 ### QuickBooks defect — **⚫ NOT in the DH package**
-Lives in MF-Prod `QuickBooksJEService.handleTransactionUpdate` (no dirty-field gate). Correctly out of scope for the DH docs; noted so it isn't mistaken for a package gap. **(Also: MF has put QB on hold — do not treat as active work.)**
+Lives in client-prod `QuickBooksJEService.handleTransactionUpdate` (no dirty-field gate). Correctly out of scope for the DH docs; noted so it isn't mistaken for a package gap. **(Also: the client has put QB on hold — do not treat as active work.)**
 
 ---
 
@@ -72,4 +72,4 @@ Lives in MF-Prod `QuickBooksJEService.handleTransactionUpdate` (no dirty-field g
 ---
 
 ## How this converges with the phase docs
-Each finding above carries its **"belongs in"** phase. Folding them into the named phase docs (with the audit's `Tn.x` test cases added to that phase's §6) closes the comprehensiveness gap Glen flagged. Priority order = the ranked-blockers list: estimate-UI (Phase E/3), SEE (Phase G/0), intake gate (Phase D/2), invoice completeness (Phase F/7), and the date-guard collision (Phase C/substrate) gate the most downstream value. The audit's full `Tn.x` catalog (~25 cited test steps across Phases 0–8 + substrate) is a ready Cowork campaign that runs against MF-Prod/sandbox and records pass/fail with evidence.
+Each finding above carries its **"belongs in"** phase. Folding them into the named phase docs (with the audit's `Tn.x` test cases added to that phase's §6) closes the comprehensiveness gap the maintainer flagged. Priority order = the ranked-blockers list: estimate-UI (Phase E/3), SEE (Phase G/0), intake gate (Phase D/2), invoice completeness (Phase F/7), and the date-guard collision (Phase C/substrate) gate the most downstream value. The audit's full `Tn.x` catalog (~25 cited test steps across Phases 0–8 + substrate) is a ready Cowork campaign that runs against client-prod/sandbox and records pass/fail with evidence.

@@ -670,10 +670,10 @@
          * by .ng-expand-icon varied — Full_Bleed got `-apple-system,
          * BlinkMacSystemFont, ...` (heavier U+25B6 render), while
          * Standalone + Embedded got `sans-serif` (Lightning reset, cleaner
-         * render). Glen flagged Full_Bleed arrows as visually ugly vs the
+         * render). The maintainer flagged Full_Bleed arrows as visually ugly vs the
          * other two routes. Lock the font-family to a symbol-capable stack
          * so all hosts render identically. Bumped font-size 9 → 10 and
-         * width 14 → 16 per Glen's spec (matches the heavier symbol glyph
+         * width 14 → 16 per the maintainer's spec (matches the heavier symbol glyph
          * rendered by font stacks that hit the right symbol fallback).
          * Longer-term nicer: replace the ▶/▼ text chars with inline SVG
          * for pixel parity; that's a follow-up. */
@@ -864,7 +864,7 @@
           .ng-tree-cell[style*="padding-left: 88px"] { padding-left: 38px !important; }
 
         /*
-         * NOTE — the mf-depth-check @keyframes animation hack from v5 was
+         * NOTE — the depth-check @keyframes animation hack from v5 was
          * deleted in 0.182 (commit history). v5 used a 0.001s no-op animation
          * to fire `onAnimationStart` events that re-triggered a depth-shading
          * useEffect when the JS chunk was cached. We don't have the cache-bust

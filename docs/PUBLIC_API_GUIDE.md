@@ -495,8 +495,8 @@ curl -s \
                 "id": "a04xx0000000001AAA",
                 "type": "comment",
                 "timestamp": "2026-03-10T14:30:00.000Z",
-                "userName": "Glen Bradford",
-                "title": "Comment by Glen Bradford",
+                "userName": "Alex Morgan",
+                "title": "Comment by Alex Morgan",
                 "detail": "Started working on the OAuth integration.",
                 "icon": "standard:feedback",
                 "workItemId": "a00xx0000000001AAA",
@@ -1024,8 +1024,8 @@ curl -s \
             {
                 "id": "a08xx0000000001AAA",
                 "role": "Sign as Consultant",
-                "signerName": "Glen Bradford",
-                "signerEmail": "glen@cloudnimbusllc.com",
+                "signerName": "Alex Morgan",
+                "signerEmail": "admin@example.com",
                 "status": "Completed",
                 "signedDate": "2026-04-06T18:42:00.000Z",
                 "signerToken": null
@@ -1083,8 +1083,8 @@ curl -s \
 curl -s -X POST \
   -H "Content-Type: application/json" \
   -d '{
-    "signerName": "Coleman Cameron",
-    "signerEmail": "coleman@example.com",
+    "signerName": "Jordan Taylor",
+    "signerEmail": "signer@example.com",
     "consentGiven": true,
     "signatureType": "Text"
   }' \
@@ -1097,12 +1097,12 @@ curl -s -X POST \
 curl -s -X POST \
   -H "Content-Type: application/json" \
   -d '{
-    "signerName": "Coleman Cameron",
-    "signerEmail": "coleman@example.com",
+    "signerName": "Jordan Taylor",
+    "signerEmail": "signer@example.com",
     "consentGiven": true,
     "signatureType": "Image",
     "signatureData": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
-    "portalSessionEmail": "coleman@example.com"
+    "portalSessionEmail": "signer@example.com"
   }' \
   "YOUR_INSTANCE_URL/services/apexrest/delivery/sign/abc123def456..."
 ```
@@ -1415,7 +1415,7 @@ curl -s -X POST \
   -H "X-Api-Key: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "orgId": "00DSB000005xY1z",
+    "orgId": "00Dxx0000000001",
     "branch": "feature/cockpit-pr8",
     "loginUrl": "https://scratch-org-12345.my.salesforce.com",
     "cciFlow": "ci_feature",

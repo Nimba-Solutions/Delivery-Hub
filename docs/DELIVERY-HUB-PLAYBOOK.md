@@ -37,7 +37,7 @@ That script does the whole thing and is the canonical path. It exists because th
 
 | Step | What | Why (the landmine it dodges) |
 |---|---|---|
-| 1 | `sf org create scratch -f orgs/dev.json -v MF` | Dev Hub is aliased **`MF`** (NOT `dh-prod` — that is not a scratch-capable Dev Hub). `orgs/dev.json` is non-namespaced/unmanaged. |
+| 1 | `sf org create scratch -f orgs/dev.json -v devhub` | Dev Hub is aliased **`devhub`** (NOT `dh-prod` — that is not a scratch-capable Dev Hub). `orgs/dev.json` is non-namespaced/unmanaged. |
 | 2 | Resolve `%%%NAMESPACE%%%`→`''`, `%%%NAMESPACE_DOT%%%`→`''`, `%%%NAMESPACE_OR_C%%%`→`'c'` in a temp copy | These are CumulusCI tokens. If you skip `cci` you must resolve them yourself or every LWC/Aura that imports Apex fails to compile. |
 | 2 | Strip `__tests__/`, `jsconfig.json`, `.eslintrc.json` | These are `.forceignore`'d; a raw deploy from outside the project root tries to compile Jest files (`LWC1702: createElement`) and rolls back. |
 | 3 | `sf project convert source → mdapi` | Converting to metadata format lets you deploy with `--metadata-dir`, which **bypasses source tracking** — the Windows source-tracking bug fails deploys at 0% while reporting an old job "Succeeded." |
@@ -157,14 +157,14 @@ DeliveryDocument__c
 
 ## 8. Minimum paid loop + feature flags
 
-**The flag convention (verified in code):** every toggle is a `Datetime` field on `DeliveryHubSettings__c`; **NULL = OFF**, code checks `!= null`. `Hide*` flags are inverted (NULL = shown). No `Enable*` field has a `<defaultValue>`, so **everything is OFF on a fresh install** except the two the install handler seeds ON — `EnableActivityLoggingDateTime__c` and `EnableBoardMetricsDateTime__c` (both purely internal, no external side effect). **"Off by default" is already built and shipping** — the strategy David sketched is largely already implemented. The work is choosing which flags the paid loop turns ON, not building the flag layer.
+**The flag convention (verified in code):** every toggle is a `Datetime` field on `DeliveryHubSettings__c`; **NULL = OFF**, code checks `!= null`. `Hide*` flags are inverted (NULL = shown). No `Enable*` field has a `<defaultValue>`, so **everything is OFF on a fresh install** except the two the install handler seeds ON — `EnableActivityLoggingDateTime__c` and `EnableBoardMetricsDateTime__c` (both purely internal, no external side effect). **"Off by default" is already built and shipping** — the strategy the collaborator sketched is largely already implemented. The work is choosing which flags the paid loop turns ON, not building the flag layer.
 
 **The minimum paid loop:** *get a request in → size it → do the work + log hours → confirm done → cut an invoice → record payment.*
 - **Objects:** `WorkItem__c`, `WorkLog__c`, `DeliveryDocument__c`, `DeliveryTransaction__c`.
 - **Code:** `DeliveryTriageController` (intake+closeout), `DeliveryGhostController` (intake create), `DeliveryTimeLoggerController`+`DeliveryWorkLogTriggerHandler` (hours), `DeliveryDocumentController.generateDocument`→`DeliveryDocGenerationService` (invoice), `DeliveryDocPaymentService` (payment). LWCs: `deliveryHubBoard`, `deliveryIntakeQueue`, `deliveryTimeLogger`, `deliveryCloseOutQueue`, `deliveryBillingPreview`.
 - **Flags ON:** only the two already-seeded internal ones. A **manually-cut invoice** (`DeliveryDocumentController.generateDocument`) needs **no flag** — `EnableInvoiceGenerationDateTime__c` only gates the *nightly automated* job. Recommendation: cut invoices manually for v1; leave automation OFF.
 - **Keep dark (OFF):** `EnableAutoActivateDateTime__c` (keeps intake-first), `RequireWorkLogApprovalDateTime__c` + `EnforceApprovalCapDateTime__c` (the whole `WorkRequest__c` approval-rail layer), all AI/Watcher/Cart/Slack/notifications/forecast/status-page. None are in the pay-for loop.
-- **Declutter to "just works":** turn several `HideTab*`/`HideHome*` ON to strip the buyer surface to Board + Intake + Timeline + Documents (same declutter already applied for Jose).
+- **Declutter to "just works":** turn several `HideTab*`/`HideHome*` ON to strip the buyer surface to Board + Intake + Timeline + Documents (same declutter already applied for the client PM).
 
 **Risk in the minimum loop (verified against tests):** every node is production-solid with matching `*Test.cls` **except SIZE** — and that risk is **not code, it's org config**. The board create modal is a platform `lightning-record-edit-form` on `WorkItem__c`; the documented 6/27 "no access / no fields" breakage is an **FLS/permission failure** (the exact bug class fixed in §5/§10), not an Apex defect. **Before selling: verify FLS on `WorkItem__c` create + `DeveloperDaysSizeNumber__c` in-org.** One benign empty-catch in `DeliveryInvoiceGenerationService.cls:63` swallows per-entity invoice errors silently (acceptable for a batch loop).
 
@@ -215,7 +215,7 @@ Do **not** blind-grant to the buyer app. Some are deliberate buyer-scoping (e.g.
 ---
 
 ## Appendix: session facts (2026-07-06)
-- Dev Hub for scratch orgs: alias **`MF`** (connected). `GSU-Prod` also a Dev Hub; `SAFE-PROD` dead (inactive user).
+- Dev Hub for scratch orgs: alias **`devhub`** (connected). other Dev Hub aliases may exist locally.
 - **`scripts/spin-up-demo-org.sh` — CERTIFIED WORKING end-to-end.** Ran on a brand-new org (`dh-demo`, `test-ziaoc71wvput@example.com`) unattended: create → resolve tokens → mdapi deploy → assign permset → seed → "DEMO DATA LOADED SUCCESSFULLY". Result: **318** `Delivery*` Apex classes, work items across **9** stages, 2 entities / 17 requests / 20 logs / 1 invoice. One command, zero manual steps — this is the repeatable org-spin-up that removes the "I can't stand up an org without dev help" blocker.
 - Also verified: `dhclean` (`test-inf2cnjzchle@example.com`) — the org where the FLS fix was first proven.
 - The "silent field drop / tooling lies for months" claim from a prior session was a **misdiagnosed FLS gap**, not a product or deploy defect. Confirmed twice: (1) fixing FLS made the exact failing seed compile and run to completion; (2) the fixed permsets + spin-up script produce a fully seeded org from scratch in one command.

@@ -209,7 +209,7 @@ private class DeliveryHubInstallHandlerTest {
             // has been persisted; either way the From address must remain blank.
             Boolean blankFrom = settings == null
                 || String.isBlank(settings.DocumentFromOrgWideEmailTxt__c);
-            // Subscriber orgs (e.g. MF-Prod) DO have verified OrgWideEmailAddress rows, and
+            // Subscriber orgs (e.g. client-prod) DO have verified OrgWideEmailAddress rows, and
             // those are visible to tests, so the seed legitimately fills the From address.
             // Only assert "blank" when the org truly has none; otherwise assert the seed
             // never invents an address that is not a real OWEA.

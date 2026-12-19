@@ -5,7 +5,7 @@
 > across 7 files — P2 cosmetic").
 >
 > Reference memory:
-> `~/.claude/projects/C--Projects-Delivery-Hub/memory/feedback_get_local_name_vs_get_name_nuance.md`
+> The maintainer's local notes
 >
 > CLAUDE.md says "`getLocalName()` not `getName()` for field/object API
 > names in managed package context." That rule is correct as a default

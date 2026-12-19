@@ -11,7 +11,7 @@
  *
  *               This is the bridge from "the eyes captured a problem" to "a
  *               human-approvable fix is waiting in the queue," with NO human in
- *               between. It is the literal subtract-Glen payload.
+ *               between. It is the literal subtract-the-maintainer payload.
  *
  *               GATED OFF BY DEFAULT. Two gates, both must be satisfied:
  *                 1. DeliveryHubSettings__c.EnableAutoDiagnoseDateTime__c set

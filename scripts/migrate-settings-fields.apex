@@ -1,6 +1,6 @@
 // =============================================================================
 // Data Migration: DeliveryHubSettings__c Renamed Fields
-// Run this script on each org (MF-Prod, Nimba, dh-prod) AFTER package upgrade.
+// Run this script on each org (client-prod, Nimba, dh-prod) AFTER package upgrade.
 //
 // Migrates data from old field names to new field names:
 //   FieldChangeRetentionDaysNum__c    → FieldChangeRetentionDaysNumber__c   (Number)

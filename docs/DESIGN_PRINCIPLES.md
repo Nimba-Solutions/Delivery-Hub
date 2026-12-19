@@ -88,7 +88,7 @@ SObjectType t = Schema.getGlobalDescribe().get('DeliveryHubSettings__c');
 
 Both must be `!= null` for the receiver to accept the inbound write. Either one null = silent drop.
 
-**Why.** Cross-org content classes (Slack inbound, depth-probe, sync-from-vendor, etc.) need both sender intent and receiver consent. A boolean on either side erases the audit-trail metadata (when did sender mark it eligible? when did receiver opt in?). Two DateTimes capture both. Glen validated this pattern in PR #747 (predecisional gate) and asked it be used for every future cross-org content class.
+**Why.** Cross-org content classes (Slack inbound, depth-probe, sync-from-vendor, etc.) need both sender intent and receiver consent. A boolean on either side erases the audit-trail metadata (when did sender mark it eligible? when did receiver opt in?). Two DateTimes capture both. The maintainer validated this pattern in PR #747 (predecisional gate) and asked it be used for every future cross-org content class.
 
 **Reference.** Slack inbound (`DeliverySlackInboundHandler` + `EnableSlackCommentSyncDateTime__c` + `SlackInboundEligibleDateTime__c` on `WorkItemComment__c`). Depth-probe (`DeliveryDepthProbeService` + per-org `EnableDepthProbeInboundDateTime__c`).
 

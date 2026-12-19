@@ -409,7 +409,7 @@ global with sharing class DeliveryHubSettingsController {
             dto.overdueRemindersEnabled = false;
             dto.overdueReminderSchedule = '1,7,14,30';
             dto.resourceTitleAutoFillEnabled = false;
-            // Checkout Cart defaults — dollars off org-wide (MF behavior), admin
+            // Checkout Cart defaults — dollars off org-wide (managed-client default), admin
             // assembles, Invoice routing.
             dto.cartDollarsEnabled = false;
             dto.cartSelfServeEnabled = false;

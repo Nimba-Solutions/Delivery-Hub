@@ -534,14 +534,14 @@ private class DeliverySyncEngineTest {
     /**
      * @description Refined relay gate happy path: with senderOrgId set,
      *              fan-out proceeds to destinations that are NOT the source.
-     *              Enables daisy-chain relay MF → Nimba → dh-prod (Nimba's
+     *              Enables daisy-chain relay client → Nimba → dh-prod (Nimba's
      *              fan-out to dh-prod is no longer blocked just because the
-     *              record arrived via inbound sync from MF).
+     *              record arrived via inbound sync from the client org).
      */
     @IsTest
     static void testRefinedGateFansOutToNonSource() {
         System.runAs(testUser) {
-            // Stamp the existing downstream Vendor with a non-MF OrgId so the
+            // Stamp the existing downstream Vendor with a non-client OrgId so the
             // per-route filter compares against it. (The setup vendor has no
             // OrgIdTxt by default — give it one for this test.)
             NetworkEntity__c vendor = [SELECT Id, OrgIdTxt__c FROM NetworkEntity__c WHERE Name = 'Downstream Vendor' LIMIT 1];

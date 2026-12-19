@@ -34,9 +34,9 @@ references via `grep -E "\b<NAME>\b"` excluding the symbol's own .cls family.
   receives traffic from the in-repo `GanttRemote.page` VF page (browser fetch);
   `DeliveryTaskAPI` is documented in README + CHANGELOG as the external
   AI-agent integration; `DeliveryBountyApiService` is the only one with
-  no production traffic Glen can confirm (carry-over from 5/13).
+  no production traffic the maintainer can confirm (carry-over from 5/13).
 - **20 LWCs ship without a FlexiPage placement** — 14 are unchanged from the
-  5/13 "Likely safe — verify before deleting" list (Glen never gave the
+  5/13 "Likely safe — verify before deleting" list (the maintainer never gave the
   delete OK; carry-over), and **6 are NEW since 5/13** — five from the cockpit
   + Watcher + audit-trail PRs (#796/#803/#804/#820 — three audit-trail viewers
   + dataset templates + dev-loop guide + feature onboarding), one from the
@@ -76,7 +76,7 @@ custom object has at least one SOQL/DML reference. PR #789 closed the
 
 | Class | Live entry point | Note |
 | --- | --- | --- |
-| `DeliveryBountyApiService` | `@RestResource('/deliveryhub/v1/bounties/*')` | No in-repo HTTP consumer. Bounty marketplace pivoted to cloudnimbusllc.com Next.js. 5/13 audit's "Likely safe" carry-over — Glen sign-off still pending on whether external traffic exists. |
+| `DeliveryBountyApiService` | `@RestResource('/deliveryhub/v1/bounties/*')` | No in-repo HTTP consumer. Bounty marketplace pivoted to cloudnimbusllc.com Next.js. 5/13 audit's "Likely safe" carry-over — the maintainer sign-off still pending on whether external traffic exists. |
 | `DeliveryGanttRemoteController` | `@RestResource('/gantt-remote/*')` | `GanttRemote.page` VF page (mobile companion) is the live consumer via browser fetch — not greppable as Apex reference. Active. |
 | `DeliveryTaskAPI` | `@RestResource('/deliveryhub/v1/tasks/*')` | Documented in README + CHANGELOG as external AI-agent integration. Removing without checking Site usage logs would silently break any AI client polling it. Active. |
 
@@ -120,7 +120,7 @@ strictly worse than either pole.
 `DeliveryFieldChangeService.getFieldChangeHistory()` +
 `getFieldChangeTrend()` — only called by the dead `deliveryFieldHistory` LWC.
 The companion writer methods on the same class are alive (called by
-`DeliveryFieldTrackingService` from 3 triggers). Same status as 5/13: if Glen
+`DeliveryFieldTrackingService` from 3 triggers). Same status as 5/13: if the maintainer
 deletes the dead LWC, these two reader methods go with it; if he keeps the
 LWC, leave them.
 
@@ -134,7 +134,7 @@ LWC, leave them.
 
 ## LWCs that ship without a placement
 
-**14 carry-over from 5/13** (Glen never gave the delete OK on the "Likely safe —
+**14 carry-over from 5/13** (the maintainer never gave the delete OK on the "Likely safe —
 verify before deleting" cluster from the prior audit):
 
 - `deliveryBurndownChart` (Feb 2026, PR #304)
@@ -152,7 +152,7 @@ verify before deleting" cluster from the prior audit):
   `deliverySettingsContainer`
 - `deliveryStatusPage` (Feb 2026, PR #319) — superseded by `DeliveryStatusPage.page`
   VF (the deployed one)
-- `deliveryDocumentSignPortal` (Apr 2026, PR #589 "Coleman demo")
+- `deliveryDocumentSignPortal` (Apr 2026, PR #589 "lease-signing demo")
 - `deliveryRecordLiveRefresh` (Apr 2026, PR #731) — "wire don't delete" per 5/13
 - `deliveryInvoicePreviewDeferPanel` (Apr 2026, PR #686) — bulk-defer panel
   that was built but never placed on the invoice or document FlexiPage
@@ -170,7 +170,7 @@ verify before deleting" cluster from the prior audit):
 
 Pattern note: **every one of the 6 new orphan LWCs is exposed=true with valid
 targets**. They are NOT dead code — they are "exposed-but-unwired", the same
-pattern Glen called out in `feedback_default_scope_and_defer_discipline.md`
+pattern the maintainer called out in `feedback_default_scope_and_defer_discipline.md`
 ("Don't reach for defer — ship the right thing the first time"). The audit
 recommends a one-shot **wiring-PR** (not a delete-PR) for these six, mirroring
 PR-E from the 5/13 audit.
@@ -184,7 +184,7 @@ PR-E from the 5/13 audit.
 
 2. **The "Likely safe — verify before deleting" 5/13 bucket is unchanged.**
    The 14 unplaced LWCs from the Feb–Apr widget/portal spike + various stragglers
-   all still ship. Glen's sign-off path on these stalled — these are not
+   all still ship. The maintainer's sign-off path on these stalled — these are not
    "regressions", they're a backlog item awaiting decision. Estimated cleanup:
    one PR per cluster (analytics widgets ~7 LWCs + 1:1 controllers, Experience
    Cloud portal stub ~1 LWC remaining (deliveryDocumentSignPortal) + DeliveryPortalController
@@ -194,7 +194,7 @@ PR-E from the 5/13 audit.
    2026-05-20→2026-05-24 are exposed=true with valid targets, real
    Apex controllers, real tests, and design intent recorded in their
    `masterLabel` / `description`. They're just not auto-placed by the
-   package. This is the same defer-pattern Glen has flagged twice
+   package. This is the same defer-pattern the maintainer has flagged twice
    ([[default-scope-and-defer-discipline]], [[ship-full-cycle-not-just-pr]]).
    Recommend: wiring-PR (place on FeatureRecordPage / WorkItemRecordPage /
    admin home), not delete-PR.
@@ -212,9 +212,9 @@ PR-E from the 5/13 audit.
    into `DeliveryHubScheduler.scheduleAll()` or delete — the half-state is
    strictly worse than either pole.
 
-## Suggested follow-on PRs (Glen sign-off required)
+## Suggested follow-on PRs (the maintainer sign-off required)
 
-If Glen wants to action the findings, three independent PRs:
+If the maintainer wants to action the findings, three independent PRs:
 
 1. **PR-W "wire don't delete"** — place the 6 new orphan LWCs (cockpit + audit-trail
    viewers) onto their natural FlexiPages. Estimated 30min:
@@ -235,7 +235,7 @@ If Glen wants to action the findings, three independent PRs:
    a class is shipped without its wiring, ship the wiring or remove the
    class.
 
-3. **PR-B "drop the 5/13 carry-over likely-safe cluster"** (only if Glen
+3. **PR-B "drop the 5/13 carry-over likely-safe cluster"** (only if the maintainer
    confirms intent) — same three sub-PRs as the 5/13 audit recommended:
    analytics widgets (~3500 LOC), Experience Cloud / docusign stub
    (~2000 LOC), bounty marketplace (~1500 LOC + 1 object + 9 fields). Net

@@ -5,7 +5,7 @@
  *               of the pipeline. Wires DeliveryTriageController.getIntakeItems
  *               and renders each WorkItem that arrived but was never activated
  *               onto the timeline (ActivatedDateTime__c = NULL → invisible on
- *               the board/Gantt, which require it to be set). Jose triages each
+ *               the board/Gantt, which require it to be set). The PM triages each
  *               row two ways: "Route to dev" (assign the developer chosen in
  *               the inline picker, advance to Ready for Development, and stamp
  *               ActivatedDateTime so it appears on the timeline) via

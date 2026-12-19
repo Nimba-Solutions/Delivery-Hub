@@ -70,7 +70,7 @@ global class DeliveryHubInstallHandler implements InstallHandler {
      * @description Initialises the org-default DeliveryHubSettings__c row on
      *              a fresh tenant install. No-ops when settings already exist,
      *              so a re-install / upgrade never overwrites admin choices
-     *              (an existing org such as MF prod is left untouched).
+     *              (an existing org such as client-prod is left untouched).
      *
      *              SAFE-BY-DEFAULT / ZERO-NOISE-ON-INSTALL: a brand-new org must
      *              never emit a user-visible side effect — email, in-app bell,

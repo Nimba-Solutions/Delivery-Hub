@@ -1,7 +1,7 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
- * @description  Triage controller backing the queue cards Jose runs on a
+ * @description  Triage controller backing the queue cards the client PM runs on a
  *               standup, front, middle and back of the work-item pipeline:
  *
  *               getCloseOutItems()  — back of pipe. WorkItems sitting in
@@ -573,7 +573,7 @@ public with sharing class DeliveryTriageController {
     }
 
     /**
-     * @description Jose resolves an inbound item himself — moves it to a
+     * @description The PM resolves an inbound item directly — moves it to a
      *              terminal stage ('Cancelled' when that value is in the
      *              terminal set, else 'Done'). Bulk, partial-failure-safe.
      * @param workItemIds Items to dismiss.
