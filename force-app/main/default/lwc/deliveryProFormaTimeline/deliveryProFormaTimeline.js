@@ -606,13 +606,13 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
      * authoritative buckets line up with NG's built-in default cut.
      */
     /**
-     * Best-effort fetch of the org's team capacity pool
-     * (DeliveryHubSettings__c.TeamPoolTxt__c via getTeamPool). Stored on
-     * this._teamPool for the mount's options.team. Resolves null on failure
-     * or when unconfigured — NG then applies its own vendor fallback, so a
-     * missing/bad setting can never break the timeline. Without options.team
-     * the Pace dial / Team Capacity modal quote NG's built-in Cloud Nimbus
-     * pool (named CN staff, 170h/mo) — wrong team on every subscriber org.
+     * Best-effort fetch of the org's team capacity pool via getTeamPool,
+     * which resolves through DeliveryCapacityService (the single capacity
+     * source: Developer Capacity records, else the Team Capacity Pool
+     * setting, else one nameless default line — never empty). Stored on
+     * this._teamPool for the mount's options.team. Resolves null only when
+     * the call itself fails — NG then applies its own built-in fallback
+     * pool, so a failed read can never break the timeline.
      */
     async _fetchTeamPool() {
         try {
@@ -730,10 +730,9 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                 // same batch so config.pacing.data is ready at mount, but its
                 // failure never rejects this Promise.all (handled inside).
                 this._fetchPacingData(),
-                // Team pool is best-effort too — resolves to null on failure
-                // or when DeliveryHubSettings__c.TeamPoolTxt__c is unset (NG
-                // then applies its own fallback). Awaited here so
-                // options.team is ready at mount.
+                // Team pool is best-effort too — resolves to null only when
+                // the read fails (NG then applies its own fallback). Awaited
+                // here so options.team is ready at mount.
                 this._fetchTeamPool(),
             ]);
             this._tasks = data || [];
@@ -962,11 +961,11 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // pacing-only config.pacing.onOpenItem path (kept above for
             // backward-compat with pre-0.204 bundles).
             onItemClick: (taskId) => this._navigateRecord(taskId),
-            // NG 0.205/0.206 (B4): the org's REAL team capacity pool from
-            // DeliveryHubSettings__c.TeamPoolTxt__c. Omitted (undefined) when
-            // unconfigured — NG then uses its vendor fallback, but every
-            // subscriber org should set its own so the Pace dial and Team
-            // Capacity modal never quote Cloud Nimbus staff to a client.
+            // NG 0.205/0.206 (B4): the org's team capacity pool as resolved
+            // by DeliveryCapacityService (Developer Capacity records, else
+            // the Team Capacity Pool setting, else one nameless default
+            // line), so the Pace dial quotes the same capacity as every
+            // other surface. Omitted (undefined) only if the read failed.
             team: this._teamPool || undefined,
             // NG 0.196.1 Auto-Schedule review-before-DML. When NG computes an
             // auto-schedule preview and the operator clicks Apply, NG hands the
