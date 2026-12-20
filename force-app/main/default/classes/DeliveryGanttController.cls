@@ -1685,9 +1685,8 @@ public with sharing class DeliveryGanttController {
     /**
      * @description One member of the org's delivery-team capacity pool, fed to
      *              the gantt as NG's `options.team` so the Pace dial / Team
-     *              Capacity modal quote THIS org's real team. Without it, NG
-     *              falls back to its vendor default (named Cloud Nimbus staff
-     *              at 170h/mo) — wrong team quoted to every subscriber.
+     *              Capacity modal quote THIS org's real team rather than the
+     *              gantt library's built-in placeholder roster.
      */
     public class TeamPoolMemberDTO {
         /** @description Display name shown in NG's Team Capacity modal. */
@@ -1701,76 +1700,38 @@ public with sharing class DeliveryGanttController {
     }
 
     /**
-     * @description Parses DeliveryHubSettings__c.TeamPoolTxt__c — entries
-     *              separated by ';', each 'Name|Role|HoursPerMonth' — into the
-     *              gantt's team pool. Blank/missing setting or malformed
-     *              entries resolve to an EMPTY list (never throws): the LWC
-     *              then omits options.team and NG applies its own fallback,
-     *              so a bad value can never break the timeline.
-     * @return Parsed active team pool; empty when unconfigured.
+     * @description The gantt's team pool, resolved by DeliveryCapacityService —
+     *              the single capacity source of truth — so the Pace dial's
+     *              ceiling equals the capacity every other surface shows:
+     *              DeveloperCapacity__mdt rows if the org has any, else the
+     *              DeliveryHubSettings__c.TeamPoolTxt__c entries
+     *              ('Name|Role|HoursPerMonth' separated by ';'), else one
+     *              NAMELESS line carrying the explicit default. Never empty and
+     *              never throws: an empty options.team would make NG fall back
+     *              to its own built-in roster, quoting the wrong team.
+     * @return The resolved active team pool, at least one line.
      */
     @AuraEnabled(cacheable=true)
     public static List<TeamPoolMemberDTO> getTeamPool() {
-        List<TeamPoolMemberDTO> out = new List<TeamPoolMemberDTO>();
+        List<DeliveryCapacityService.PoolMember> members;
         try {
-            DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
-            String raw = settings == null ? null : settings.TeamPoolTxt__c;
-            if (String.isNotBlank(raw)) {
-                for (String entry : raw.split(';')) {
-                    List<String> parts = entry.trim().split('\\|');
-                    if (parts.size() < 3) {
-                        continue;
-                    }
-                    Decimal hours;
-                    try {
-                        hours = Decimal.valueOf(parts[2].trim());
-                    } catch (Exception e) {
-                        continue;
-                    }
-                    if (String.isBlank(parts[0].trim()) || hours <= 0) {
-                        continue;
-                    }
-                    TeamPoolMemberDTO m = new TeamPoolMemberDTO();
-                    m.name = parts[0].trim();
-                    m.role = parts[1].trim();
-                    m.hoursPerMonth = hours;
-                    m.active = true;
-                    out.add(m);
-                }
-            }
+            members = DeliveryCapacityService.getTeamPoolMembers();
         } catch (Exception e) {
             System.debug(LoggingLevel.WARN,
-                '[DeliveryGanttController.getTeamPool] parse failed: ' + e.getMessage());
-            out.clear();
+                '[DeliveryGanttController.getTeamPool] resolve failed: ' + e.getMessage());
+            members = new List<DeliveryCapacityService.PoolMember>{
+                DeliveryCapacityService.defaultPoolMember()
+            };
         }
-        // Never hand the gantt an EMPTY pool. An empty options.team makes NG fall
-        // back to its vendored vendor-default roster — real, named Cloud Nimbus
-        // staff at 170h/mo — which leaks those names + hours to EVERY subscriber
-        // that hasn't seeded TeamPoolTxt__c (a live demo-exposure risk). A single
-        // NAMELESS role line keeps the forecast denominator sane and exposes
-        // nobody; the org overrides it the moment it seeds TeamPoolTxt__c.
-        if (out.isEmpty()) {
-            out.add(defaultTeamMember());
+        List<TeamPoolMemberDTO> out = new List<TeamPoolMemberDTO>();
+        for (DeliveryCapacityService.PoolMember member : members) {
+            TeamPoolMemberDTO m = new TeamPoolMemberDTO();
+            m.name = member.name;
+            m.role = member.role;
+            m.hoursPerMonth = member.hoursPerMonth;
+            m.active = true;
+            out.add(m);
         }
         return out;
     }
-
-    /**
-     * @description The nameless fallback team line used when TeamPoolTxt__c is
-     *              unset/unparseable, so NG never reaches its named vendor roster.
-     * @return A single active, role-labelled (not person-named) pool member.
-     */
-    private static TeamPoolMemberDTO defaultTeamMember() {
-        TeamPoolMemberDTO m = new TeamPoolMemberDTO();
-        m.name = 'Delivery Team';
-        m.role = 'Delivery';
-        m.hoursPerMonth = DEFAULT_TEAM_CAPACITY_HOURS;
-        m.active = true;
-        return m;
-    }
-
-    /** @description Baseline monthly capacity for the nameless fallback team
-     *              line. A sane denominator only — the Pace dial (1x/2x/3x) is
-     *              the real staffing lever; seed TeamPoolTxt__c to replace it. */
-    private static final Decimal DEFAULT_TEAM_CAPACITY_HOURS = 160;
 }

@@ -1360,12 +1360,14 @@ private class DeliveryGanttControllerTest {
     }
 
     /**
-     * @description getTeamPool parses the delimited settings value, skips
-     *              malformed entries, and returns empty (never throws) when
-     *              the setting is blank.
+     * @description With no DeveloperCapacity__mdt rows, getTeamPool returns the
+     *              Team Capacity Pool setting's entries: the delimited value
+     *              parses, and malformed, nameless and zero-hour entries are
+     *              skipped (never throws).
      */
     @IsTest
     static void testGetTeamPoolParsesSettingAndSkipsMalformed() {
+        DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>();
         DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
         settings.TeamPoolTxt__c = 'Alex|Lead Dev|80; Sam|SFDC Dev|45.5 ;bad-entry;|NoName|10;Cy|Zero|0';
         upsert settings;
@@ -1384,20 +1386,58 @@ private class DeliveryGanttControllerTest {
     }
 
     /**
-     * @description Blank/unset TeamPoolTxt__c resolves to a single NAMELESS
-     *              fallback line (not empty) so the LWC always passes options.team
-     *              and NG never reaches its named vendor roster — no staff names
-     *              leak to an unconfigured subscriber.
+     * @description Nothing configured (no DeveloperCapacity__mdt rows, blank
+     *              setting) resolves to a single NAMELESS line (not empty) so
+     *              the LWC always passes options.team and NG never reaches its
+     *              built-in roster. The line carries the same explicit default
+     *              every other capacity surface shows.
      */
     @IsTest
     static void testGetTeamPoolBlankSettingReturnsNamelessDefault() {
+        DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>();
+
         Test.startTest();
         List<DeliveryGanttController.TeamPoolMemberDTO> pool = DeliveryGanttController.getTeamPool();
+        Decimal resolvedMonthly = DeliveryCapacityService.getTeamCapacity(null).monthlyCapacityHours;
         Test.stopTest();
-        System.assertEquals(1, pool.size(), 'unconfigured setting yields one nameless fallback line');
+
+        System.assertEquals(1, pool.size(), 'unconfigured org yields one nameless fallback line');
         System.assertEquals('Delivery Team', pool[0].name, 'fallback line is a role label, not a person');
-        System.assert(pool[0].hoursPerMonth > 0, 'fallback carries a sane capacity denominator');
+        System.assertEquals(resolvedMonthly, pool[0].hoursPerMonth,
+            'fallback line carries the resolver default, the same number the capacity slider shows');
         System.assertEquals(true, pool[0].active, 'fallback line is active so NG counts it');
+    }
+
+    /**
+     * @description DeveloperCapacity__mdt rows win over the Team Capacity Pool
+     *              setting: the gantt pool lists the rows, and its hours sum to
+     *              the capacity the resolver reports to every other surface.
+     */
+    @IsTest
+    static void testGetTeamPoolPrefersDeveloperCapacityRows() {
+        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        settings.TeamPoolTxt__c = 'Alex|Lead Dev|80';
+        upsert settings;
+        DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>{
+            new DeveloperCapacity__mdt(
+                Label = 'Delivery Team',
+                DeveloperName = 'Delivery_Team',
+                MonthlyCapacityHoursNumber__c = 600,
+                AllocationPercentNumber__c = 50,
+                WorkflowTypeNameTxt__c = 'Software_Delivery'
+            )
+        };
+
+        Test.startTest();
+        List<DeliveryGanttController.TeamPoolMemberDTO> pool = DeliveryGanttController.getTeamPool();
+        Decimal resolvedMonthly = DeliveryCapacityService.getTeamCapacity(null).monthlyCapacityHours;
+        Test.stopTest();
+
+        System.assertEquals(1, pool.size(), 'one capacity row yields one pool line; the setting is ignored');
+        System.assertEquals('Delivery Team', pool[0].name, 'row label surfaces as the line name');
+        System.assertEquals(300, pool[0].hoursPerMonth, 'line hours are allocation-scaled: 600 at 50%');
+        System.assertEquals(resolvedMonthly, pool[0].hoursPerMonth,
+            'gantt pool total equals the resolver total');
     }
 
 }

@@ -146,8 +146,9 @@ global with sharing class DeliveryVelocityService {
         // A sparse completion window used to leave avgVelocity near zero, and dividing
         // the backlog by that near-zero denominator exploded the projected date into
         // absurdity (the "Velocity says 2028 while Forecast says Jul 2026" split).
-        // When the org has CONFIGURED capacity (DeveloperCapacity__mdt rows — the
-        // single capacity source of truth) and the remaining backlog carries estimates,
+        // When the org has CONFIGURED capacity (DeveloperCapacity__mdt rows, else the
+        // Team Capacity Pool setting — resolved by DeliveryCapacityService, the single
+        // capacity source of truth) and the remaining backlog carries estimates,
         // the capacity-implied throughput (weekly capacity hours ÷ average estimated
         // hours per remaining item) floors the denominator: a faster OBSERVED pace
         // still pulls the date earlier, but sparse history can no longer push it past
@@ -211,9 +212,11 @@ global with sharing class DeliveryVelocityService {
 
         Set<String> terminalStages = DeliveryWorkflowConfigService.getTerminalStageValues(workflowType);
 
-        // Load capacity configuration from the CMT via the single shared reader
-        // (DECISION-G3) — monthly-first row resolution + one test-injection point.
-        List<DeveloperCapacity__mdt> capacities = DeliveryCapacityService.queryRows(workflowType);
+        // Load capacity rows through the single resolver (DECISION-G3): the org's
+        // DeveloperCapacity__mdt rows, else its Team Capacity Pool setting entries
+        // (carried as in-memory rows with no user id, so they list with 0 active
+        // items), else none — the same rows getTeamCapacity totals.
+        List<DeveloperCapacity__mdt> capacities = DeliveryCapacityService.resolveRows(workflowType);
 
         // Count active items per developer
         Map<String, Integer> activeCountByDev = new Map<String, Integer>();

@@ -186,6 +186,26 @@ describe("c-delivery-capacity-forecast", () => {
         expect(slider.getAttribute("max")).toBe("8");
     });
 
+    it("labels the Team Capacity Pool setting when it is the source", async () => {
+        getTeamCapacity.mockResolvedValue({
+            monthlyCapacityHours: 130,
+            weeklyCapacityHours: 30,
+            developerEquivalents: 2,
+            perDeveloperMonthlyHours: 65,
+            isConfigured: true,
+            source: "TeamPool",
+            sourceLabel: "Team Capacity Pool setting (2 entries)"
+        });
+        getForecastItems.mockResolvedValue([item({ id: "a01", remaining: 300 })]);
+        const element = createComponent();
+        await flushPromises();
+
+        const text = element.shadowRoot.textContent;
+        expect(text).toContain("2 developers · ~130 h/mo");
+        expect(text).toContain("Team Capacity Pool setting");
+        expect(text).not.toContain("default model");
+    });
+
     it("falls back to the explicit 3×160 model when the CMT is unconfigured", async () => {
         // Default getTeamCapacity mock resolves null (unconfigured org).
         getForecastItems.mockResolvedValue([item({ id: "a01", remaining: 300 })]);
