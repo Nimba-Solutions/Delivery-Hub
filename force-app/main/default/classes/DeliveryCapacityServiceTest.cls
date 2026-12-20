@@ -4,7 +4,9 @@
  * @description  Tests for DeliveryCapacityService (DECISION-G3, Wave 5). Covers the
  *               explicit no-CMT fallback (3 × 160 = 480 h/mo — never near-zero),
  *               team-pool and per-developer row aggregation, monthly-first row
- *               resolution, allocation scaling, and the workflow-type filter.
+ *               resolution, allocation scaling, the workflow-type filter, and the
+ *               precedence chain (DeveloperCapacity__mdt rows → the Team Capacity
+ *               Pool setting → the explicit default).
  *               DeveloperCapacity__mdt rows cannot be inserted via DML (and packaged
  *               seed rows ARE visible to tests), so every test injects rows through
  *               the capacityRowsOverride seam for determinism.
@@ -64,6 +66,8 @@ private class DeliveryCapacityServiceTest {
                 'Fallback weekly hours derive from 480/mo — NEVER a silent near-zero');
             System.assert(cap.sourceLabel.containsIgnoreCase('default'),
                 'Fallback source label declares itself a default');
+            System.assertEquals(DeliveryCapacityService.SOURCE_DEFAULT, cap.source,
+                'Fallback source key is the default');
         }
     }
 
@@ -191,6 +195,131 @@ private class DeliveryCapacityServiceTest {
 
             System.assertEquals(1, sw.size(), 'Override rows honor the workflow filter');
             System.assertEquals(2, all.size(), 'Blank filter returns every override row');
+        }
+    }
+
+    // ── Precedence chain: DeveloperCapacity__mdt → Team Capacity Pool → default ──
+
+    /**
+     * @description Writes the Team Capacity Pool setting for the running test.
+     * @param value The 'Name|Role|HoursPerMonth;...' value to store.
+     */
+    private static void setTeamPool(String value) {
+        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        settings.TeamPoolTxt__c = value;
+        upsert settings;
+    }
+
+    /**
+     * @description Sums the hours of a resolved pool.
+     * @param members Pool lines.
+     * @return Total monthly hours.
+     */
+    private static Decimal poolHours(List<DeliveryCapacityService.PoolMember> members) {
+        Decimal total = 0;
+        for (DeliveryCapacityService.PoolMember member : members) {
+            total += member.hoursPerMonth;
+        }
+        return total;
+    }
+
+    @IsTest
+    static void testTeamPoolSettingAnswersWhenNoRows() {
+        System.runAs(testUser) {
+            DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>();
+            setTeamPool('Alex|Lead Dev|80; Sam|SFDC Dev|45.5 ;bad-entry;|NoName|10;Cy|Zero|0');
+
+            Test.startTest();
+            DeliveryCapacityService.TeamCapacity cap = DeliveryCapacityService.getTeamCapacity(null);
+            DeliveryCapacityService.TeamCapacity scoped =
+                DeliveryCapacityService.getTeamCapacity('Software_Delivery');
+            List<DeliveryCapacityService.PoolMember> pool = DeliveryCapacityService.getTeamPoolMembers();
+            Test.stopTest();
+
+            System.assertEquals(true, cap.isConfigured, 'A set Team Capacity Pool is configured capacity');
+            System.assertEquals(DeliveryCapacityService.SOURCE_TEAM_POOL, cap.source,
+                'No CMT rows + a set pool → the setting answers');
+            System.assert(cap.sourceLabel.contains('Team Capacity Pool'),
+                'Source label names the setting');
+            System.assertEquals(125.5, cap.monthlyCapacityHours,
+                'Two well-formed entries total 80 + 45.5; malformed entries are skipped');
+            System.assertEquals(2, cap.developerEquivalents,
+                'Each sub-160h entry counts as one developer-equivalent');
+            System.assertEquals(125.5, scoped.monthlyCapacityHours,
+                'The pool setting is org-wide: a workflow scope gets the same pool');
+            System.assertEquals(2, pool.size(), 'Pool lists the two parsed members');
+            System.assertEquals('Lead Dev', pool[0].role, 'Pool keeps the entry role');
+            System.assertEquals(cap.monthlyCapacityHours, poolHours(pool),
+                'Pool lines sum to the resolved total');
+        }
+    }
+
+    @IsTest
+    static void testTeamPoolAggregateEntryUsesDevMonthUnit() {
+        System.runAs(testUser) {
+            DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>();
+            setTeamPool('Delivery Team|Development|1000');
+
+            Test.startTest();
+            DeliveryCapacityService.TeamCapacity cap = DeliveryCapacityService.getTeamCapacity(null);
+            Test.stopTest();
+
+            System.assertEquals(1000, cap.monthlyCapacityHours, 'Single whole-team entry carries its hours');
+            System.assertEquals(6, cap.developerEquivalents,
+                'A whole-team entry translates like a team-pool row: round(1000 / 160) = 6');
+        }
+    }
+
+    @IsTest
+    static void testDeveloperCapacityRowsWinOverTeamPoolSetting() {
+        System.runAs(testUser) {
+            DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>{
+                teamRow(1000, 'Software_Delivery'),
+                devRow('Half Timer', fakeUserId(5), 40, 50)
+            };
+            setTeamPool('Alex|Lead Dev|80');
+
+            Test.startTest();
+            DeliveryCapacityService.TeamCapacity cap = DeliveryCapacityService.getTeamCapacity(null);
+            DeliveryCapacityService.TeamCapacity otherScope =
+                DeliveryCapacityService.getTeamCapacity('Other_Workflow');
+            List<DeliveryCapacityService.PoolMember> pool = DeliveryCapacityService.getTeamPoolMembers();
+            Test.stopTest();
+
+            System.assertEquals(DeliveryCapacityService.SOURCE_DEVELOPER_CAPACITY, cap.source,
+                'CMT rows exist → they answer and the setting is ignored');
+            // 1000 + (40 × 52/12 × 50%) = 1086.67.
+            System.assertEquals(1086.67, cap.monthlyCapacityHours, 'Total comes from the CMT rows only');
+            System.assertEquals(2, pool.size(), 'Pool lists one line per CMT row');
+            System.assertEquals('Team', pool[0].role, 'A row with no user id is a team line');
+            System.assertEquals('Developer', pool[1].role, 'A row with a user id is a developer line');
+            System.assertEquals(cap.monthlyCapacityHours, poolHours(pool),
+                'Pool lines sum to the resolved total');
+            System.assertEquals(false, otherScope.isConfigured,
+                'A scope with no rows gets the default, never the ignored setting');
+            System.assertEquals(DeliveryCapacityService.SOURCE_DEFAULT, otherScope.source,
+                'The default declares itself');
+            System.assertEquals(480, otherScope.monthlyCapacityHours, 'Default stays 3 × 160');
+        }
+    }
+
+    @IsTest
+    static void testNothingConfiguredPoolIsOneNamelessDefaultLine() {
+        System.runAs(testUser) {
+            DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>();
+
+            Test.startTest();
+            DeliveryCapacityService.TeamCapacity cap = DeliveryCapacityService.getTeamCapacity(null);
+            List<DeliveryCapacityService.PoolMember> pool = DeliveryCapacityService.getTeamPoolMembers();
+            List<DeveloperCapacity__mdt> rows = DeliveryCapacityService.resolveRows(null);
+            Test.stopTest();
+
+            System.assertEquals(DeliveryCapacityService.SOURCE_DEFAULT, cap.source, 'Nothing configured → default');
+            System.assertEquals(0, rows.size(), 'The default carries no rows');
+            System.assertEquals(1, pool.size(), 'The pool is never empty');
+            System.assertEquals('Delivery Team', pool[0].name, 'Default line is a role label, not a person');
+            System.assertEquals(cap.monthlyCapacityHours, pool[0].hoursPerMonth,
+                'Default line carries the same 480 h/mo the capacity result reports');
         }
     }
 }

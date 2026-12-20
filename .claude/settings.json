@@ -1,18 +1,21 @@
 {
+  "plansDirectory": "./.claude/plans",
   "permissions": {
-    "defaultMode": "bypassPermissions",
-    "includeCoAuthoredBy": false,
-    "plansDirectory": "./.claude/plans",
-    "additionalDirectories": ["~/.claude/"],
     "allow": [
-      "Bash(*)",
       "Read",
-      "Write",
-      "Edit",
-      "MultiEdit",
-      "WebFetch(*)",
       "WebSearch",
-      "mcp__ue-mcp__*"
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(git fetch*)",
+      "Bash(npm ci)",
+      "Bash(npm test*)",
+      "Bash(npm run lint*)",
+      "Bash(npx jest*)",
+      "Bash(sf scanner run*)",
+      "Bash(sf code-analyzer run*)"
     ],
     "deny": [
       "Edit(/etc/**)",
