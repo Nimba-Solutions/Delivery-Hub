@@ -289,6 +289,32 @@ private class DeliveryVelocityServiceTest {
     }
 
     @isTest
+    static void testCapacityUtilizationReadsTeamPoolSettingWhenNoRows() {
+        // No DeveloperCapacity__mdt rows but a set Team Capacity Pool: the panel
+        // lists the pool entries (the same rows the capacity resolver totals)
+        // instead of reporting "no capacity configured".
+        DeliveryCapacityService.capacityRowsOverride = new List<DeveloperCapacity__mdt>();
+        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        settings.TeamPoolTxt__c = 'Alex|Lead Dev|520;Sam|Developer|260';
+        upsert settings;
+
+        System.runAs(testUser) {
+            Test.startTest();
+            DeliveryVelocityService.CapacityResult result =
+                DeliveryVelocityService.getCapacityUtilization('Software_Delivery');
+            Test.stopTest();
+
+            System.assertEquals(2, result.developerCount, 'One line per pool entry');
+            System.assertEquals(180, result.totalCapacityHours,
+                'Weekly capacity = (520 + 260) × 12 / 52 = 120 + 60');
+            System.assertEquals('Alex', result.developers[0].developerName,
+                'Entry name surfaces as the line name');
+            System.assertEquals(0, result.developers[0].activeItemCount,
+                'Pool entries carry no user id, so no active items are attributed');
+        }
+    }
+
+    @isTest
     static void testGetCapacityUtilization() {
         System.runAs(testUser) {
             Test.startTest();

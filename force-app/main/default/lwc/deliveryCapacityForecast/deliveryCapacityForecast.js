@@ -13,12 +13,14 @@ const ORCH_FLOOR = 0.1; // steady-state run-point fraction once the team absorbs
 const HORIZON = 18; // months drawn
 
 // ── Capacity source (DECISION-G3 / W5.2) ────────────────────────────────────
-// The pace ceiling is CMT-driven: DeliveryCapacityService.getTeamCapacity reads
-// DeveloperCapacity__mdt (the single capacity source of truth) and returns the
-// team's monthly hours + developer-equivalents. When the subscriber org has no
-// CMT rows (or the call fails), this EXPLICIT fallback reproduces the slider's
-// historical hardcoded model — 3 developers × 160 h/mo = 480 h/mo — and the card
-// labels the number as a default. Never a silent near-zero.
+// The pace ceiling comes from DeliveryCapacityService.getTeamCapacity, the single
+// capacity resolver: Developer Capacity records (DeveloperCapacity__mdt) if the
+// org has any, else the Team Capacity Pool setting, else the explicit default.
+// It returns the team's monthly hours + developer-equivalents and says which
+// source answered. When nothing is configured (or the call fails), this EXPLICIT
+// fallback reproduces the slider's historical hardcoded model — 3 developers ×
+// 160 h/mo = 480 h/mo — and the card labels the number as a default. Never a
+// silent near-zero.
 const FALLBACK_DEV_EQUIVALENTS = 3;
 const FALLBACK_CAPACITY = {
     monthlyCapacityHours: HOURS_PER_DEV * FALLBACK_DEV_EQUIVALENTS,
@@ -26,6 +28,7 @@ const FALLBACK_CAPACITY = {
     developerEquivalents: FALLBACK_DEV_EQUIVALENTS,
     isConfigured: false
 };
+const SOURCE_TEAM_POOL = 'TeamPool'; // TeamCapacity.source when the settings field answered
 const MIN_SLIDER_MAX = 6; // never shrink the historical 1–6 dev range
 
 const GREENLIT = 'greenlit';
@@ -145,7 +148,10 @@ export default class DeliveryCapacityForecast extends NavigationMixin(LightningE
 
     get capacitySourceNote() {
         if (this.isFallbackCapacity) {
-            return `Capacity source: default model (${FALLBACK_DEV_EQUIVALENTS} developers × ${HOURS_PER_DEV} h/mo) — add Developer Capacity records to calibrate.`;
+            return `Capacity source: default model (${FALLBACK_DEV_EQUIVALENTS} developers × ${HOURS_PER_DEV} h/mo) — add Developer Capacity records or set the Team Capacity Pool setting to calibrate.`;
+        }
+        if (this.capacity.source === SOURCE_TEAM_POOL) {
+            return 'Capacity source: your configured team capacity (Team Capacity Pool setting).';
         }
         return 'Capacity source: your configured team capacity (Developer Capacity settings).';
     }
