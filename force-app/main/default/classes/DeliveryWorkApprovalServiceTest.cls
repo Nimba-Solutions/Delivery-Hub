@@ -747,10 +747,43 @@ private class DeliveryWorkApprovalServiceTest {
             'deciding user stamped on the previously-unassigned request');
 
         WorkItem__c after = [
-            SELECT ClientIntentionPk__c FROM WorkItem__c WHERE Id = :wi.Id
+            SELECT ClientIntentionPk__c, StageNamePk__c FROM WorkItem__c WHERE Id = :wi.Id
         ];
         System.assertEquals('On Hold', after.ClientIntentionPk__c,
             'declined item drops out of the committed cohort');
+        System.assertEquals('Backlog', after.StageNamePk__c,
+            'a declined item must leave the approval stage');
+    }
+
+    /**
+     * @description Declining a request on an item that was never moved to the
+     *              approval stage (offer sent straight from the request record)
+     *              parks it On Hold but leaves its current stage alone.
+     */
+    @IsTest
+    static void testDeclineLeavesNonApprovalStageAlone() {
+        configureSettings(null, null, null);
+        WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
+            'EstimatedHoursNumber__c' => 30,
+            'StageNamePk__c' => 'In Development'
+        });
+        WorkRequest__c offer = new WorkRequest__c(
+            WorkItemId__c = wi.Id,
+            StatusPk__c = 'Offer Sent',
+            QuotedHoursNumber__c = 30
+        );
+        insert offer;
+
+        Test.startTest();
+        DeliveryWorkApprovalService.decline(offer.Id, 'Not approved');
+        Test.stopTest();
+
+        WorkItem__c after = [
+            SELECT ClientIntentionPk__c, StageNamePk__c FROM WorkItem__c WHERE Id = :wi.Id
+        ];
+        System.assertEquals('In Development', after.StageNamePk__c,
+            'only an item waiting in an approval stage moves on decline');
+        System.assertEquals('On Hold', after.ClientIntentionPk__c, 'still parked');
     }
 
     /**
@@ -763,7 +796,8 @@ private class DeliveryWorkApprovalServiceTest {
         configureSettings(null, null, null);
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 40,
-            'ClientPreApprovedHoursNumber__c' => 40
+            'ClientPreApprovedHoursNumber__c' => 40,
+            'StageNamePk__c' => 'In Development'
         });
         Id newRequestId = DeliveryWorkApprovalService.requestIncrease(wi.Id, 10, 'delta ask');
 
@@ -780,13 +814,15 @@ private class DeliveryWorkApprovalServiceTest {
             'reason stored');
 
         WorkItem__c after = [
-            SELECT ClientIntentionPk__c, ClientPreApprovedHoursNumber__c
+            SELECT ClientIntentionPk__c, ClientPreApprovedHoursNumber__c, StageNamePk__c
             FROM WorkItem__c WHERE Id = :wi.Id
         ];
         System.assertEquals(40, after.ClientPreApprovedHoursNumber__c,
             'original cap untouched');
         System.assertNotEquals('On Hold', after.ClientIntentionPk__c,
             'in-flight item must NOT park when only the delta is declined');
+        System.assertEquals('In Development', after.StageNamePk__c,
+            'in-flight item keeps its stage when only the delta is declined');
     }
 
     // ────────────────────────────────────────────────────────────────────

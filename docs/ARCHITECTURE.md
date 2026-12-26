@@ -638,7 +638,7 @@ Shipped across 0.272 → 0.276 (PRs #891–#893, #899–#900, #904). Client-faci
 | Object | Fields | Role |
 |--------|--------|------|
 | **WorkRequest__c** | `StatusPk__c` (lifecycle: Draft / Offer Sent / Accepted / In Progress / Completed / Budget Hold / Inactive), `QuotedHoursNumber__c`, `PreApprovedHoursNumber__c`, `RequestedBudgetIncreaseNumber__c`, `ApproverUserLookup__c`, `DecisionDateTime__c`, `DecisionNoteTxt__c`, `StandDownReasonTxt__c`, `AutoApprovedDateTime__c` | Carries the quote and the final decision state |
-| **WorkItem__c** | `ClientPreApprovedHoursNumber__c` (THE canonical client-approved cap), `StageNamePk__c` (moved by the lifecycle), `ClientIntentionPk__c` (`On Hold` on decline of a never-approved item) | Receives the cap; stage reflects approval state |
+| **WorkItem__c** | `ClientPreApprovedHoursNumber__c` (THE canonical client-approved cap), `StageNamePk__c` (moved by the lifecycle), `ClientIntentionPk__c` (`On Hold` on decline of a never-approved item, which also returns from the approval stage to `Backlog`) | Receives the cap; stage reflects approval state |
 | **DeliveryHubSettings__c** | `ApproverUserIdTxt__c` (default approver, Text 18), `ApproverBackupUserIdTxt__c` (optional backup approver — may decide, never auto-assigned, gets no submit pings), `DiscretionaryThresholdHoursNumber__c` (per-request auto-approve ceiling), `DiscretionaryMonthlyCapHoursNumber__c` (monthly auto-approve budget), `EnforceApprovalCapDateTime__c` (flag-vs-block cap mode toggle) | Approver routing + discretionary gate + cap posture |
 | **ActivityLog__c** | `ActionTypePk__c = 'Work_Approval'` rows (Auto_Approve / Approve / Approve_Increase / Decline / Request_Increase) | Immutable per-event decision history on the SHA-256 hash chain |
 

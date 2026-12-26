@@ -60,7 +60,8 @@
  *                    never blocks the rest of the batch.
  *               decline(workRequestId, reason)
  *                 -> request StatusPk__c='Inactive' with StandDownReasonTxt__c;
- *                    the WorkItem parks (ClientIntentionPk__c='On Hold') ONLY
+ *                    the WorkItem parks (ClientIntentionPk__c='On Hold', and
+ *                    out of the approval stage to Backlog) ONLY
  *                    when nothing was previously approved — declining a budget
  *                    INCREASE leaves the in-flight item and its original cap
  *                    untouched.
@@ -109,6 +110,11 @@ global with sharing class DeliveryWorkApprovalService {
     /** WorkItem__c stage values driven by the approval lifecycle. */
     public static final String STAGE_READY_FOR_FINAL_APPROVAL = 'Ready for Final Approval';
     public static final String STAGE_READY_FOR_DEVELOPMENT = 'Ready for Development';
+
+    /** Stages that mean "waiting on the approver"; a stand-down must leave them. */
+    private static final Set<String> AWAITING_APPROVAL_STAGES = new Set<String>{
+        STAGE_READY_FOR_FINAL_APPROVAL, 'Final Approving'
+    };
 
     /** WorkItem__c client intention written on decline. */
     public static final String INTENT_ON_HOLD = 'On Hold';
@@ -586,7 +592,8 @@ global with sharing class DeliveryWorkApprovalService {
     /**
      * @description Approver-side decline. Stands the request down (Inactive +
      *              StandDownReasonTxt__c). The WorkItem parks
-     *              (ClientIntentionPk__c='On Hold') ONLY when nothing was
+     *              (ClientIntentionPk__c='On Hold', and back to Backlog when it
+     *              was waiting in an approval stage) ONLY when nothing was
      *              previously approved — declining a budget increase leaves
      *              the in-flight item and its original cap untouched.
      * @param workRequestId The WorkRequest__c being declined.
@@ -600,7 +607,7 @@ global with sharing class DeliveryWorkApprovalService {
 
     /**
      * @description Approver-side "not now". Same stand-down as decline, but
-     *              the item moves to the Backlog stage instead of On Hold.
+     *              the item is not marked On Hold and always moves to Backlog.
      *              An item that already has approved hours stays in flight.
      * @param workRequestId The WorkRequest__c being deferred.
      * @param note Optional approver note, appended to the reason.
@@ -625,6 +632,9 @@ global with sharing class DeliveryWorkApprovalService {
             update req;
             if (parkItem) {
                 itemUpdate.Id = req.WorkItemId__c;
+                if (AWAITING_APPROVAL_STAGES.contains(req.WorkItemId__r.StageNamePk__c)) {
+                    itemUpdate.StageNamePk__c = STAGE_BACKLOG;
+                }
                 update itemUpdate;
             }
         } catch (Exception e) {
@@ -823,7 +833,8 @@ global with sharing class DeliveryWorkApprovalService {
         List<WorkRequest__c> reqs = [
             SELECT Id, StatusPk__c, QuotedHoursNumber__c, WorkItemId__c,
                    RequestedBudgetIncreaseNumber__c, ApproverUserLookup__c,
-                   WorkItemId__r.ClientPreApprovedHoursNumber__c
+                   WorkItemId__r.ClientPreApprovedHoursNumber__c,
+                   WorkItemId__r.StageNamePk__c
             FROM WorkRequest__c
             WHERE Id = :workRequestId
             WITH SYSTEM_MODE
