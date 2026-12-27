@@ -182,6 +182,19 @@ describe("c-delivery-intake-queue", () => {
         expect(toastDetail.message).toContain("1 item dismissed");
     });
 
+    it("is not empty while drafts are waiting", async () => {
+        const element = createComponent();
+        getIntakeItems.emit([]);
+        await flushPromises();
+        const drafts = element.shadowRoot.querySelector("c-delivery-draft-items");
+        drafts.dispatchEvent(new CustomEvent("draftcount", { detail: 2 }));
+        await flushPromises();
+        expect(element.shadowRoot.querySelector(".queue-empty")).toBeNull();
+        drafts.dispatchEvent(new CustomEvent("draftcount", { detail: 0 }));
+        await flushPromises();
+        expect(element.shadowRoot.querySelector(".queue-empty")).not.toBeNull();
+    });
+
     it("shows the empty state when there is no inbound work", async () => {
         const element = createComponent();
         getIntakeItems.emit([]);

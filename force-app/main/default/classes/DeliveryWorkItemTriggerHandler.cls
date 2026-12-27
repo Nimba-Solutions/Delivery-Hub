@@ -464,6 +464,8 @@ public without sharing class DeliveryWorkItemTriggerHandler {
                 FROM WorkItemDependency__c
                 WHERE BlockedWorkItemLookup__c IN :workItemsToCheck
                 AND BlockingWorkItemLookup__r.StageNamePk__c NOT IN :resolvedStages
+                // 'Relates To' and 'Clones' are information, not a reason to stop. Blank means Blocks.
+                AND TypePk__c IN ('Blocks', NULL)
                 WITH SYSTEM_MODE
             ];
             for (WorkItemDependency__c dependency : unresolvedBlockers) {

@@ -1,0 +1,31 @@
+<template>
+    <section class="proof">
+        <div class="proof-header">
+            <h2 class="proof-title">Proof</h2>
+            <p class="proof-status">{statusText}</p>
+        </div>
+        <template lwc:if={hasAnything}>
+            <div class="proof-pictures">
+                <template for:each={pictures} for:item="pic">
+                    <div key={pic.label} class="proof-picture">
+                        <h3 class="proof-label">{pic.label}</h3>
+                        <template lwc:if={pic.url}>
+                            <button class="proof-open" data-id={pic.documentId} onclick={handleOpen}>
+                                <img src={pic.url} alt={pic.alt} loading="lazy">
+                            </button>
+                        </template>
+                        <template lwc:else>
+                            <p class="proof-missing">No picture yet</p>
+                        </template>
+                    </div>
+                </template>
+            </div>
+            <template lwc:if={summary}>
+                <p class="proof-summary">{summary}</p>
+            </template>
+        </template>
+        <template lwc:if={isEmpty}>
+            <p class="proof-empty">Attach a picture whose name starts with "Before" and one that starts with "After", and they show up here.</p>
+        </template>
+    </section>
+</template>

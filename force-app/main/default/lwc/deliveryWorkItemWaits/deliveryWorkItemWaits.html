@@ -1,0 +1,13 @@
+<template>
+    <template for:each={lines} for:item="line">
+        <p key={line.key} class={line.className}>
+            <strong>{line.lead}</strong>
+            <template for:each={line.items} for:item="item">
+                <span key={item.id} class="waits-item">
+                    <button class="waits-link" data-id={item.id} onclick={handleOpen}>{item.label}</button>{item.suffix}
+                </span>
+            </template>
+            <template lwc:if={line.more}><span>{line.more}</span></template>
+        </p>
+    </template>
+</template>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WaitsOnTxt__c</fullName>
+    <description>Order numbers of the drafts in the same batch that must finish first</description>
+    <inlineHelpText>Comma-separated, for example: 1,3.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>Waits On</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

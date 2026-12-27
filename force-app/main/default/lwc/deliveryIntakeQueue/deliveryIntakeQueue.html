@@ -21,6 +21,8 @@
             </div>
         </div>
 
+        <c-delivery-draft-items ondraftcount={handleDraftCount}></c-delivery-draft-items>
+
         <template lwc:if={isLoading}>
             <div class="queue-loading">
                 <lightning-spinner alternative-text="Loading intake queue..." size="small"></lightning-spinner>

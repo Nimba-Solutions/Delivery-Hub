@@ -1,0 +1,8 @@
+:host { display: block; }
+.waits { margin: 0; padding: 0.625rem 1rem; font-size: 0.875rem; color: #1f2937; background: #ffffff; border: 1px solid #e5e7eb; overflow-wrap: anywhere; }
+.waits_open { background: #fff3d6; border-color: #e8c46a; }
+.waits_ready { background: #e8f7ee; border-color: #9fd6b4; }
+.waits-item { margin-left: 0.35rem; }
+.waits-link { background: none; border: 0; padding: 0; color: #0b5cab; text-align: left; cursor: pointer; }
+.waits-link:hover { text-decoration: underline; }
+.waits-link:focus-visible { outline: 2px solid #0b5cab; outline-offset: 2px; }

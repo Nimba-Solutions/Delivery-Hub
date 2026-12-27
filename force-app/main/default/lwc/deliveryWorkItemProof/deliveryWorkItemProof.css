@@ -1,0 +1,14 @@
+:host { display: block; margin-bottom: 0.75rem; }
+.proof { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.75rem; overflow: hidden; font-size: 0.8125rem; }
+.proof-header { padding: 0.875rem 1.25rem; background: #eff6ff; border-bottom: 1px solid #e5e7eb; }
+.proof-title { font-size: 1rem; font-weight: 600; color: #1f2937; margin: 0; }
+.proof-status { color: #4b5563; margin: 0.15rem 0 0; }
+.proof-pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; padding: 1rem 1.25rem; }
+.proof-picture { min-width: 0; }
+.proof-label { font-weight: 600; color: #1f2937; margin: 0 0 0.35rem; }
+.proof-open { display: block; width: 100%; padding: 0; border: 1px solid #d1d5db; background: none; cursor: zoom-in; }
+.proof-open:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.proof-open img { display: block; width: 100%; height: auto; max-height: 28rem; object-fit: cover; object-position: top; }
+.proof-missing { padding: 1.5rem; text-align: center; color: #4b5563; border: 1px dashed #9ca3af; margin: 0; }
+.proof-summary { white-space: pre-wrap; overflow-wrap: anywhere; color: #1f2937; padding: 0 1.25rem 1rem; margin: 0; }
+.proof-empty { color: #4b5563; padding: 1rem 1.25rem; margin: 0; }

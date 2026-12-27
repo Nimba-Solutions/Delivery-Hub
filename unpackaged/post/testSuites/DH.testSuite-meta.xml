@@ -168,6 +168,8 @@
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySlackInboundHandlerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryStaleInvoiceCheckTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySyncDismissalServiceTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryDraftItemControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryWorkItemProofControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryTriageControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryTriggerControlTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryWeeklyDigestQueueableTest</testClassName>
