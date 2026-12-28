@@ -178,4 +178,20 @@ private class DeliveryClientOnboardingControllerTest {
             System.assert(found, 'Should include Client A');
         }
     }
+
+    /** @description It hands out an access code, so only an admin may do it. */
+    @isTest
+    static void testNeedsAnAdmin() {
+        DeliveryAccessService.adminOverride = false;
+        Boolean refused = false;
+        Test.startTest();
+        try {
+            DeliveryClientOnboardingController.onboardClient('Acme Bakery', 'orders@example.com', 100, null, null);
+        } catch (AuraHandledException e) {
+            refused = true;
+        }
+        Test.stopTest();
+        System.assert(refused, 'refused');
+        System.assertEquals(0, [SELECT COUNT() FROM PortalAccess__c WHERE EmailTxt__c = 'orders@example.com'], 'no access was made');
+    }
 }

@@ -56,6 +56,16 @@ public without sharing class DeliverySyncEngine {
     }
 
     /**
+     * @description Whether this org has switched off sync with other orgs.
+     *              Everything that queues a message or a job asks here.
+     * @return true while DisableSyncCaptureDateTime__c is set.
+     */
+    public static Boolean isOff() {
+        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        return settings != null && settings.DisableSyncCaptureDateTime__c != null;
+    }
+
+    /**
      * @description Captures field-level changes on records and fans out Sync Items to downstream
      * vendors (Push) and upstream clients (Hub) based on DAG routing edges.
      * @param newRecords The list of new/updated SObject records from the trigger context.
@@ -72,7 +82,7 @@ public without sharing class DeliverySyncEngine {
         // (client lookup / WorkRequest routes) that billing also depends on
         // and therefore can't be cleared. With sync dormant, un-sendable rows
         // would otherwise accumulate on every significant edit.
-        if (DeliveryHubSettings__c.getOrgDefaults().DisableSyncCaptureDateTime__c != null) {
+        if (isOff()) {
             return;
         }
         // Refined relay gate (replaces legacy full-suppress early-return):

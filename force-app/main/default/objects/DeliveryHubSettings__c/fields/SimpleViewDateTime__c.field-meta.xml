@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SimpleViewDateTime__c</fullName>
+    <description>When populated, Home and the workspace show only the screens the main loop needs: ask, approve, do, log hours, invoice, get paid. When null, everything shows unless it is hidden one by one. It sits on top of those choices and never changes them.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Turn it on or off in Settings, Simple View.</inlineHelpText>
+    <label>Simple View Since</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

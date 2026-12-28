@@ -53,7 +53,7 @@ public without sharing class DeliveryContentDocLinkTriggerHandler {
         // ==========================================
         // ECHO SUPPRESSION: Abort if Downloading
         // ==========================================
-        if (DeliverySyncEngine.isSyncContext) {
+        if (DeliverySyncEngine.isSyncContext || DeliverySyncEngine.isOff()) {
             return;
         }
 

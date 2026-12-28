@@ -2,7 +2,7 @@
 
 > The eight patterns that recur across every Apex service, every custom object, every test, and every PR review. New code that conflicts with one of these patterns is a flag for re-review, not an acceptable variation.
 
-These principles were extracted from the project's CLAUDE.md, the recurring upload-beta and PR-feedback incidents documented in `feedback_*.md` memories, and the post-cycle audit reports under `docs/audits/`. Each section names the pattern, explains the failure mode it prevents, and points at a current call site.
+These principles were extracted from `CLAUDE.md`, past packaging failures, and the audit reports under `docs/archive/audits/`. Each section names the pattern, explains the failure mode it prevents, and points at a current call site.
 
 ---
 
@@ -165,7 +165,7 @@ Three rules that aren't a pattern per se but apply to every change:
 
 ## Related reading
 
-- `docs/CONTRIBUTING.md` — how to apply these principles in a new PR (branch naming, test pattern, PMD ruleset, upload-beta gotcha checklist)
+- `CONTRIBUTING.md` — how to apply these principles in a new PR (branch naming, test pattern, PMD ruleset, upload-beta gotcha checklist)
 - `docs/ARCHITECTURE.md` — the object model + service-layer map
 - `docs/FIELD_NAMING.md` — the typed-suffix field naming convention these principles assume
-- `docs/audits/architecture-governor-review-2026-05-21.md` — the most recent audit showing where the patterns actually held in production code
+- `docs/archive/audits/architecture-governor-review-2026-05-21.md` — the most recent audit showing where the patterns actually held in production code

@@ -3,6 +3,7 @@
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryAiControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryAutoDiagnoseServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryGanttControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryGanttEditServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySlackServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryContentDocLinkTriggerHandlerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryFileBytesResourceTest</testClassName>
@@ -169,6 +170,9 @@
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryStaleInvoiceCheckTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySyncDismissalServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryDraftItemControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryPlanControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryFirstStepsControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliverySimpleViewControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryHoursDraftControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryHoursApprovalControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryOwedLaterControllerTest</testClassName>

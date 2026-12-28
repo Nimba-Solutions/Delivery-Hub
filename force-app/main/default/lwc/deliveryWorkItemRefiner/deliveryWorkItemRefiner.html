@@ -18,6 +18,8 @@
                     object-api-name={workItemObjectApiName}
                     onsuccess={handleWorkItemSave}>
 
+                    <lightning-messages></lightning-messages>
+
                     <div class="slds-text-title_caps slds-m-bottom_x-small">1. Define Success</div>
 
                     <!-- AI Suggest row -->
@@ -60,7 +62,7 @@
                     <div class="slds-grid slds-gutters slds-m-top_small">
                         <div class="slds-col">
                             <div class="slds-text-title_caps slds-m-bottom_small">2. Client Constraints</div>
-                            <lightning-input-field field-name="%%%NAMESPACE_DOT%%%ClientPreApprovedHoursNumber__c"></lightning-input-field>
+                            <lightning-output-field field-name="%%%NAMESPACE_DOT%%%ClientPreApprovedHoursNumber__c"></lightning-output-field>
                         </div>
                         <div class="slds-col">
                             <div class="slds-text-title_caps slds-m-bottom_small">3. Deadline</div>

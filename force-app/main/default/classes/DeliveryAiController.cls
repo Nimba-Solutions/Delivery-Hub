@@ -82,7 +82,7 @@ global with sharing class DeliveryAiController {
     @AuraEnabled
     global static String draftBoardSummary() {
         try {
-            return draftBoardSummaryForRest();
+            return draftBoardSummaryForRest(null);
         } catch (DeliveryHubException e) {
             throw new AuraHandledException(e.getMessage());
         }
@@ -96,19 +96,19 @@ global with sharing class DeliveryAiController {
      *
      *              REST callers (e.g., DeliveryPublicApiService.getBoardSummary)
      *              MUST call this method, not draftBoardSummary().
+     * @param clientId Only this client's items; null means every client, for the
+     *        team's own summary.
      * @return String The generated weekly status text.
      */
-    public static String draftBoardSummaryForRest() {
+    public static String draftBoardSummaryForRest(Id clientId) {
         DeliveryHubSettings__c settings = getValidatedSettings();
 
-        List<WorkItem__c> workItems = [
-            SELECT Name, BriefDescriptionTxt__c, StageNamePk__c, PriorityPk__c
-            FROM WorkItem__c
-            WHERE ActivatedDateTime__c != null
-            AND TemplateMarkedDateTime__c = null
-            WITH SYSTEM_MODE
-            ORDER BY StageNamePk__c, SortOrderNumber__c
-        ];
+        List<WorkItem__c> workItems = Database.queryWithBinds(
+            'SELECT Name, BriefDescriptionTxt__c, StageNamePk__c, PriorityPk__c FROM WorkItem__c'
+                + ' WHERE ActivatedDateTime__c != null AND TemplateMarkedDateTime__c = null'
+                + (clientId == null ? '' : ' AND ClientNetworkEntityLookup__c = :clientId')
+                + ' ORDER BY StageNamePk__c, SortOrderNumber__c',
+            new Map<String, Object>{ 'clientId' => clientId }, AccessLevel.SYSTEM_MODE);
 
         if (workItems.isEmpty()) {
             throw new DeliveryHubException('No active work items found to summarise.');

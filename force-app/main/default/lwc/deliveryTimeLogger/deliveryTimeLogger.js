@@ -10,7 +10,7 @@
  * @author       Cloud Nimbus LLC
  */
 import { LightningElement, api, wire, track } from 'lwc';
-import { getRecord, getFieldValue, refreshApex } from 'lightning/uiRecordApi';
+import { getRecord, getFieldValue, notifyRecordUpdateAvailable } from 'lightning/uiRecordApi';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import logHours from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTimeLoggerController.logHours';
 import isApprovalRequired from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTimeLoggerController.isApprovalRequired';
@@ -138,7 +138,7 @@ export default class DeliveryTimeLogger extends LightningElement {
             this.notesValue = '';
             this.selectedPreset = 1;
             this.workDateValue = this.todayDate;
-            await refreshApex(this.wiredWorkItem);
+            await notifyRecordUpdateAvailable([{ recordId: this.recordId }]);
         } catch (error) {
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Error Logging Time',

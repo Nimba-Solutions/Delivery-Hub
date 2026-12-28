@@ -18,76 +18,70 @@ Include as much detail as possible:
 We will acknowledge receipt within 48 hours and provide an initial assessment
 within 5 business days.
 
-## Security Posture
+## How it protects data
 
-Delivery Hub ships with a defense-in-depth posture and audit-grade integrity
-controls. The short version:
+This describes the code on `main`. Some protections are off until you turn them on.
 
-### Audit integrity
+### Activity trail
 
-- **SHA-256 hash chain** on every `ActivityLog__c` record via
-  `DeliveryAuditChainService.setHashOnInsert()`. Each row stores its own hash
-  and the parent row's hash, producing a tamper-evident ledger. Tamper with any
-  field and every downstream hash mismatches.
-- **Legal hold mode** — set `LegalHoldEnabledDateTime__c` on
-  `DeliveryHubSettings__c` and the audit chain records cannot be deleted.
-- **Chain verification** — `DeliveryAuditChainService.validateChain(batchSize)`
-  walks the chain and returns the first mismatch.
-- **Document signing hash chain** — `DocumentAction__c.PriorHashTxt__c`
-  materializes the chain parent at sign time so every signature is cryptographically
-  linked to every prior audit event.
+- Each new `ActivityLog__c` row stores a SHA-256 hash that includes the hash of
+  the row before it. See `DeliveryAuditChainService.setHashOnInsert()`.
+- **Known limit:** the built-in check of that chain (`validateChain` and
+  `validateChainForRecord`) can report good rows as broken. The hash is made
+  before the row has an ID, but the check includes the ID. Do not rely on the
+  check, or on `hashChainVerified` in the API, as proof.
+- A row with `LegalHoldDateTime__c` filled in cannot be deleted.
 
-### Data integrity
+### Documents and signing
 
-- **`FOR UPDATE` locks** on critical hot paths. `DeliveryDocActionService.loadPendingAction`
-  uses `WITH SYSTEM_MODE ... FOR UPDATE` so two simultaneous signers cannot
-  double-sign the same slot. The sync reconciler uses the same pattern for
-  concurrent drift-detection runs.
-- **Immutable JSON snapshots** — every generated document stores a frozen JSON
-  snapshot. Changing hours, rates, or descriptions after generation does not
-  mutate previously-generated documents. Regeneration creates a new version
-  with `PreviousVersionId__c` linking back and the superseded document marked
-  `Superseded`, excluded from A/R rollups.
-- **Master-Detail ownership** — signing, transaction, and portal access
-  records are all child records of their parent (document, network entity)
-  with `reparentableMasterDetail=false`, preventing cross-tenant leaks via
-  parent reassignment.
+- A generated document keeps a JSON snapshot. Later changes to hours or rates do
+  not change it. Generating again makes a new version, linked by
+  `PreviousVersionLookup__c`, and marks the old one Superseded.
+- Signing saves the consent, name, time, address and browser of the signer.
+- Each signer has their own token. It is cleared when they sign. The row is
+  locked while signing, so one slot cannot be signed twice.
+- Signing by an administrator inside the org is off until
+  `EnableAdminSigningDateTime__c` is set.
+- Treat document links and signing links as secrets. Anyone who has one can use it.
+- We make no claim that this meets a specific law or standard.
 
-### Authentication & authorization
+### API access
 
-- **Public API**: `X-Api-Key` header matched against `NetworkEntity__c.ApiKeyTxt__c`
-  with `ConnectionStatusPk__c = 'Connected'`. Data is scoped to the authenticated
-  entity — cross-entity reads return 403.
-- **Sync API**: opt-in `X-Api-Key` + opt-in HMAC-SHA256 body signing via
-  `X-Signature` header and `HmacSecretTxt__c` on the target NetworkEntity.
-  Backward compatible — no secret means no signature validation.
-- **Document signing**: per-signer tokens in `DocumentAction__c.SignerTokenTxt__c`.
-  Tokens rotate to `null` on completion as defense in depth. Admin-side signing
-  is gated behind `DeliveryHubSettings__c.EnableAdminSigningDateTime__c` and
-  off by default.
-- **FLS posture**: portal and sync controllers run `WITHOUT SHARING` with
-  `WITH SYSTEM_MODE` queries by design (these are system-level code paths
-  operating on behalf of authenticated external callers). Entity-level access
-  checks are enforced in Apex via NetworkEntity relationship validation, not
-  via org-wide sharing rules. Sensitive fields like
-  `DocumentAction__c.SignerTokenTxt__c` are excluded from the guest-user
-  permission set (PR #597).
-- **Rate limiting**: opt-in per-entity throttling on both Public API
-  (`PublicApiRateLimitNumber__c`, default 100/hr) and Sync API
-  (`SyncApiRateLimitNumber__c`, default 60/hr). HTTP 429 + `Retry-After: 3600`
-  header on breach.
+- **Public API:** needs an `X-Api-Key` that matches a connected
+  `NetworkEntity__c`. Client routes return only that company's data. The feature
+  routes, the scratch-org routes and `/api/board-summary` are for your own tools:
+  use a separate key for those. See the [API guide](docs/PUBLIC_API_GUIDE.md).
+- **Rate limits are off by default.** Set `PublicApiRateLimitNumber__c` and
+  `SyncApiRateLimitNumber__c` to turn them on.
+- **Sync API:** no longer offered, kept for existing connections. Its key check
+  and `X-Signature` signing (`HmacSecretTxt__c`) are optional.
+- API and background classes run `without sharing` with `WITH SYSTEM_MODE` on
+  purpose. They check access in code, not through sharing rules.
 
-### Clickjacking
+### Public Salesforce Site
 
-- Salesforce Site `clickjackProtectionLevel` is set to `SameOriginOnly`
-  (PR #597). Delivery Hub does not allow all framing.
+The package does not include a Site. If you create one, for outside signing or
+the API, you choose its clickjack and guest settings. Give its guest user only
+the `DeliveryHubGuestUser` permission set.
 
 ### Secrets
 
-- Shared secrets (`HmacSecretTxt__c`, `ApiKeyTxt__c`, OpenAI key on
-  `CloudNimbusGlobalSettings__mdt`) are stored in standard Salesforce fields
-  with field-level security enforced. Do not log secrets. Do not commit
-  secrets to `.env` files in the repo.
+- The OpenAI key is a text field, `OpenAIApiKeyTxt__c`, on the
+  `DeliveryHubSettings__c` custom setting. It is not encrypted, and other code in
+  your org can read it. Use a key with a spending limit.
+- API keys and signing secrets are text fields on `NetworkEntity__c`. Limit who
+  can see them with field-level security.
+- Do not log secrets or commit them to a repository.
+
+### What leaves your org
+
+Your work stays in your org unless you use one of these:
+
+- **Quickstart Connection** sends your org's name, its ID and a new key to the
+  publisher. You do not need it. Skip it.
+- **AI features** send work item text to OpenAI, with your own key.
+- **Slack, webhooks, email and existing sync connections** send what you set them
+  up to send.
 
 ## Scope
 
@@ -107,7 +101,7 @@ The following areas are in scope for security reports:
 - **Audit chain** — hash chain tampering, legal hold bypass, activity log
   deletion with legal hold enabled
 - **Custom Metadata and configuration** — privilege escalation via metadata
-  manipulation, stage gate bypass, approval chain bypass
+  manipulation, stage gate bypass, approval bypass
 
 ## Out of Scope
 
@@ -121,5 +115,5 @@ The following areas are in scope for security reports:
 ## Disclosure
 
 We follow coordinated disclosure. Once a fix is released, we will credit the
-reporter (unless anonymity is requested) and publish a summary in the release
-notes and [docs/CHANGELOG.md](docs/CHANGELOG.md).
+reporter (unless anonymity is requested) and publish a summary in the
+[release notes](https://github.com/Nimba-Solutions/Delivery-Hub/releases).

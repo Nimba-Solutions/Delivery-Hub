@@ -85,7 +85,7 @@ export default class DeliveryWorkItemRefiner extends NavigationMixin(LightningEl
         if (!clientHoursCheck) {
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Missing Client Hours',
-                message: 'Please set Client Pre-Approved Hours before creating a Vendor Request.',
+                message: 'Hours have to be approved before you create a vendor request. Send the offer from the Approval panel.',
                 variant: 'error'
             }));
             return;

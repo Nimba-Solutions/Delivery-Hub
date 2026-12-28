@@ -123,13 +123,7 @@ export default class DeliveryWorkItemActionCenter extends LightningElement {
 
         // --- 1. DETERMINE MISSING FIELDS (Cumulative Health Check) ---
         
-        // Rule: Need Pre-Approved Hours for Fast Track Analysis (Soft Gate - Info only)
-        if (!approved && ['Scoping', 'Backlog', 'Ready for Sizing'].includes(stage)) {
-            this.missingFields.push({
-                apiName: PRE_APPROVED_HOURS_FIELD.fieldApiName,
-                reason: 'Define Budget to enable Fast Track'
-            });
-        }
+        // Approved hours are not asked for here: they come from an approved offer.
 
         // Rule: Need Estimate before Proposal/Sizing completion (Hard Gate for Proposal)
         if (!est && ['Ready for Sizing', 'Sizing Underway', 'Drafting Proposal', 'Ready for Prioritization'].includes(stage)) {
@@ -248,7 +242,7 @@ export default class DeliveryWorkItemActionCenter extends LightningElement {
     }
 
     async handleMove(event) {
-        const targetStage = event.target.dataset.stage;
+        const targetStage = event.currentTarget.dataset.stage;
         this.processing = true;
 
         try {

@@ -1,0 +1,14 @@
+<template>
+    <div class="box">
+        <template lwc:if={isLoaded}>
+            <p><strong>Simple view is {word}.</strong> {explain}</p>
+            <template lwc:if={error}>
+                <p class="error" role="alert">{error}</p>
+            </template>
+            <lightning-button variant="brand" label={button} disabled={isSaving} onclick={handlePress}></lightning-button>
+        </template>
+        <template lwc:else>
+            <p>{waiting}</p>
+        </template>
+    </div>
+</template>

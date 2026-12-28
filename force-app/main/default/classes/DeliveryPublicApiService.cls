@@ -19,7 +19,7 @@ global without sharing class DeliveryPublicApiService {
     global static void handleGet() {
         try {
             NetworkEntity__c entity = authenticateRequest();
-            if (entity == null) { return; }
+            if (entity == null || !isPortalUserProven()) { return; }
 
             // Rate limiting (opt-in — only active when PublicApiRateLimitNumber__c is set)
             if (!enforceRateLimit(entity.Id)) { return; }
@@ -45,7 +45,7 @@ global without sharing class DeliveryPublicApiService {
     global static void handlePatch() {
         try {
             NetworkEntity__c entity = authenticateRequest();
-            if (entity == null) { return; }
+            if (entity == null || !isPortalUserProven()) { return; }
 
             // Rate limiting (opt-in — only active when PublicApiRateLimitNumber__c is set).
             // Mirrors the gate in handleGet / handlePost; the PATCH path was previously
@@ -74,7 +74,7 @@ global without sharing class DeliveryPublicApiService {
     global static void handlePost() {
         try {
             NetworkEntity__c entity = authenticateRequest();
-            if (entity == null) { return; }
+            if (entity == null || !isPortalUserProven()) { return; }
 
             // Rate limiting (opt-in — only active when PublicApiRateLimitNumber__c is set)
             if (!enforceRateLimit(entity.Id)) { return; }
@@ -137,7 +137,7 @@ global without sharing class DeliveryPublicApiService {
         if (resource == 'pending-approvals') { getPendingApprovals(entityId); return true; }
         if (resource == 'work-logs') { getWorkLogs(entityId); return true; }
         if (resource == 'files') { getFiles(entityId); return true; }
-        if (resource == 'board-summary') { getBoardSummary(); return true; }
+        if (resource == 'board-summary') { getBoardSummary(entityId); return true; }
         if (resource == 'documents') { sendSuccess(DeliveryDocumentController.getDocumentsForEntity(entityId)); return true; }
         if (resource.startsWith('documents/')) { getDocumentByToken(resource); return true; }
         // Feature cockpit endpoints (PR 8) — org-wide, not entity-scoped. The
@@ -274,12 +274,12 @@ global without sharing class DeliveryPublicApiService {
         return ids;
     }
 
-    private static void getBoardSummary() {
+    private static void getBoardSummary(Id entityId) {
         // Use the REST-safe variant — draftBoardSummary() throws AuraHandledException
         // on validation failure, which raises an UNCATCHABLE LimitException when
         // called outside an Aura/VF context (this is a REST endpoint).
         try {
-            sendSuccess(new Map<String, Object>{ 'summary' => DeliveryAiController.draftBoardSummaryForRest() });
+            sendSuccess(new Map<String, Object>{ 'summary' => DeliveryAiController.draftBoardSummaryForRest(entityId) });
         } catch (DeliveryHubException e) {
             // Expected: AI not configured, no work items, OpenAI down, etc.
             // Degrade gracefully — the client treats `summary: null` as "no summary available".
@@ -296,8 +296,8 @@ global without sharing class DeliveryPublicApiService {
     private static void routePost(String resource, String jsonBody, Id entityId) {
         if (resource == 'work-items') { postWorkItem(jsonBody, entityId); }
         else if (resource.contains('/comments')) { postComment(resource, jsonBody, entityId); }
-        else if (resource == 'approve-worklogs') { approveReject(jsonBody, true); }
-        else if (resource == 'reject-worklogs') { approveReject(jsonBody, false); }
+        else if (resource == 'approve-worklogs') { approveReject(jsonBody, true, entityId); }
+        else if (resource == 'reject-worklogs') { approveReject(jsonBody, false, entityId); }
         else if (resource == 'log-hours') { postLogHours(jsonBody, entityId); }
         else if (resource == 'document-approve') { postDocumentApprove(jsonBody); }
         else if (resource == 'document-dispute') { postDocumentDispute(jsonBody); }
@@ -821,11 +821,20 @@ global without sharing class DeliveryPublicApiService {
         sendSuccess(new Map<String, Object>{ 'id' => commentId, 'status' => 'Created' }, 201);
     }
 
-    private static void approveReject(String jsonBody, Boolean approve) {
+    private static void approveReject(String jsonBody, Boolean approve, Id entityId) {
         Map<String, Object> bodyMap = (Map<String, Object>) JSON.deserializeUntyped(jsonBody);
         List<Object> rawIds = (List<Object>) bodyMap.get('workLogIds');
         List<Id> ids = new List<Id>();
         if (rawIds != null) { for (Object r : rawIds) { ids.add(Id.valueOf((String) r)); } }
+        // All or nothing: a list with someone else's hours in it changes nothing.
+        Integer theirs = [
+            SELECT COUNT() FROM WorkLog__c
+            WHERE Id IN :ids AND WorkItemLookup__r.ClientNetworkEntityLookup__c = :entityId WITH SYSTEM_MODE
+        ];
+        if (theirs != new Set<Id>(ids).size()) {
+            sendError(403, 'Some of these hours belong to someone else. Nothing was changed.');
+            return;
+        }
         // API-key authenticated caller running as the site user: use the
         // unguarded core (the approver/admin role check is for LWC callers).
         DeliveryTimeLoggerController.decideWorkLogs(ids, approve);
@@ -1076,7 +1085,7 @@ global without sharing class DeliveryPublicApiService {
     }
 
     private static NetworkEntity__c authenticateRequest() {
-        String apiKey = RestContext.request.headers.get('X-Api-Key');
+        String apiKey = header('X-Api-Key');
         if (String.isBlank(apiKey)) { sendError(401, 'Missing X-Api-Key header.'); return null; }
         List<NetworkEntity__c> entities = [
             SELECT Id, Name, EntityTypePk__c, ConnectionStatusPk__c
@@ -1085,6 +1094,18 @@ global without sharing class DeliveryPublicApiService {
         ];
         if (entities.isEmpty()) { sendError(401, 'Invalid API key or entity not connected.'); return null; }
         return entities[0];
+    }
+
+    // An email is a name, not proof. With the rule on, the caller must also hold that person's access code.
+    private static Boolean isPortalUserProven() {
+        String email = getPortalEmail();
+        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        if (String.isBlank(email) || settings == null || settings.RequirePortalCodeDateTime__c == null
+            || DeliveryPortalAccessService.isCodeFor(email, header('X-Portal-Token'))) {
+            return true;
+        }
+        sendError(403, 'X-Portal-User needs that person\'s access code in X-Portal-Token.');
+        return false;
     }
 
     private static Id resolveEffectiveEntity(Id authenticatedEntityId) {
@@ -1104,8 +1125,18 @@ global without sharing class DeliveryPublicApiService {
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
+    // Some callers send header names in small letters, and this map minds the difference.
+    private static String header(String name) {
+        for (String sent : RestContext.request.headers.keySet()) {
+            if (name.equalsIgnoreCase(sent)) {
+                return RestContext.request.headers.get(sent);
+            }
+        }
+        return null;
+    }
+
     private static String getPortalEmail() {
-        return RestContext.request.headers.get('X-Portal-User');
+        return header('X-Portal-User');
     }
 
     private static Integer getPageOffset() {

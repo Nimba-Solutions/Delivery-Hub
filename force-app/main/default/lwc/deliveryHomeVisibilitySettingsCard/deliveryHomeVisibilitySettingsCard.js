@@ -9,7 +9,8 @@
  *               deliverySettingsContainer (not exposed standalone).
  * @author       Cloud Nimbus LLC
  */
-import { LightningElement, track } from 'lwc';
+import { LightningElement, track, wire } from 'lwc';
+import isSimpleViewOn from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliverySimpleViewController.isOn';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getHiddenHomeComponents from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHomeVisibilityController.getHiddenHomeComponents';
 import setHiddenHomeComponents from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHomeVisibilityController.setHiddenHomeComponents';
@@ -92,6 +93,19 @@ const COMPONENTS = [
 export default class DeliveryHomeVisibilitySettingsCard extends LightningElement {
     @track hiddenMap = {};
     isLoading = true;
+    isSimple = false;
+
+    @wire(isSimpleViewOn)
+    wiredSimple({ data }) {
+        const was = this.isSimple;
+        this.isSimple = data === true;
+        if (was && !this.isSimple) {
+            // The first read is cached with everything hidden. Saving no change answers with what is true now.
+            setHiddenHomeComponents({ hidden: {} }).then((fresh) => {
+                this.hiddenMap = fresh || this.hiddenMap;
+            }).catch(() => {});
+        }
+    }
 
     connectedCallback() {
         this.loadVisibility();
@@ -126,7 +140,7 @@ export default class DeliveryHomeVisibilitySettingsCard extends LightningElement
         const next = { ...this.hiddenMap, [key]: !shown };
         this.hiddenMap = next;
         try {
-            const fresh = await setHiddenHomeComponents({ hidden: next });
+            const fresh = await setHiddenHomeComponents({ hidden: { [key]: !shown } });
             this.hiddenMap = fresh || next;
         } catch (error) {
             // Revert on failure — the bound getter resets the toggle DOM.

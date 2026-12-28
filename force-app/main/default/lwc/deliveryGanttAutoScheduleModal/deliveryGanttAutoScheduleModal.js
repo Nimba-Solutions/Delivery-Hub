@@ -104,7 +104,7 @@ export default class DeliveryGanttAutoScheduleModal extends LightningElement {
     /**
      * Callback supplied by the parent for committing a single PATCH into the
      * gantt's pendingBuffer. Signature: ({ taskId, changes }) => void.
-     * Parent wires this to handle.dispatch({ type: 'PATCH', taskId, changes }).
+     * Throws when the change could not be passed on.
      */
     @api dispatcher;
 
@@ -254,21 +254,24 @@ export default class DeliveryGanttAutoScheduleModal extends LightningElement {
             this.errorMessage = 'Cannot apply — host did not supply a dispatcher.';
             return;
         }
-        const selected = this.deltaRows.filter(r => r.selected);
-        for (const row of selected) {
+        let appliedCount = 0;
+        for (const row of this.deltaRows.filter(r => r.selected)) {
             try {
                 this.dispatcher({
                     taskId: row.taskId,
                     changes: { startDate: row.newStart, endDate: row.newEnd }
                 });
+                appliedCount += 1;
             } catch (err) {
                 // eslint-disable-next-line no-console
                 console.error('[deliveryGanttAutoScheduleModal] dispatch failed for', row.taskId, err);
             }
         }
-        this.dispatchEvent(new CustomEvent('applied', {
-            detail: { appliedCount: selected.length }
-        }));
+        if (appliedCount === 0) {
+            this.errorMessage = 'None of these changes could be passed to the timeline. Close this and try again.';
+            return;
+        }
+        this.dispatchEvent(new CustomEvent('applied', { detail: { appliedCount } }));
         this.dispatchEvent(new CustomEvent('close'));
     }
 
