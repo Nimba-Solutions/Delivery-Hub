@@ -17,7 +17,7 @@
  *               in namespaced package test context).
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.ExcessiveParameterList')
 public with sharing class DeliveryHoursDraftController {
 
     /** The most lines shown and accepted at once. */

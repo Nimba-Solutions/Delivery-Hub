@@ -7,7 +7,7 @@
  *               an invoice that never went out. One form records one payment.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.NcssMethodCount')
 public with sharing class DeliveryPaymentController {
 
     private static final Set<String> CAN_BE_PAID = new Set<String>{ 'Sent', 'Viewed', 'Overdue', 'Approved', 'Disputed' };

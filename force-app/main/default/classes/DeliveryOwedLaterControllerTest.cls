@@ -165,6 +165,38 @@ private class DeliveryOwedLaterControllerTest {
         System.assertEquals('Net 15', now.TermsTxt__c, 'the terms stay');
     }
 
+    /** @description Hours already sent to one client can't be billed to the item's new client. */
+    @IsTest
+    static void testNotBilledToTheNewClientToo() {
+        WorkItem__c wi = item(100);
+        Id a = log(wi, 2);
+        Id docId = DeliveryDocGenerationService.generateDocument(
+            TestDataFactory.defaultClient().Id, 'Invoice', MONTH, NEXT.addDays(-1), null);
+        update new DeliveryDocument__c(Id = docId, StatusPk__c = 'Sent');
+        NetworkEntity__c other = TestDataFactory.createNetworkEntity(new Map<String, Object>{ 'EntityTypePk__c' => 'Client' });
+        update new WorkItem__c(Id = wi.Id, ClientNetworkEntityLookup__c = other.Id);
+        Test.startTest();
+        System.assertEquals('refused', refusalFrom('put off', new List<Id>{ a }), 'already billed');
+        Test.stopTest();
+    }
+
+    /** @description A draft remade while its email was scheduled is not sent by the clock. */
+    @IsTest
+    static void testScheduledEmailIsCancelled() {
+        WorkItem__c wi = item(100);
+        Id a = log(wi, 2);
+        log(wi, 3);
+        Id docId = DeliveryDocGenerationService.generateDocument(
+            TestDataFactory.defaultClient().Id, 'Invoice', MONTH, NEXT.addDays(-1), null);
+        update new DeliveryDocument__c(Id = docId, StatusPk__c = 'Ready',
+            ScheduledSendDateTime__c = Datetime.now().addDays(1), ScheduledRecipientEmailTxt__c = 'orders@example.com');
+        Test.startTest();
+        DeliveryOwedLaterController.Moved off = DeliveryOwedLaterController.putOff(new List<Id>{ a }, 'After launch', null);
+        Test.stopTest();
+        System.assert(off.invoices[0].contains('scheduled email was cancelled'), off.invoices[0]);
+        System.assertEquals(0, [SELECT COUNT() FROM DeliveryDocument__c WHERE ScheduledSendDateTime__c != NULL], 'nothing left to send');
+    }
+
     /** @description A draft left with nothing is set aside, not kept at zero. */
     @IsTest
     static void testEmptyDraftIsSetAside() {

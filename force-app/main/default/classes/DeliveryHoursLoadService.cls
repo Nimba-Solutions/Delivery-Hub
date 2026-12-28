@@ -14,7 +14,7 @@
  *               Callers check who is asking (DeliveryHoursDraftController).
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 public with sharing class DeliveryHoursLoadService {
 
     /** Answers a line can get. */

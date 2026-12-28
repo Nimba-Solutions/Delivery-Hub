@@ -78,6 +78,32 @@ private class DeliveryPaymentControllerTest {
         System.assertEquals(1, [SELECT COUNT() FROM DeliveryTransaction__c WHERE DocumentId__c = :docId], 'one payment');
     }
 
+    /** @description Someone who isn't an admin can send a draft, but can't undo, set aside or replace what is owed. */
+    @IsTest
+    static void testOnlyAnAdminChangesWhatIsOwed() {
+        Id sent = invoice(1, 10, 'Sent');
+        DeliveryDocument__c doc = [SELECT NetworkEntityId__c, PeriodStartDate__c, PeriodEndDate__c FROM DeliveryDocument__c WHERE Id = :sent];
+        DeliveryAccessService.adminOverride = false;
+        Integer refused = 0;
+        Test.startTest();
+        for (String status : new List<String>{ 'Superseded', 'Superseded ', 'Paid ', 'Draft', 'Ready' }) {
+            try {
+                DeliveryDocumentController.updateDocumentStatus(sent, status);
+            } catch (AuraHandledException e) {
+                refused++;
+            }
+        }
+        try {
+            DeliveryDocumentController.generateDocument(doc.NetworkEntityId__c, 'Invoice', doc.PeriodStartDate__c, doc.PeriodEndDate__c, null);
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        DeliveryDocumentController.updateDocumentStatus(sent, 'Viewed');
+        Test.stopTest();
+        System.assertEquals(6, refused, 'all refused');
+        System.assertEquals('Viewed', [SELECT StatusPk__c FROM DeliveryDocument__c WHERE Id = :sent].StatusPk__c, 'opening it is fine');
+    }
+
     /** @description Mistakes are refused in words and record nothing. */
     @IsTest
     static void testRefusals() {

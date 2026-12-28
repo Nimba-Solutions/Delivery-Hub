@@ -228,6 +228,7 @@ public with sharing class DeliveryDocEmailService {
             WHERE ScheduledSendDateTime__c <= :Datetime.now()
             AND ScheduledSendDateTime__c != null
             AND SentDateTime__c = null
+            AND StatusPk__c != 'Superseded'
             WITH SYSTEM_MODE
             LIMIT 50
         ];

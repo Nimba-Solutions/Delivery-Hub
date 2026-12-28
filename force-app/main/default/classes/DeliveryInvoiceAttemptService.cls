@@ -13,7 +13,7 @@
  *               another admin must see them too. Callers check for an admin.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation, PMD.ApexSharingViolations, PMD.AvoidCatchingGenericException')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.ApexSharingViolations, PMD.AvoidCatchingGenericException, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 public without sharing class DeliveryInvoiceAttemptService {
 
     public static final String NOT_FINISHED = 'It started and did not finish. The invoice may be too big to make in one go.';

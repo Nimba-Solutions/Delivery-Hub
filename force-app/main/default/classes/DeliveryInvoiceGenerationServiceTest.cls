@@ -1,6 +1,7 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
+@SuppressWarnings('PMD.OperationWithLimitsInLoop')
  * @description  Test class for DeliveryInvoiceGenerationService and
  *               DeliveryInvoiceGenerationQueueable. Covers happy path,
  *               feature toggle states, frequency scheduling, zero-hours

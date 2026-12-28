@@ -6,8 +6,10 @@
  *              DeliveryDocEmailService, and DeliveryDocApprovalService.
  * @author Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.AvoidGlobalModifier')
+@SuppressWarnings('PMD.AvoidGlobalModifier, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 global with sharing class DeliveryDocumentController {
+
+    private static final Set<String> UNSENT = new Set<String>{ 'Draft', 'Ready' };
 
     // ═══════════════════════════════════════════════════════════
     //  GENERATION
@@ -137,13 +139,7 @@ global with sharing class DeliveryDocumentController {
      */
     @AuraEnabled
     global static void updateDocumentStatus(Id documentId, String newStatus) {
-        if (newStatus == 'Paid') {
-            DeliveryAccessService.requireAdmin('mark an invoice as paid');
-        }
-        if (newStatus == 'Superseded') {
-            // An owed invoice would drop out of the balance.
-            DeliveryAccessService.requireAdmin('set a document aside');
-        }
+        newStatus = newStatus == null ? null : newStatus.trim();
         DeliveryDocument__c doc = [
             SELECT Id, StatusPk__c, SentDateTime__c, DueDateDate__c, TermsTxt__c,
                    TemplatePk__c, NetworkEntityId__r.Name
@@ -152,6 +148,12 @@ global with sharing class DeliveryDocumentController {
             WITH SYSTEM_MODE
             LIMIT 1
         ];
+        // Everyone else may move a document forward. Anything that changes what is owed takes an admin.
+        Boolean isForward = (UNSENT.contains(doc.StatusPk__c) && (newStatus == 'Ready' || newStatus == 'Sent'))
+            || (doc.StatusPk__c == 'Sent' && newStatus == 'Viewed');
+        if (!isForward) {
+            DeliveryAccessService.requireAdmin('change this document to ' + newStatus);
+        }
 
         doc.StatusPk__c = newStatus;
 

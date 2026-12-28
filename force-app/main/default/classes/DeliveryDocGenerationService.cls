@@ -62,7 +62,7 @@ public with sharing class DeliveryDocGenerationService {
         // ── Versioning: supersede existing document for same entity+period+template ──
         Integer nextVersion = 1;
         Id previousVersionId = null;
-        String versionQuery = 'SELECT Id, VersionNumber__c FROM DeliveryDocument__c'
+        String versionQuery = 'SELECT Id, VersionNumber__c, StatusPk__c FROM DeliveryDocument__c'
             + ' WHERE TemplatePk__c = :templateType'
             + ' AND PeriodStartDate__c = :periodStart'
             + ' AND PeriodEndDate__c = :periodEnd'
@@ -76,10 +76,16 @@ public with sharing class DeliveryDocGenerationService {
         );
         if (!existing.isEmpty()) {
             DeliveryDocument__c prev = existing[0];
+            // Replacing an invoice that went out changes what is owed.
+            if (templateType == 'Invoice' && prev.StatusPk__c != 'Draft' && prev.StatusPk__c != 'Ready' && !DeliveryAccessService.isAdmin()) {
+                throw refusal('This invoice was already sent. Only a Delivery Hub admin can make it again.');
+            }
             Decimal prevVer = prev.VersionNumber__c != null ? prev.VersionNumber__c : 1;
             nextVersion = prevVer.intValue() + 1;
             previousVersionId = prev.Id;
             prev.StatusPk__c = 'Superseded';
+            prev.ScheduledSendDateTime__c = null;
+            prev.ScheduledRecipientEmailTxt__c = null;
             Database.update(prev, AccessLevel.SYSTEM_MODE);
         }
 

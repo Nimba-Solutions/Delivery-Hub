@@ -11,7 +11,7 @@
  *               changes. Written-off hours keep their record and reason.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 public with sharing class DeliveryOwedLaterController {
 
     private static final Integer MAX_LINES = 2000;
@@ -251,7 +251,33 @@ public with sharing class DeliveryOwedLaterController {
         if (logs.size() != new Set<Id>(logIds).size()) {
             throw refusal('Some of these hours no longer exist. Refresh and choose again. Nothing was changed.');
         }
+        refuseBilledToSomeoneElse(logs);
         return logs;
+    }
+
+    // The item can change client after its hours went out. Billing them to the new one would bill them twice.
+    private static void refuseBilledToSomeoneElse(List<WorkLog__c> logs) {
+        Date first = DeliveryBillableHoursService.billingDate(logs[0]);
+        Date last = first;
+        for (WorkLog__c wl : logs) {
+            Date day = DeliveryBillableHoursService.billingDate(wl);
+            first = day < first ? day : first;
+            last = day > last ? day : last;
+        }
+        for (DeliveryDocument__c doc : [
+            SELECT Name, NetworkEntityId__c, SnapshotTxt__c FROM DeliveryDocument__c
+            WHERE TemplatePk__c = 'Invoice' AND StatusPk__c NOT IN ('Draft', 'Ready', 'Superseded')
+              AND PeriodStartDate__c <= :last AND PeriodEndDate__c >= :first
+            WITH SYSTEM_MODE
+        ]) {
+            for (WorkLog__c wl : logs) {
+                if (wl.WorkItemLookup__r.ClientNetworkEntityLookup__c != doc.NetworkEntityId__c
+                    && doc.SnapshotTxt__c != null && doc.SnapshotTxt__c.contains(wl.Id)) {
+                    throw refusal('Some of these hours are on invoice ' + doc.Name
+                        + ', which was already sent to another client. Nothing was changed.');
+                }
+            }
+        }
     }
 
     private static List<WorkLog__c> lockOwed(List<Id> logIds) {
@@ -310,7 +336,7 @@ public with sharing class DeliveryOwedLaterController {
         List<String> said = new List<String>();
         for (DeliveryDocument__c doc : [
             SELECT Id, Name, NetworkEntityId__c, PeriodStartDate__c, PeriodEndDate__c, MetadataTxt__c, SnapshotTxt__c,
-                   StatusPk__c, AiNarrativeTxt__c, DueDateDate__c, TermsTxt__c
+                   StatusPk__c, ScheduledSendDateTime__c, AiNarrativeTxt__c, DueDateDate__c, TermsTxt__c
             FROM DeliveryDocument__c
             WHERE NetworkEntityId__c != NULL AND TemplatePk__c = 'Invoice' AND StatusPk__c IN ('Draft', 'Ready')
               AND PeriodStartDate__c != NULL AND PeriodEndDate__c != NULL
@@ -333,7 +359,8 @@ public with sharing class DeliveryOwedLaterController {
 
     private static String remake(DeliveryDocument__c doc) {
         if (DeliveryBillableHoursService.billable(doc.NetworkEntityId__c, doc.PeriodStartDate__c, doc.PeriodEndDate__c).isEmpty()) {
-            Database.update(new DeliveryDocument__c(Id = doc.Id, StatusPk__c = 'Superseded'), AccessLevel.SYSTEM_MODE);
+            Database.update(new DeliveryDocument__c(
+                Id = doc.Id, StatusPk__c = 'Superseded', ScheduledSendDateTime__c = null, ScheduledRecipientEmailTxt__c = null), AccessLevel.SYSTEM_MODE);
             return doc.Name + ' was set aside: nothing is left on it';
         }
         Id newId = DeliveryDocGenerationService.generateDocument(
@@ -345,7 +372,8 @@ public with sharing class DeliveryOwedLaterController {
         made.TermsTxt__c = String.isBlank(doc.TermsTxt__c) ? made.TermsTxt__c : doc.TermsTxt__c;
         Database.update(made, AccessLevel.SYSTEM_MODE);
         return doc.Name + ' was made again as ' + made.Name
-            + (doc.StatusPk__c == 'Ready' ? ', and needs your look before it is ready' : '');
+            + (doc.ScheduledSendDateTime__c != null ? ', and its scheduled email was cancelled'
+                : (doc.StatusPk__c == 'Ready' ? ', and needs your look before it is ready' : ''));
     }
 
     private static Map<String, String> sentInvoiceByShape = new Map<String, String>();

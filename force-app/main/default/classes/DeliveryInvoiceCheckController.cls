@@ -7,7 +7,7 @@
  *               nothing, and answers admins only.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.CognitiveComplexity')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.CognitiveComplexity, PMD.ExcessiveParameterList')
 public with sharing class DeliveryInvoiceCheckController {
 
     /** Hours that still need a decision, so the month can't be closed yet. */

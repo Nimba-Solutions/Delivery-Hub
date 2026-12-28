@@ -11,7 +11,7 @@
  *               goes out through the client's link.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.CognitiveComplexity')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.CognitiveComplexity, PMD.ExcessiveParameterList')
 public with sharing class DeliveryInvoiceCheckService {
 
     public static final String ADDED_AFTER = 'Added or approved after the invoice was made';
