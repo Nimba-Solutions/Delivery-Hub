@@ -29,6 +29,13 @@ public with sharing class DeliveryGanttEditService {
      */
     public static Map<String, String> save(Map<String, Map<String, Object>> changesByItem) {
         Map<String, String> problems = new Map<String, String>();
+        // Asked of the object, as the Board does. Asked field by field, the user who builds the package is refused.
+        if (!Schema.sObjectType.WorkItem__c.isUpdateable()) {
+            for (String key : changesByItem.keySet()) {
+                problems.put(key, 'You don\'t have permission to change work items.');
+            }
+            return problems;
+        }
         Map<Id, WorkItem__c> current = loadItems(changesByItem);
         Map<Id, Boolean> parents = loadParents(current.keySet());
         List<WorkItem__c> updates = new List<WorkItem__c>();
@@ -45,7 +52,7 @@ public with sharing class DeliveryGanttEditService {
                 problems.put(key, e.getMessage());
             }
         }
-        List<Database.SaveResult> results = Database.update(updates, false); //NOPMD - with sharing class handles CRUD; FLS checked per field
+        List<Database.SaveResult> results = Database.update(updates, false); //NOPMD - object access checked above; only the fields in EDITABLE
         for (Integer i = 0; i < results.size(); i++) {
             if (!results[i].isSuccess()) {
                 List<String> reasons = new List<String>();
@@ -63,8 +70,8 @@ public with sharing class DeliveryGanttEditService {
         WorkItem__c after = old.clone(true, true);
         for (String key : changes.keySet()) {
             Schema.SObjectField field = EDITABLE.get(key.toLowerCase());
-            if (field == null || !field.getDescribe().isUpdateable()) {
-                throw new RefusedException((field == null ? key : field.getDescribe().getLabel()) + ' can\'t be changed here.');
+            if (field == null) {
+                throw new RefusedException(key + ' can\'t be changed here.');
             }
             Object value = convert(field, changes.get(key));
             item.put(field, value);
