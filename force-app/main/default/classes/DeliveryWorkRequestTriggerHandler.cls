@@ -80,7 +80,9 @@ public with sharing class DeliveryWorkRequestTriggerHandler {
         }
         Boolean cleared = old.QuotedHoursNumber__c > 0
             && (req.QuotedHoursNumber__c == null || req.QuotedHoursNumber__c <= 0);
-        return cleared || APPROVED_STATUSES.contains(old.StatusPk__c);
+        // Work on Budget Hold was approved too, and goes back to approved.
+        return cleared || APPROVED_STATUSES.contains(old.StatusPk__c)
+            || old.StatusPk__c == DeliveryWorkCapEnforcementService.REQUEST_BUDGET_HOLD;
     }
 
     // A new request may name the default approver; anyone else is for the person running the work to pick.
