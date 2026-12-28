@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LoadKeyTxt__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Identifies the line in the list these hours were loaded from, so the same line can never be loaded twice</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set when hours are loaded from a list. Blank for hours typed by hand.</inlineHelpText>
+    <label>Load Key</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

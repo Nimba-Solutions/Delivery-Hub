@@ -33,7 +33,7 @@ private class DeliveryWorkApprovalBacklogTest {
      */
     @IsTest
     static void testSendToBacklogMovesItemToBacklog() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 30
         });
@@ -67,7 +67,7 @@ private class DeliveryWorkApprovalBacklogTest {
      */
     @IsTest
     static void testSendToBacklogKeepsNote() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 30
         });
@@ -89,7 +89,7 @@ private class DeliveryWorkApprovalBacklogTest {
      */
     @IsTest
     static void testSendToBacklogIncreaseLeavesItemInFlight() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 40,
             'ClientPreApprovedHoursNumber__c' => 40

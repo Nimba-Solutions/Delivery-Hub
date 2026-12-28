@@ -62,6 +62,17 @@ global with sharing class DeliveryDocumentController {
     }
 
     /**
+     * @description A document as it is right now. getDocumentById is cached in
+     *              the browser, so it can show an old balance after a payment.
+     * @param documentId DeliveryDocument__c record Id.
+     * @return The same map as getDocumentById.
+     */
+    @AuraEnabled
+    public static Map<String, Object> getDocumentNow(Id documentId) {
+        return DeliveryDocQueryService.getDocumentById(documentId);
+    }
+
+    /**
      * @description Lists all documents for a given entity, ordered by creation date descending.
      * @param entityId NetworkEntity__c Id to filter on; when null returns all documents.
      * @return List of {id, template, status, ...} maps for tile rendering.
@@ -126,6 +137,13 @@ global with sharing class DeliveryDocumentController {
      */
     @AuraEnabled
     global static void updateDocumentStatus(Id documentId, String newStatus) {
+        if (newStatus == 'Paid') {
+            DeliveryAccessService.requireAdmin('mark an invoice as paid');
+        }
+        if (newStatus == 'Superseded') {
+            // An owed invoice would drop out of the balance.
+            DeliveryAccessService.requireAdmin('set a document aside');
+        }
         DeliveryDocument__c doc = [
             SELECT Id, StatusPk__c, SentDateTime__c, DueDateDate__c, TermsTxt__c,
                    TemplatePk__c, NetworkEntityId__r.Name
@@ -182,6 +200,8 @@ global with sharing class DeliveryDocumentController {
      */
     @AuraEnabled
     global static void recordPayment(Id documentId, Decimal amount, Date paymentDate, String note) {
+        // Reachable by anyone who can open the app, so the role is checked here.
+        DeliveryAccessService.requireAdmin('record payments');
         DeliveryDocPaymentService.recordPayment(documentId, amount, paymentDate, note);
     }
 

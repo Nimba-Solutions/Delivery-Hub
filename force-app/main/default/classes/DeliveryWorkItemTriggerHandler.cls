@@ -228,46 +228,66 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         if (workItemId == null) {
             throw new AuraHandledException('A work item is required to log hours.');
         }
-        List<WorkRequest__c> accepted = [
-            SELECT Id FROM WorkRequest__c
-            WHERE WorkItemId__c = :workItemId
-              AND StatusPk__c IN ('Accepted', 'In Progress')
-            WITH SYSTEM_MODE
-            ORDER BY CreatedDate DESC
-            LIMIT 1
-        ];
-        if (!accepted.isEmpty()) {
-            return accepted[0].Id;
+        Set<Id> itemIds = new Set<Id>{ workItemId };
+        Id requestId = ensureLogRequestIds(itemIds, new List<WorkRequest__c>()).get(workItemId);
+        if (requestId != null) {
+            return requestId;
         }
-        List<WorkRequest__c> drafts = [
-            SELECT Id FROM WorkRequest__c
-            WHERE WorkItemId__c = :workItemId
-              AND StatusPk__c = 'Draft'
-            WITH SYSTEM_MODE
-            ORDER BY CreatedDate DESC
-            LIMIT 1
-        ];
-        if (!drafts.isEmpty()) {
-            return drafts[0].Id;
-        }
-        List<WorkItem__c> items = [
-            SELECT Id, ClientNetworkEntityLookup__c, ClientPreApprovedHoursNumber__c
-            FROM WorkItem__c
-            WHERE Id = :workItemId
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        if (items.isEmpty()) {
+        if ([SELECT COUNT() FROM WorkItem__c WHERE Id = :workItemId WITH SYSTEM_MODE] == 0) {
             throw new AuraHandledException('Work item not found.');
         }
-        WorkRequest__c req = buildDraftRequest(items[0], findDefaultVendorEntityId());
-        if (req == null) {
-            throw new AuraHandledException(
-                'Cannot log hours: there is no Active Vendor network entity and this work item '
-                + 'has no client entity. Create a Vendor entity or link the item to a client first.');
+        throw new AuraHandledException(NO_ENTITY_FOR_LOG);
+    }
+
+    /** What to tell a person when hours have no request to hang off and none can be made. */
+    public static final String NO_ENTITY_FOR_LOG =
+        'Cannot log hours: there is no Active Vendor network entity and this work item '
+        + 'has no client entity. Create a Vendor entity or link the item to a client first.';
+
+    /**
+     * @description ensureLogRequestId for many work items at once, same rules.
+     * @param workItemIds The work items.
+     * @param created Filled with the Draft requests this call had to create, so
+     *        a caller whose hours then fail to save can take them away again.
+     * @return Request id by work item id; items with none possible are absent.
+     */
+    public static Map<Id, Id> ensureLogRequestIds(Set<Id> workItemIds, List<WorkRequest__c> created) {
+        Map<Id, Id> accepted = new Map<Id, Id>();
+        Map<Id, Id> drafts = new Map<Id, Id>();
+        for (WorkRequest__c req : [
+            SELECT Id, WorkItemId__c, StatusPk__c FROM WorkRequest__c
+            WHERE WorkItemId__c IN :workItemIds
+              AND StatusPk__c IN ('Accepted', 'In Progress', 'Draft')
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate ASC
+        ]) {
+            // Oldest first, so the newest of each kind is the one left standing.
+            (req.StatusPk__c == 'Draft' ? drafts : accepted).put(req.WorkItemId__c, req.Id);
         }
-        Database.insert(req, AccessLevel.SYSTEM_MODE);
-        return req.Id;
+        Map<Id, Id> requestByItem = drafts.clone();
+        requestByItem.putAll(accepted);
+        Set<Id> missing = workItemIds.clone();
+        missing.removeAll(requestByItem.keySet());
+        if (missing.isEmpty()) {
+            return requestByItem;
+        }
+        Id vendorId = findDefaultVendorEntityId();
+        for (WorkItem__c wi : [
+            SELECT Id, ClientNetworkEntityLookup__c, ClientPreApprovedHoursNumber__c
+            FROM WorkItem__c
+            WHERE Id IN :missing
+            WITH SYSTEM_MODE
+        ]) {
+            WorkRequest__c req = buildDraftRequest(wi, vendorId);
+            if (req != null) {
+                created.add(req);
+            }
+        }
+        Database.insert(created, AccessLevel.SYSTEM_MODE);
+        for (WorkRequest__c req : created) {
+            requestByItem.put(req.WorkItemId__c, req.Id);
+        }
+        return requestByItem;
     }
     
     /**

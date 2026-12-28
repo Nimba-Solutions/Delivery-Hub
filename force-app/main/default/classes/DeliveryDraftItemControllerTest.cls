@@ -73,10 +73,14 @@ private class DeliveryDraftItemControllerTest {
         Integer seen;
         Test.startTest();
         System.runAs(other) {
-            insert new PermissionSetAssignment(
-                AssigneeId = other.Id,
-                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'DeliveryHubApp' LIMIT 1].Id
-            );
+            // The app may have given it to the new user already.
+            if ([SELECT COUNT() FROM PermissionSetAssignment
+                 WHERE AssigneeId = :other.Id AND PermissionSet.Name = 'DeliveryHubApp'] == 0) {
+                insert new PermissionSetAssignment(
+                    AssigneeId = other.Id,
+                    PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'DeliveryHubApp' LIMIT 1].Id
+                );
+            }
         }
         System.runAs(other) {
             seen = DeliveryDraftItemController.getOpenDrafts().size();

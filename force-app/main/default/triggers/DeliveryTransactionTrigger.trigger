@@ -4,7 +4,7 @@
  * @description  Trigger for DeliveryTransaction__c. Delegates all logic to DeliveryTransactionTriggerHandler.
  * @author Cloud Nimbus LLC
  */
-trigger DeliveryTransactionTrigger on DeliveryTransaction__c (after insert, after update, before delete) { //NOPMD - AvoidLogicInTrigger: trivial guards + handler delegation only
+trigger DeliveryTransactionTrigger on DeliveryTransaction__c (after insert, after update, before delete, after delete) { //NOPMD - AvoidLogicInTrigger: trivial guards + handler delegation only
     if (Trigger.isAfter && Trigger.isInsert) {
         DeliveryTransactionTriggerHandler.onAfterInsert(Trigger.new);
     }
@@ -13,5 +13,8 @@ trigger DeliveryTransactionTrigger on DeliveryTransaction__c (after insert, afte
     }
     if (Trigger.isBefore && Trigger.isDelete) {
         DeliveryTransactionTriggerHandler.onBeforeDelete(Trigger.old);
+    }
+    if (Trigger.isAfter && Trigger.isDelete) {
+        DeliveryTransactionTriggerHandler.onAfterDelete(Trigger.old);
     }
 }

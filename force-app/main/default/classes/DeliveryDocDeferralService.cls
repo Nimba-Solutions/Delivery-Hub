@@ -1,17 +1,14 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
- * @description  WorkLog deferral service. Supports the "defer disputed hours to a
- *               future milestone date" accounting pattern: flip Approved -> Draft
- *               so they drop out of the current invoice, prepend a
- *               [DEFERRED to YYYY-MM-DD] tag in the description, and later
- *               release them back to Approved with WorkDateDate__c shifted to
- *               the milestone date so they land in that period's invoice.
+ * @description  Backs deliveryInvoicePreviewDeferPanel, an optional panel an
+ *               org can place on a page. Hours put off here are the same hours
+ *               the "Owed later" card totals (DeliveryOwedLaterController).
  *
- *               Revenue recognition occurs at acceptance — preserves billable
- *               dollars without issuing credit notes. Audit trail via
- *               field-tracking on StatusPk__c, WorkDateDate__c, and
- *               WorkDescriptionTxt__c.
+ *               Until 0.303 "defer" turned a log into a Draft with the date
+ *               written into its text. That let a normal approval bill it by
+ *               accident and lost the real work date. New deferrals use fields;
+ *               the tag helpers stay so old rows can still be read and billed.
  * @author Cloud Nimbus LLC
  */
 @SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
@@ -32,27 +29,17 @@ public with sharing class DeliveryDocDeferralService {
     public static List<WorkLog__c> getWorkLogsForEntityPeriod(
         Id networkEntityId, Date periodStart, Date periodEnd
     ) {
+        DeliveryAccessService.requireAdmin('see hours that can be put off');
         if (networkEntityId == null || periodStart == null || periodEnd == null) {
             return new List<WorkLog__c>();
         }
-        return [
-            SELECT Id, WorkDateDate__c, HoursLoggedNumber__c,
-                   WorkDescriptionTxt__c, StatusPk__c
-            FROM WorkLog__c
-            WHERE WorkItemLookup__r.ClientNetworkEntityLookup__c = :networkEntityId
-            AND WorkDateDate__c >= :periodStart
-            AND WorkDateDate__c <= :periodEnd
-            AND StatusPk__c = 'Approved'
-            WITH SYSTEM_MODE
-            ORDER BY WorkDateDate__c ASC
-        ];
+        return DeliveryBillableHoursService.billable(networkEntityId, periodStart, periodEnd);
     }
 
     @TestVisible
     private static final String TAG_PREFIX_OPEN  = '[DEFERRED to ';
     @TestVisible
     private static final String TAG_SUFFIX_CLOSE = ']';
-    private static final Integer DESC_FIELD_LIMIT = 255;
 
     /**
      * @description Flips the given WorkLog__c records from Approved to Draft and
@@ -68,6 +55,7 @@ public with sharing class DeliveryDocDeferralService {
      */
     @AuraEnabled
     public static Integer deferWorkLogs(List<Id> workLogIds, Date milestoneDate, String reason) {
+        DeliveryAccessService.requireAdmin('put hours off');
         if (workLogIds == null || workLogIds.isEmpty()) {
             throw new AuraHandledException('At least one Work Log must be selected.');
         }
@@ -75,25 +63,9 @@ public with sharing class DeliveryDocDeferralService {
             throw new AuraHandledException('A milestone date is required.');
         }
 
-        List<WorkLog__c> logs = [
-            SELECT Id, StatusPk__c, WorkDescriptionTxt__c, WorkDateDate__c
-            FROM WorkLog__c
-            WHERE Id IN :workLogIds
-            WITH SYSTEM_MODE
-        ];
-        if (logs.isEmpty()) {
-            return 0;
-        }
-
-        String tag = buildTag(milestoneDate);
-        for (WorkLog__c wl : logs) {
-            wl.StatusPk__c = 'Draft';
-            wl.WorkDescriptionTxt__c = applyTag(wl.WorkDescriptionTxt__c, tag);
-        }
-        Database.update(logs, AccessLevel.SYSTEM_MODE);
-
+        DeliveryOwedLaterController.putOff(workLogIds, null, milestoneDate);
         logActivity('defer', workLogIds.size(), milestoneDate, reason);
-        return logs.size();
+        return workLogIds.size();
     }
 
     /**
@@ -110,96 +82,38 @@ public with sharing class DeliveryDocDeferralService {
      */
     @AuraEnabled
     public static Integer releaseDeferredForPeriod(Id networkEntityId, Date periodStart, Date periodEnd) {
+        DeliveryAccessService.requireAdmin('bill hours that were put off');
         if (networkEntityId == null || periodStart == null || periodEnd == null) {
             throw new AuraHandledException('Network Entity Id and a period range are required.');
         }
 
         String tagSearch = TAG_PREFIX_OPEN + '%';
-        List<WorkLog__c> candidates = [
-            SELECT Id, StatusPk__c, WorkDescriptionTxt__c, WorkDateDate__c
+        List<Id> due = new List<Id>();
+        for (WorkLog__c wl : [
+            SELECT Id, WorkDescriptionTxt__c, BillLaterUntilDate__c
             FROM WorkLog__c
-            WHERE StatusPk__c = 'Draft'
-            AND WorkDescriptionTxt__c LIKE :tagSearch
-            AND WorkItemLookup__r.ClientNetworkEntityLookup__c = :networkEntityId
+            WHERE WorkItemLookup__r.ClientNetworkEntityLookup__c = :networkEntityId
+            AND WrittenOffDateTime__c = NULL
+            AND BillInPeriodDate__c = NULL
+            AND (BillLaterUntilDate__c != NULL OR (StatusPk__c = 'Draft' AND WorkDescriptionTxt__c LIKE :tagSearch))
             WITH SYSTEM_MODE
-        ];
-        if (candidates.isEmpty()) {
-            return 0;
-        }
-
-        List<WorkLog__c> toUpdate = new List<WorkLog__c>();
-        for (WorkLog__c wl : candidates) {
-            if (prepareReleaseRow(wl, periodStart, periodEnd)) {
-                toUpdate.add(wl);
+        ]) {
+            Date milestone = wl.BillLaterUntilDate__c != null
+                ? wl.BillLaterUntilDate__c : parseTaggedDate(wl.WorkDescriptionTxt__c);
+            if (milestone != null && milestone >= periodStart && milestone <= periodEnd) {
+                due.add(wl.Id);
             }
         }
-
-        if (toUpdate.isEmpty()) {
+        if (due.isEmpty()) {
             return 0;
         }
-        Database.update(toUpdate, AccessLevel.SYSTEM_MODE);
-
-        logActivity('release', toUpdate.size(), periodStart, 'Released for period '
+        DeliveryOwedLaterController.billOn(due, periodEnd);
+        logActivity('release', due.size(), periodStart, 'Released for period '
             + String.valueOf(periodStart) + ' .. ' + String.valueOf(periodEnd));
-        return toUpdate.size();
-    }
-
-    /**
-     * @description Evaluates a single candidate WorkLog for release. If its
-     *              milestone tag decodes to a date inside the target period,
-     *              mutates the row in place (Approved, WorkDate=milestone,
-     *              description stripped) and returns true so the caller
-     *              should include it in the DML batch.
-     * @param wl           The WorkLog row to consider.
-     * @param periodStart  Inclusive lower bound for the target period.
-     * @param periodEnd    Inclusive upper bound for the target period.
-     * @return true when the row was mutated and should be updated.
-     */
-    private static Boolean prepareReleaseRow(WorkLog__c wl, Date periodStart, Date periodEnd) {
-        Date milestone = parseTaggedDate(wl.WorkDescriptionTxt__c);
-        if (milestone == null) {
-            return false;
-        }
-        if (milestone < periodStart || milestone > periodEnd) {
-            return false;
-        }
-        wl.StatusPk__c = 'Approved';
-        wl.WorkDateDate__c = milestone;
-        wl.WorkDescriptionTxt__c = stripTag(wl.WorkDescriptionTxt__c);
-        return true;
+        return due.size();
     }
 
     // ── Tag helpers ─────────────────────────────────────────────────────
-
-    /**
-     * @description Builds the [DEFERRED to YYYY-MM-DD] tag for a milestone date.
-     * @param milestoneDate The date to encode into the tag.
-     * @return The fully-formed tag string.
-     */
-    @TestVisible
-    private static String buildTag(Date milestoneDate) {
-        String iso = String.valueOf(milestoneDate); // ISO YYYY-MM-DD for Date.valueOf round-trip
-        return TAG_PREFIX_OPEN + iso + TAG_SUFFIX_CLOSE;
-    }
-
-    /**
-     * @description Prepends the tag to the description, preserving the original.
-     *              If the description already begins with a deferred tag, the
-     *              existing tag is replaced (re-defer to a new milestone). Result
-     *              is truncated to the field length to avoid storage failure.
-     * @param current The existing WorkDescriptionTxt__c value (may be null/blank).
-     * @param tag     The pre-formed tag to prepend.
-     * @return The new description value.
-     */
-    @TestVisible
-    private static String applyTag(String current, String tag) {
-        String body = current == null ? '' : stripTag(current);
-        String combined = (body.length() == 0) ? tag : (tag + ' ' + body);
-        if (combined.length() > DESC_FIELD_LIMIT) {
-            combined = combined.substring(0, DESC_FIELD_LIMIT);
-        }
-        return combined;
-    }
 
     /**
      * @description Removes a leading [DEFERRED to YYYY-MM-DD] tag (and the single
@@ -208,8 +122,7 @@ public with sharing class DeliveryDocDeferralService {
      * @param current The existing WorkDescriptionTxt__c value.
      * @return The description with the tag removed.
      */
-    @TestVisible
-    private static String stripTag(String current) {
+    public static String stripTag(String current) {
         if (String.isBlank(current)) {
             return '';
         }
@@ -233,8 +146,7 @@ public with sharing class DeliveryDocDeferralService {
      * @param current The description value.
      * @return The Date encoded in the tag, or null.
      */
-    @TestVisible
-    private static Date parseTaggedDate(String current) {
+    public static Date parseTaggedDate(String current) {
         if (String.isBlank(current) || !current.startsWith(TAG_PREFIX_OPEN)) {
             return null;
         }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>BillLaterUntilDate__c</fullName>
+    <description>The day these hours can be billed, when they wait for a date. Reaching it does not bill them; a person does.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Blank when they wait for an event instead.</inlineHelpText>
+    <label>Waits Until</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

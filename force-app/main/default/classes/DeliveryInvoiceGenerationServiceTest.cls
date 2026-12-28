@@ -126,60 +126,40 @@ private class DeliveryInvoiceGenerationServiceTest {
         }
     }
 
-    // ── shouldGenerateForEntity Tests ────────────────────────────────────────
+    // ── Period Tests ─────────────────────────────────────────────────────────
 
-    @IsTest
-    static void testShouldGenerateForEntityDaily() {
-        System.runAs(testUser) {
-            System.assertEquals(true,
-                DeliveryInvoiceGenerationService.shouldGenerateForEntity('Daily'),
-                'Daily should always return true');
-        }
+    private static String period(String frequency, Integer y, Integer m, Integer d) {
+        Map<String, Date> p = DeliveryInvoiceGenerationService.lastPeriod(frequency, Date.newInstance(y, m, d));
+        return p.isEmpty() ? 'none' : String.valueOf(p.get('periodStart')) + ' to ' + String.valueOf(p.get('periodEnd'));
     }
 
     @IsTest
-    static void testShouldGenerateForEntityMonthly() {
-        System.runAs(testUser) {
-            Boolean expected = Date.today().day() == 1;
-            System.assertEquals(expected,
-                DeliveryInvoiceGenerationService.shouldGenerateForEntity('Monthly'),
-                'Monthly should return true only on 1st of month');
-        }
-    }
-
-    // ── hasApprovedHoursInPeriod Tests ────────────────────────────────────────
-
-    @IsTest
-    static void testHasApprovedHoursInPeriod() {
-        System.runAs(testUser) {
-            NetworkEntity__c entity = [SELECT Id FROM NetworkEntity__c WHERE Name = 'Test Client' LIMIT 1];
-            Date periodStart = Date.today().addDays(-30);
-            Date periodEnd = Date.today();
-
-            Test.startTest();
-            Boolean result = DeliveryInvoiceGenerationService.hasApprovedHoursInPeriod(
-                entity.Id, periodStart, periodEnd
-            );
-            Test.stopTest();
-
-            System.assertEquals(true, result, 'Should find approved hours in period');
-        }
+    static void testLastPeriodThatEnded() {
+        System.assertEquals('2026-11-01 to 2026-11-30', period('Monthly', 2026, 12, 1), 'on the first');
+        System.assertEquals('2026-11-01 to 2026-11-30', period('Monthly', 2026, 12, 19), 'a missed run is still due');
+        System.assertEquals('2026-12-01 to 2026-12-31', period('Monthly', 2027, 1, 1), 'over the new year');
+        System.assertEquals('2026-10-01 to 2026-12-31', period('Quarterly', 2027, 2, 9), 'quarter');
+        System.assertEquals('2026-07-01 to 2026-09-30', period('Quarterly', 2026, 12, 31), 'quarter not over yet');
+        System.assertEquals('2026-02-28 to 2026-02-28', period('Daily', 2026, 3, 1), 'yesterday');
+        System.assertEquals('none', period('On_Demand', 2026, 12, 1), 'never by itself');
+        Map<String, Date> week = DeliveryInvoiceGenerationService.lastPeriod('Weekly', Date.newInstance(2026, 12, 16));
+        System.assertEquals(6, week.get('periodStart').daysBetween(week.get('periodEnd')), 'seven days');
+        System.assertEquals(Date.newInstance(2026, 12, 16).toStartOfWeek().addDays(-1), week.get('periodEnd'), 'up to this week');
     }
 
     @IsTest
-    static void testHasApprovedHoursInPeriodNoHours() {
+    static void testTurningItOnDoesNotReachBack() {
         System.runAs(testUser) {
-            NetworkEntity__c entity = [SELECT Id FROM NetworkEntity__c WHERE Name = 'No Billing Client' LIMIT 1];
-            Date periodStart = Date.today().addDays(-30);
-            Date periodEnd = Date.today();
-
-            Test.startTest();
-            Boolean result = DeliveryInvoiceGenerationService.hasApprovedHoursInPeriod(
-                entity.Id, periodStart, periodEnd
-            );
-            Test.stopTest();
-
-            System.assertEquals(false, result, 'Should not find hours for entity with no work logs');
+            DeliveryHubSettings__c s = createSettings(true);
+            Integer today = DeliveryInvoiceGenerationService.due(s).size();
+            s.EnableInvoiceGenerationDateTime__c = Datetime.now().addYears(-1);
+            update [SELECT Id FROM NetworkEntity__c];
+            for (NetworkEntity__c e : [SELECT Id FROM NetworkEntity__c WHERE EnableBillingDateTime__c != NULL]) {
+                update new NetworkEntity__c(Id = e.Id, EnableBillingDateTime__c = Datetime.now().addYears(-1));
+            }
+            Integer lastYear = DeliveryInvoiceGenerationService.due(s).size();
+            System.assert(lastYear > 0, 'due once it has been on for a while');
+            System.assertEquals(Date.today().day() == 1 ? 1 : 0, today, 'a period that ended before it was on is left alone');
         }
     }
 
