@@ -9,6 +9,14 @@
                     <h3 class="draft-group-title">{group.title}</h3>
                     <p class="draft-group-hint">Private to you and your Salesforce administrator. Nothing is offered to a client until you accept it. Accepting puts everything except the quoted words and the suggested next step on a work item others can read.</p>
                 </div>
+                <template lwc:if={group.canPlan}>
+                    <div class="draft-plan">
+                        <lightning-button label={group.planLabel} data-key={group.key} onclick={handleTogglePlan}></lightning-button>
+                        <template lwc:if={group.isPlanOpen}>
+                            <c-delivery-plan-builder batch-key={group.key} onplancreated={handlePlanCreated}></c-delivery-plan-builder>
+                        </template>
+                    </div>
+                </template>
                 <ul class="draft-list">
                     <template for:each={group.rows} for:item="row">
                         <li key={row.draftId} class="draft-row">

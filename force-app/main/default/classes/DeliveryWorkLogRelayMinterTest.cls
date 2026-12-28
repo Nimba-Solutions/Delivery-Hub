@@ -195,4 +195,20 @@ private class DeliveryWorkLogRelayMinterTest {
         System.assertEquals(0, [SELECT COUNT() FROM SyncItem__c WHERE ObjectTypePk__c = 'WorkLog__c'],
             'No parent WorkItem → no relay');
     }
+
+    /** @description With sync off, hours and files on a connected item queue nothing. */
+    @IsTest
+    static void testSyncOffQueuesNothing() {
+        upsert new DeliveryHubSettings__c(
+            SetupOwnerId = UserInfo.getOrganizationId(), DisableSyncCaptureDateTime__c = Datetime.now());
+        WorkRequest__c req = [SELECT Id, WorkItemId__c FROM WorkRequest__c LIMIT 1];
+        delete [SELECT Id FROM SyncItem__c];
+        Test.startTest();
+        insert new WorkLog__c(RequestId__c = req.Id, WorkItemLookup__c = req.WorkItemId__c,
+            HoursLoggedNumber__c = 2, WorkDateDate__c = Date.today());
+        insert new ContentVersion(Title = 'Menu', PathOnClient = 'menu.txt', VersionData = Blob.valueOf('soup'),
+            FirstPublishLocationId = req.WorkItemId__c);
+        Test.stopTest();
+        System.assertEquals(0, [SELECT COUNT() FROM SyncItem__c], 'nothing waits to be sent');
+    }
 }

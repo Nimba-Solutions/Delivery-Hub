@@ -12,7 +12,8 @@
  *               (not exposed standalone).
  * @author       Cloud Nimbus LLC
  */
-import { LightningElement, track } from 'lwc';
+import { LightningElement, track, wire } from 'lwc';
+import isSimpleViewOn from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliverySimpleViewController.isOn';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.getHiddenWorkspaceTabs';
 import setHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.setHiddenWorkspaceTabs';
@@ -80,6 +81,19 @@ const TABS = [
 export default class DeliveryTabVisibilitySettingsCard extends LightningElement {
     @track hiddenMap = {};
     isLoading = true;
+    isSimple = false;
+
+    @wire(isSimpleViewOn)
+    wiredSimple({ data }) {
+        const was = this.isSimple;
+        this.isSimple = data === true;
+        if (was && !this.isSimple) {
+            // The first read is cached with everything hidden. Saving no change answers with what is true now.
+            setHiddenWorkspaceTabs({ hidden: {} }).then((fresh) => {
+                this.hiddenMap = fresh || this.hiddenMap;
+            }).catch(() => {});
+        }
+    }
 
     connectedCallback() {
         this.loadVisibility();
@@ -114,7 +128,7 @@ export default class DeliveryTabVisibilitySettingsCard extends LightningElement 
         const next = { ...this.hiddenMap, [key]: !shown };
         this.hiddenMap = next;
         try {
-            const fresh = await setHiddenWorkspaceTabs({ hidden: next });
+            const fresh = await setHiddenWorkspaceTabs({ hidden: { [key]: !shown } });
             this.hiddenMap = fresh || next;
         } catch (error) {
             // Revert on failure — the bound getter resets the toggle DOM.

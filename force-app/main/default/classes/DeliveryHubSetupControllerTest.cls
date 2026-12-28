@@ -66,6 +66,8 @@ private class DeliveryHubSetupControllerTest {
             DeliverySyncEngine.setSyncContext();
 
             NetworkEntity__c entity = DeliveryHubSetupController.prepareLocalEntity();
+            upsert new DeliveryHubSettings__c(
+                SetupOwnerId = UserInfo.getOrganizationId(), DisableSyncCaptureDateTime__c = Datetime.now());
             Test.setMock(HttpCalloutMock.class, new SuccessMock());
 
             Test.startTest();
@@ -97,6 +99,7 @@ private class DeliveryHubSetupControllerTest {
             // Assert settings were initialized
             DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
             System.assertNotEquals(null, settings.Id, 'Settings should be initialized');
+            System.assertEquals(null, settings.DisableSyncCaptureDateTime__c, 'connecting to an org turns sync on');
         }
     }
 
@@ -139,10 +142,13 @@ private class DeliveryHubSetupControllerTest {
                 ConnectionStatusPk__c = 'Pending Approval'
             );
             insert entity;
+            upsert new DeliveryHubSettings__c(
+                SetupOwnerId = UserInfo.getOrganizationId(), DisableSyncCaptureDateTime__c = Datetime.now());
 
             Test.startTest();
             DeliveryHubSetupController.approveConnection(entity.Id);
             Test.stopTest();
+            System.assertEquals(null, DeliveryHubSettings__c.getOrgDefaults().DisableSyncCaptureDateTime__c, 'approving turns sync on');
 
             NetworkEntity__c updated = [SELECT ConnectionStatusPk__c FROM NetworkEntity__c WHERE Id = :entity.Id];
             System.assertEquals('Connected', updated.ConnectionStatusPk__c, 'Connection should be approved (Connected)');
@@ -288,5 +294,35 @@ private class DeliveryHubSetupControllerTest {
             res.setBody('{"error":"Internal Server Error"}');
             return res;
         }
+    }
+
+    /** @description Connections are an admin's to make, approve or reject. */
+    @IsTest
+    static void testConnectionsNeedAnAdmin() {
+        NetworkEntity__c entity = new NetworkEntity__c(
+            Name = 'Acme Bakery', EntityTypePk__c = 'Client', StatusPk__c = 'Active', ConnectionStatusPk__c = 'Pending Approval');
+        insert entity;
+        DeliveryAccessService.adminOverride = false;
+        Integer refused = 0;
+        Test.startTest();
+        try {
+            DeliveryHubSetupController.approveConnection(entity.Id);
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        try {
+            DeliveryHubSetupController.rejectConnection(entity.Id);
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        try {
+            DeliveryHubSetupController.prepareLocalEntity();
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        Test.stopTest();
+        System.assertEquals(3, refused, 'all three');
+        System.assertEquals('Pending Approval',
+            [SELECT ConnectionStatusPk__c FROM NetworkEntity__c WHERE Id = :entity.Id].ConnectionStatusPk__c, 'unchanged');
     }
 }

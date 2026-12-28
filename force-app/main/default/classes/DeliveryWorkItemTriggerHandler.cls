@@ -463,6 +463,7 @@ public without sharing class DeliveryWorkItemTriggerHandler {
      * @param oldMap Map of old WorkItem__c records keyed by Id
      */
     public static void handleBeforeUpdate(List<WorkItem__c> newWorkItems, Map<Id, WorkItem__c> oldMap) {
+        guardApprovedHours(newWorkItems, oldMap);
         protectGanttCriticalFieldsFromNull(newWorkItems, oldMap);
         stampStageEnteredOnUpdate(newWorkItems, oldMap);
         assignDeployVerifier(newWorkItems, oldMap);
@@ -654,6 +655,7 @@ public without sharing class DeliveryWorkItemTriggerHandler {
      * @param newWorkItems List of WorkItem__c records being inserted.
      */
     public static void handleBeforeInsert(List<WorkItem__c> newWorkItems) {
+        guardApprovedHours(newWorkItems, null);
         Datetime now = Datetime.now();
         // Skip the receiver-side auto-activate when either (a) the inbound-sync
         // ingestor is performing the insert — the source org owns
@@ -916,6 +918,23 @@ public without sharing class DeliveryWorkItemTriggerHandler {
             WorkItem__c oldItem = oldMap.get(workItem.Id);
             if (oldItem != null && workItem.StageNamePk__c != oldItem.StageNamePk__c) {
                 workItem.StageEnteredDateTime__c = now;
+            }
+        }
+    }
+
+    // Approved hours come from an approval. Everyone with the app can edit items, clients included,
+    // so typing them in is for a Delivery Hub admin.
+    private static void guardApprovedHours(List<WorkItem__c> items, Map<Id, WorkItem__c> oldMap) {
+        if (DeliveryTriggerControl.inboundSyncContext || DeliveryTriggerControl.approvalServiceContext) {
+            return;
+        }
+        for (WorkItem__c item : items) {
+            Decimal was = oldMap == null ? null : oldMap.get(item.Id).ClientPreApprovedHoursNumber__c;
+            Boolean changed = (item.ClientPreApprovedHoursNumber__c == null ? 0 : item.ClientPreApprovedHoursNumber__c)
+                != (was == null ? 0 : was);
+            if (changed && !DeliveryAccessService.isAdmin()) {
+                item.addError('Approved hours change when an offer is approved. '
+                    + 'Ask the person running the work to send one.');
             }
         }
     }

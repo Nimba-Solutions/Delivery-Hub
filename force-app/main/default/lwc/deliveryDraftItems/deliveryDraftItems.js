@@ -28,6 +28,7 @@ export default class DeliveryDraftItems extends LightningElement {
     editingId = null;
     rejectingId = null;
     openNoteKey = null;
+    openPlanKey = null;
     noteText = "";
     formError = "";
     wiredResult;
@@ -80,9 +81,13 @@ export default class DeliveryDraftItems extends LightningElement {
         return [...byKey.values()].map((g) => {
             const noun = g.rows.length === 1 ? "draft" : "drafts";
             const isNoteOpen = this.openNoteKey === g.key;
+            const isPlanOpen = this.openPlanKey === g.key;
             return {
                 ...g,
                 title: `${g.rows.length} ${noun}${g.sourceLabel ? ` from: ${g.sourceLabel}` : ""}`,
+                canPlan: g.rows.length > 1,
+                isPlanOpen,
+                planLabel: isPlanOpen ? "Close the plan" : "Make these one project",
                 isNoteOpen,
                 noteLabel: isNoteOpen ? "Hide the note" : "Read the whole note"
             };
@@ -166,6 +171,17 @@ export default class DeliveryDraftItems extends LightningElement {
             return;
         }
         this._run(rejectDraft({ draftId: event.currentTarget.dataset.id, reason: reason.value }), "Rejected", "The reason was kept.");
+    }
+
+    handleTogglePlan(event) {
+        const { key } = event.currentTarget.dataset;
+        this.openPlanKey = this.openPlanKey === key ? null : key;
+    }
+
+    handlePlanCreated() {
+        this._toast("Created", "The project is on the timeline, with these drafts as its steps.", "success");
+        this.openPlanKey = null;
+        return refreshApex(this.wiredResult);
     }
 
     handleToggleNote(event) {

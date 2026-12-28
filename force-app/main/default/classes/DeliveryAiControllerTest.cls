@@ -266,6 +266,41 @@ private class DeliveryAiControllerTest {
         }
     }
 
+    /** @description A client's summary is made from that client's work only. */
+    @IsTest
+    static void testBoardSummaryForOneClient() {
+        createSettings(true, 'sk-test-key-123');
+        NetworkEntity__c mine = new NetworkEntity__c(Name = 'Acme Bakery', EntityTypePk__c = 'Client', StatusPk__c = 'Active');
+        NetworkEntity__c other = new NetworkEntity__c(Name = 'Acme Florist', EntityTypePk__c = 'Client', StatusPk__c = 'Active');
+        insert new List<NetworkEntity__c>{ mine, other };
+        insert new List<WorkItem__c>{
+            new WorkItem__c(BriefDescriptionTxt__c = 'Order form', StageNamePk__c = 'In Development',
+                ActivatedDateTime__c = Datetime.now(), ClientNetworkEntityLookup__c = mine.Id),
+            new WorkItem__c(BriefDescriptionTxt__c = 'Wedding page', StageNamePk__c = 'In Development',
+                ActivatedDateTime__c = Datetime.now(), ClientNetworkEntityLookup__c = other.Id)
+        };
+        SentMock sent = new SentMock();
+        Test.setMock(HttpCalloutMock.class, sent);
+        Test.startTest();
+        DeliveryAiController.draftBoardSummaryForRest(mine.Id);
+        Test.stopTest();
+        System.assert(sent.body.contains('Order form'), 'their own work');
+        System.assert(!sent.body.contains('Wedding page'), 'never another client\'s');
+    }
+
+    /** @description Keeps what was sent, so a test can read it. */
+    private class SentMock implements HttpCalloutMock {
+        private String body;
+        /** @description Answers any call. @param req The request. @return A valid answer. */
+        public HttpResponse respond(HttpRequest req) {
+            body = req.getBody();
+            HttpResponse res = new HttpResponse();
+            res.setStatusCode(200);
+            res.setBody(successBody());
+            return res;
+        }
+    }
+
     /**
      * @description draftBoardSummary: no active workItems — should throw.
      */

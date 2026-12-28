@@ -200,6 +200,10 @@ public without sharing class DeliveryDocumentPdfController {
         String docId = ApexPages.currentPage().getParameters().get('id');
         String publicToken = ApexPages.currentPage().getParameters().get('token');
 
+        // Without a login only the secret link opens a document; an id can be guessed.
+        if (isGuest()) {
+            docId = null;
+        }
         if (String.isBlank(docId) && String.isBlank(publicToken)) {
             return;
         }
@@ -632,6 +636,13 @@ public without sharing class DeliveryDocumentPdfController {
     // ═══════════════════════════════════════════════════════════
     //  PRIVATE: Formatting
     // ═══════════════════════════════════════════════════════════
+
+    @TestVisible
+    private static Boolean guestOverride;
+
+    private static Boolean isGuest() {
+        return guestOverride != null ? guestOverride : UserInfo.getUserType() == 'Guest';
+    }
 
     private static String formatCurrency(Decimal amount) {
         if (amount == null) {

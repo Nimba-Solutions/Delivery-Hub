@@ -3,6 +3,12 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>deliveryFirstSteps</componentName>
+                <identifier>c_deliveryFirstSteps</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentName>deliveryIntakeQueue</componentName>
                 <identifier>c_deliveryIntakeQueue_home</identifier>
             </componentInstance>
@@ -29,18 +35,6 @@
             <componentInstance>
                 <componentName>deliveryCloseOutQueue</componentName>
                 <identifier>c_deliveryCloseOutQueue_home</identifier>
-            </componentInstance>
-        </itemInstances>
-        <itemInstances>
-            <componentInstance>
-                <componentName>deliveryGettingStarted</componentName>
-                <identifier>c_deliveryGettingStarted</identifier>
-            </componentInstance>
-        </itemInstances>
-        <itemInstances>
-            <componentInstance>
-                <componentName>deliveryHubSetup</componentName>
-                <identifier>c_deliveryHubSetup</identifier>
             </componentInstance>
         </itemInstances>
         <itemInstances>
