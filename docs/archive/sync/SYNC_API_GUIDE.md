@@ -1,3 +1,5 @@
+> **No longer offered. Kept for existing connections.**
+
 # Delivery Hub Sync API Guide
 
 Org-to-org synchronization API for bidirectional data replication between Salesforce orgs running Delivery Hub.

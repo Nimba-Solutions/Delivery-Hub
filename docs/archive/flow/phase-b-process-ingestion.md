@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase B — Business-process ingestion / definition (Delivery Hub, `delivery__`)
 > Grounded read-only audit, 2026-06-17. The process-definition layer = a Custom-Metadata-driven workflow engine. A defined workflow IS the instruction set agents follow.
 

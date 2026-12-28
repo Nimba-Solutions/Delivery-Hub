@@ -1,8 +1,34 @@
 # Document Actioning + Signatures Feature
 
-**Status: Phase 1-5 shipped** (PRs #586, #589, #591, #592, #593). Phase A hardening landed in PR #597. Fully demoable, fully audit-compliant, production-ready.
+**People in your org can sign. There is no ready-made way for people outside Salesforce to sign.**
 
-Native multi-party document signing for Delivery Hub. Built as a product feature, not a DocuSign integration. ESIGN Act / UETA compliant via tamper-evident hash chain (riding the existing `ActivityLog__c.HashChainTxt__c` infrastructure), per-signer access tokens, electronic consent capture, IP/user-agent recording, and a Certificate of Completion template.
+Signing is part of the package. It does not use DocuSign. For each signer it saves the consent, name, time, address and browser.
+
+## How to use it inside your org
+
+1. Set `EnableAdminSigningDateTime__c` on Delivery Hub Settings.
+2. Generate a Client Agreement or a Contractor Agreement. A signature slot is made for each signer.
+3. Open the document and sign each slot.
+4. When every slot is signed, the document becomes Approved.
+
+## Signing from outside Salesforce
+
+**The Copy Signer Link button does not give a working signing page.** It copies an address of the PDF page, and that page does not read the signer's code. The agreement email has the PDF attached but no signing link.
+
+The parts to build your own page are there:
+
+- `POST /sign/{signerToken}` takes a signature. See the [API guide](PUBLIC_API_GUIDE.md).
+- The `deliveryDocumentSignPortal` component can be placed on an Experience Cloud page. It reads `token` from the address.
+
+Both need a public site, which the package does not include, and the `DeliveryHubGuestUser` permission set for its guest user. Neither was tested on a fresh install.
+
+## Limits
+
+The check behind `hashChainVerified` can report good records as broken, so do not use it as proof. See [SECURITY.md](../SECURITY.md). We make no claim that this meets a specific law.
+
+The rest of this page is the build history. Class and field lists below are from April 2026.
+
+---
 
 ## Why we built this natively
 
@@ -16,7 +42,7 @@ We extend DH's existing snapshot-based document generation. The frozen JSON snap
 
 ```
 Draft → Ready → Sent → Awaiting_Signatures → Approved → Paid
-                              ↓ (only when RequiresSigningCheckbox__c=true)
+                              ↓ (only when RequireSigningDateTime__c is set)
                          Viewed (skipped for sign-required docs)
 ```
 
@@ -31,7 +57,7 @@ Documents that don't require signing keep the existing `Sent → Viewed → Appr
 | Admin signing | Gated behind `DeliveryHubSettings__c.EnableAdminSigningDateTime__c` feature flag |
 | Consent disclosure | `ElectronicConsentTextTxt__c` field on `DocumentTemplate__mdt`, hardcoded fallback in LWC |
 | Controller scope | `public` (not global) — uses primitives + `Map<String, Object>` |
-| Sent transition | Auto-flip `Sent → Awaiting_Signatures` when `RequiresSigningCheckbox__c=true` |
+| Sent transition | Auto-flip `Sent → Awaiting_Signatures` when `RequireSigningDateTime__c` is set |
 | Signature block UI | Extracted into `deliveryDocumentSignatureBlock` child LWC, shared by viewer + portal |
 | Hash computation | In `generateDocument()` immediately after snapshot build, not via trigger |
 
@@ -42,12 +68,12 @@ Documents that don't require signing keep the existing `Sent → Viewed → Appr
 | 1 | Data model + slot creation | Records exist, no UX | PR #586 |
 | 2 | Text-stamp signing in embedded viewer (admin-side) | The maintainer can sign all 3 slots inside the org | PR #586 |
 | 3 | Public portal signing (text stamp) + status transition | **Lease-signing demo: full signing flow** | PR #589 |
-| 4 | Hash chain + audit trail render + Certificate of Completion | ESIGN/UETA compliance story | PR #592 (+ #595 hash re-query fix) |
+| 4 | Hash chain + audit trail render + Certificate of Completion | Audit record | PR #592 (+ #595 hash re-query fix) |
 | 5 | Canvas pad signature type | DocuSign-parity drawn signatures | PR #593 |
 | Admin polish | Copy Signer Link button + token rotation | One-click admin workflow | PR #591 |
-| Phase A hardening | Canvas persistence in REST API + FOR UPDATE + audit P0 fixes | Production-ready | PR #597 |
+| Phase A hardening | Canvas persistence in REST API + FOR UPDATE + audit P0 fixes | Hardening | PR #597 |
 
-The lease-signing demo is fully demoable at end of Phase 3. All phases shipped and ready for production install as of 2026-04-07.
+The lease-signing demo is fully demoable at end of Phase 3. All phases shipped by 2026-04-07.
 
 ## Data model
 
@@ -57,20 +83,20 @@ The lease-signing demo is fully demoable at end of Phase 3. All phases shipped a
 |---|---|---|
 | `DocumentId__c` | Master-Detail | `reparentableMasterDetail=false` |
 | `ActionLabelTxt__c` | Text(255) Required | "Sign as Consultant", "Sign as Client" |
-| `AssignedEntityId__c` | Lookup → NetworkEntity__c | Optional |
+| `AssignedEntityLookup__c` | Lookup → NetworkEntity__c | Optional |
 | `StatusPk__c` | Picklist Restricted | Pending (default), Completed, Voided |
 | `CompletedDateTime__c` | DateTime | When actioned |
 | `SignatureTypePk__c` | Picklist Restricted | Text (default), Image |
 | `SignatureDataTxt__c` | LongTextArea(32768) | Text stamp OR ContentVersion Id |
 | `SignerNameTxt__c` | Text(255) | Always captured |
-| `SignerEmailTxt__c` | Email | |
-| `SortOrder__c` | Number(3,0) | Render order |
+| `SignerEmail__c` | Email | |
+| `SortOrderNumber__c` | Number(3,0) | Render order |
 | `SignerTokenTxt__c` | Text(64) Unique Indexed | Per-signer access token |
 | `PriorHashTxt__c` | Text(64) | Materialized from ActivityLog (Phase 4) |
 | `IpAddressTxt__c` | Text(45) | IPv6 max length |
 | `UserAgentTxt__c` | LongTextArea(2000) | |
 | `ElectronicConsentDateTime__c` | DateTime | When consent box was checked |
-| `ActivityLogId__c` | Text(18) | Pointer to canonical chain entry |
+| `ActivityLogLookup__c` | Lookup | Pointer to canonical chain entry |
 
 ### `DocumentTemplateSlot__mdt` — new CMT
 
@@ -81,7 +107,7 @@ One record per signer slot per template type. Named `DocumentTemplateSlot.<Templ
 | `TemplateTypeTxt__c` | Text(80) Required | Matches `DeliveryDocument__c.TemplatePk__c` |
 | `ActionLabelTxt__c` | Text(255) Required | "Sign as Consultant" |
 | `RoleTxt__c` | Text(80) Required | consultant, client, etc. |
-| `SortOrder__c` | Number(3,0) Required | Render order |
+| `SortOrderNumber__c` | Number(3,0) Required | Render order |
 | `AutoAssignTxt__c` | Text(80) | vendor / customer / none |
 
 ### `DeliveryDocument__c` field additions
@@ -89,7 +115,7 @@ One record per signer slot per template type. Named `DocumentTemplateSlot.<Templ
 | Field | Type | Notes |
 |---|---|---|
 | `DocumentHashTxt__c` | Text(64) | SHA-256 of snapshot (Phase 4 wires logic) |
-| `RequiresSigningCheckbox__c` | Checkbox | Default false |
+| `RequireSigningDateTime__c` | DateTime | Blank = no signing |
 
 `StatusPk__c` gains `Awaiting_Signatures` value between Viewed and Approved.
 
@@ -97,7 +123,7 @@ One record per signer slot per template type. Named `DocumentTemplateSlot.<Templ
 
 | Field | Type | Notes |
 |---|---|---|
-| `RequiresSigningCheckbox__c` | Checkbox | True on Client_Agreement, Contractor_Agreement |
+| `RequireSigningDateTime__c` | DateTime | Set on Client_Agreement, Contractor_Agreement |
 | `ElectronicConsentTextTxt__c` | LongTextArea | Per-template consent disclosure |
 
 ## Phase 1 — Files
@@ -106,8 +132,8 @@ One record per signer slot per template type. Named `DocumentTemplateSlot.<Templ
 - `force-app/main/default/objects/DocumentAction__c/` — object + 16 fields
 - `force-app/main/default/objects/DocumentTemplateSlot__mdt/` — object + 5 fields
 - `force-app/main/default/objects/DeliveryDocument__c/fields/DocumentHashTxt__c.field-meta.xml`
-- `force-app/main/default/objects/DeliveryDocument__c/fields/RequiresSigningCheckbox__c.field-meta.xml`
-- `force-app/main/default/objects/DocumentTemplate__mdt/fields/RequiresSigningCheckbox__c.field-meta.xml`
+- `force-app/main/default/objects/DeliveryDocument__c/fields/RequireSigningDateTime__c.field-meta.xml`
+- `force-app/main/default/objects/DocumentTemplate__mdt/fields/RequireSigningDateTime__c.field-meta.xml`
 - `force-app/main/default/objects/DocumentTemplate__mdt/fields/ElectronicConsentTextTxt__c.field-meta.xml`
 - `force-app/main/default/customMetadata/DocumentTemplateSlot.Client_Agreement_Consultant.md-meta.xml`
 - `force-app/main/default/customMetadata/DocumentTemplateSlot.Client_Agreement_Client.md-meta.xml`
@@ -117,9 +143,9 @@ One record per signer slot per template type. Named `DocumentTemplateSlot.<Templ
 
 ### Modified
 - `force-app/main/default/objects/DeliveryDocument__c/fields/StatusPk__c.field-meta.xml` — add `Awaiting_Signatures`
-- `force-app/main/default/customMetadata/DocumentTemplate.Client_Agreement.md-meta.xml` — add `RequiresSigningCheckbox__c=true`, consent text
+- `force-app/main/default/customMetadata/DocumentTemplate.Client_Agreement.md-meta.xml` — set `RequireSigningDateTime__c`, consent text
 - `force-app/main/default/customMetadata/DocumentTemplate.Contractor_Agreement.md-meta.xml` — same
-- `force-app/main/default/classes/DeliveryDocGenerationService.cls` — set `RequiresSigningCheckbox__c`, call `createSlotsForTemplate`
+- `force-app/main/default/classes/DeliveryDocGenerationService.cls` — set `RequireSigningDateTime__c`, call `createSlotsForTemplate`
 - `unpackaged/post/testSuites/DH.testSuite-meta.xml` — add `DeliveryDocActionServiceTest`
 
 ### `DeliveryDocActionService` Phase 1 surface

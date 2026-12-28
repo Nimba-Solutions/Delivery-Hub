@@ -9,7 +9,7 @@ Two-way bridge between WorkItemComment__c records and a Slack channel. Operator 
 
 ## Production Activation Runbook
 
-Use this section to flip the feature on for the first time on a production org (dh-prod, nimba, or client-prod). Default is OFF in every org. Order matters: do the Slack-side config first, then the Salesforce-side flip. ~20 minutes if you have admin access to both sides.
+Use this section to flip the feature on for the first time in your org. It is off by default. Order matters: do the Slack-side config first, then the Salesforce-side flip. ~20 minutes if you have admin access to both sides.
 
 ### Step 1 — Create the Slack app
 
@@ -27,7 +27,7 @@ Use this section to flip the feature on for the first time on a production org (
 
 1. In the left nav, **Event Subscriptions** → toggle **Enable Events** ON.
 2. **Request URL** — paste the org's Slack-facing endpoint:
-   - dh-prod / nimba / client-prod (installed-package orgs): `<your-site-url>/services/apexrest/delivery/deliveryhub/v1/webhook/Slack_Webhook`
+   - Your org, with the package installed: `<your-site-url>/services/apexrest/delivery/deliveryhub/v1/webhook/Slack_Webhook`
    - scratch / unmanaged dev orgs: `<your-site-url>/services/apexrest/deliveryhub/v1/webhook/Slack_Webhook` (no `delivery/` namespace segment)
    - `<your-site-url>` is the Salesforce Site URL — see Step 4 if you haven't set one up yet.
    - **You won't be able to save this until Step 4 + Step 5 are done.** Slack POSTs a `challenge` payload to verify the URL — the receiver echoes it back automatically, but only if the Site Guest User has Apex access to `DeliveryWebhookReceiverApi` (granted by the `Delivery Hub Guest User` permission set) AND the `Slack_Webhook` IntegrationProvider record has `EnabledDateTime__c` populated.
@@ -57,10 +57,10 @@ The signing secret is a SECRET — paste it directly into Setup, never into sour
 
 ### Step 6 — Flip outbound on with anonymous Apex
 
-Subscriber orgs: prefix custom-setting fields with `delivery__` because the managed package owns them. Paste into **Setup → Developer Console → Debug → Open Execute Anonymous Window**, replace the webhook URL, and run:
+Subscriber orgs: prefix custom-setting fields with `delivery__` because the package owns them. Paste into **Setup → Developer Console → Debug → Open Execute Anonymous Window**, replace the webhook URL, and run:
 
 ```apex
-// Run on the target org (dh-prod / nimba / client-prod).
+// Run in your org.
 // Replace the URL with the one you copied in Step 2.
 delivery__DeliveryHubSettings__c s = delivery__DeliveryHubSettings__c.getOrgDefaults();
 s.delivery__SlackWebhookUrlTxt__c = '[REPLACE WITH SLACK WEBHOOK URL]';
@@ -89,7 +89,7 @@ End-to-end happy path. Run these in order — if Step 1 doesn't show up in Slack
 Pick a real WorkItem Id from the target org and run in Execute Anonymous (subscriber-org form):
 
 ```apex
-WorkItem__c wi = [SELECT Id, Name FROM delivery__WorkItem__c LIMIT 1];
+delivery__WorkItem__c wi = [SELECT Id, Name FROM delivery__WorkItem__c LIMIT 1];
 insert new delivery__WorkItemComment__c(
     delivery__WorkItemId__c = wi.Id,
     delivery__BodyTxt__c    = 'Outbound smoke test from ' + UserInfo.getName(),
@@ -161,9 +161,9 @@ If Step 1 doesn't deliver to Slack:
 1. **Check `AsyncApexJob`** in Setup → Apex Jobs for a recent `DeliverySlackService.postCommentBatch` entry — if it shows "Failed" with a callout exception, the webhook URL is bad. If it doesn't appear at all, the trigger gate is wrong (see #2).
 2. **Confirm the gate** — run in Execute Anonymous:
    ```apex
-   DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
-   System.debug('EnableSlackCommentSyncDateTime__c=' + s.EnableSlackCommentSyncDateTime__c);
-   System.debug('SlackWebhookUrlTxt__c=' + s.SlackWebhookUrlTxt__c);
+   delivery__DeliveryHubSettings__c s = delivery__DeliveryHubSettings__c.getOrgDefaults();
+   System.debug('EnableSlackCommentSyncDateTime__c=' + s.delivery__EnableSlackCommentSyncDateTime__c);
+   System.debug('SlackWebhookUrlTxt__c=' + s.delivery__SlackWebhookUrlTxt__c);
    ```
    Both must be non-null. If they aren't, re-run the Step 6 anon Apex from the activation runbook.
 3. **Test the webhook URL directly** from the Settings LWC (the existing `DeliverySlackService.testWebhook` AuraEnabled method posts a "connected" message). If that fails with `Failed (404)` or similar, the webhook URL is wrong — re-copy it from Slack app config → Incoming Webhooks.

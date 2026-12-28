@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase H — Cart → Forecast → Pacing → Automation (the "self-serve procurement + run-the-arena" lane)
 > Grounded read-only audit, 2026-06-18, namespace `delivery__`. This phase covers the surfaces the maintainer has most recently tried to stand up for the client and **has NOT been able to** — the buyer cart/checkout, the capacity/pacing forecast, and the scheduler automation that's supposed to tie them together so the owner can step out of the middle. Honest as-built: most of this lane is real code that **ships dark or wired to the wrong surface**. That is the whole point of documenting it — every gap below is a concrete Cowork test ("is this on / does this actually do anything") and a candidate intent in the engine layer.
 

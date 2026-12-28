@@ -1,3 +1,5 @@
+> **No longer offered. Kept for existing connections.**
+
 # Depth-charge audit architecture
 
 **Status:** ✅ Fully shipped — scaffold in #760 (schema + local-segment assembly), and the recursive cross-org probe + response handling in #769/#772 (`DeliveryDepthProbeService` with `invokePeerProbe`, `MAX_DEPTH`, per-probe callout budget, re-probe window, and `ActivityLog__c` audit writes). The "Follow-on PR" section below is the original plan and is now historical. Only the CloudNimbus-side visualization remains out of package scope.

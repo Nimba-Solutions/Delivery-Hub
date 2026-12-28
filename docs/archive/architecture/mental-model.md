@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the architecture page](../../ARCHITECTURE.md).
+
 # Delivery Hub — Mental Model (Mermaid)
 
 > Visual companion to `ARCHITECTURE.md`. Every diagram below is drawn from the shipped code

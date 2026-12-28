@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase F — Billing / get paid + reporting (Delivery Hub, `delivery__`)
 > Grounded read-only audit, 2026-06-18. THE #1 PAIN LIVES HERE: "every time I invoice, it's missing synced items it should have billed." Root cause is structural, not one bug — the invoice is a **frozen, SHA-256-hashed snapshot taken at generation** (day-1 for Monthly), so any worklog that relays/syncs/approves/requeues *after* generation is permanently absent until manual regeneration.
 

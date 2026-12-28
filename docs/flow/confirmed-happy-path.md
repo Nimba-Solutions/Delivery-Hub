@@ -1,142 +1,132 @@
-# Delivery Hub — The Confirmed Happy Path (do-it-yourself runbook)
+# User guide: from a request to a paid invoice
 
-> **What this is.** The one loop that takes a piece of client work from *first request* to a *paid invoice*, written as manual steps you can reproduce by hand on a **fresh, blank install**. Every step names the exact app, screen, button, and the Apex method behind it — and states, honestly, what has been verified and what you confirm by clicking.
->
-> **Verified:** 2026-07-09, on a brand-new non-namespaced scratch org (`fresh-walk`, no seed data), by driving each step's real `@AuraEnabled` controller method end to end. Result: a **$2,100 invoice (12h × $175)** generated from the delivered work.
->
-> **What "verified" means here — read this.** The backend logic of each step was exercised on a fresh install, **as a System Administrator (Apex system-mode)**. That is strong, but it is *not* the same as a browser click by a permission-set-gated buyer user. Two things it deliberately does **not** cover, and that you confirm by clicking through `fresh-walk` yourself:
-> 1. **Field-level security for a non-admin/buyer user** — metadata-deployed fields start with zero FLS; the loop-critical fields have been backfilled into the app permsets (PRs #958/#959), but the *buyer-permset* WorkItem-create FLS and the `DeveloperDaysSizeNumber__c` sizing field are the known landmines to watch.
-> 2. **The board's "+ New Work Item" modal render** (historically F16/F17). The record *data model* is proven; the *modal UI* is the thing to eyeball.
->
-> So: **green below = "backend proven on fresh install." You close the loop by clicking it in `fresh-walk`.** That is the proof-to-yourself.
+Everything here happens in your own Salesforce org. Set it up first with the [install guide](../GETTING_STARTED.md).
+
+**What was tested.** The logic of these steps was run on a fresh install in July 2026, as an administrator, not by clicking. Signing by someone outside Salesforce was not tested. The screens and buttons below were read from the code of release 0.302.0.2.
 
 ---
 
-## The confirmed path at a glance
+## Which app to use
 
-| # | Step | App | One-click? | Backend verified |
-|---|------|-----|-----------|:---:|
-| 1 | Onboard client + generate agreement | **Admin** | ✅ button | ✅ |
-| 2 | Client signs the agreement | (client link) | e-sign page | ⚠️ engine ✅, click-through unverified |
-| 3 | Work comes in (Report Issue) | Both | ✅ button | ✅ |
-| 4 | Route intake → Ready for Sizing | Both | ✅ button | ✅ |
-| 5 | Create the vendor request (vendor + rate) | **Admin** | field edits | ✅ |
-| 6 | Size it (hours) | Both | field edits | ✅ |
-| 7 | **Send to vendor** (→ Offer Sent) | **Admin** | ✅ button | ✅ |
-| 8 | Approve the estimate | Both | ✅ button | ✅ |
-| 9 | Log the hours delivered | Buyer record page | ✅ button | ✅ |
-| 10 | Mark done (close out) | Both | ✅ button | ✅ |
-| 11 | Generate the invoice | **Admin** | ✅ button | ✅ ($2,100) |
+| Step | Who | App |
+|---|---|---|
+| 1. Ask | Anyone | Either |
+| 2. Shape | Lead | Either |
+| 3. Offer | Lead | **Delivery Hub Admin** |
+| 4. Decide | Client | Either |
+| 5. Build | Builder | Either |
+| 6. Log hours | Builder | **Delivery Hub** |
+| 7. Accept | Client | Either |
+| 8. Invoice | Lead | **Delivery Hub Admin** |
+| 9. Get paid | Lead | **Delivery Hub Admin** |
 
-**Use the Admin app** (`Delivery Hub Admin`). Three steps (1, 5, 11) only exist there. The buyer app (`Delivery Hub`) is the simplified surface and does **not** carry the document/vendor screens.
-
-**Two preconditions that are not buttons — get these right or the demo breaks:**
-- **A work item must be linked to the client** (`Client` field on the Work Item record) or its hours will **not** roll into that client's invoice — you'll get a **$0 invoice**. Ghost/Report-Issue captures do *not* set this automatically.
-- **Approve only works after "Send to vendor"** puts the request in **Offer Sent**. That's the state the approval queue reads. Approve a request that isn't Offer Sent and it errors (correctly).
+In both apps, the **Workspace** tab has tabs for Intake, Approvals and Close Outs. The Home page of the Delivery Hub app shows the same lists.
 
 ---
 
-## Before you start: open the blank org
+## 1. Ask
 
-```bash
-sf org open --target-org fresh-walk
-# board:  sf org open --target-org fresh-walk --path lightning/n/Delivery_Board
-```
+1. Open the **Report Issue** form. It is on the Home page, and in the bar at the bottom of the screen as **Ghost Recorder**.
+2. Write a subject and the details. Choose a priority.
+3. Send it.
 
-`fresh-walk` = a fresh non-namespaced install, **no seed data**, `DeliveryHubAdmin_App` permset assigned. Instance: `<scratch-instance>.scratch.my.salesforce.com` (7-day scratch org). Switch to the **Delivery Hub Admin** app (App Launcher → Delivery Hub Admin).
+The item appears in **Intake**. It is not on the board yet.
 
-> To reproduce the whole thing headless (what the verification run does), see `scripts/` and the driver in the session scratchpad. To do it by hand, follow the steps below.
+You can also press **New Work Item** on the board. That item goes straight to the board.
 
----
+## 2. Shape
 
-## The steps
+1. Open the item.
+2. Set **Client Network Entity** to the client. **Do not skip this.** An item with no client is left off the invoice, and nothing warns you.
+3. Write what "finished" means in **Acceptance Criteria**.
+4. Fill in **Estimated Hours**.
+5. In **Intake**, choose a developer and press **Route to dev**. The item moves to Ready for Sizing and appears on the board.
 
-### 1 · Onboard the client + generate the agreement  — Admin
-- **Where:** Admin Home → *Delivery Client Onboarding* card (LWC `deliveryClientOnboarding`).
-- **Do:** enter client name (e.g. *Acme Corp*), AP email, hourly rate → **Create Client & Generate Agreement** → **Send Agreement Email**.
-- **Behind it:** `DeliveryClientOnboardingController.onboardClient(name, email, rate, phone, address)` creates the `NetworkEntity__c` client and a `Client_Agreement` `DeliveryDocument__c` (status **Draft**, `RequireSigningDateTime__c` stamped, signature slots created).
-- **Note:** the doc becomes **Awaiting Signatures** *automatically* when the client first opens the signing link — there is no "set to awaiting" button. To force the state by hand, edit `StatusPk__c` on the DeliveryDocument record (reach it via the client's *Documents* related list).
-- **Status:** ✅ backend proven on fresh install.
+If the work is not needed, press **Dismiss** instead.
 
-### 2 · Client signs the agreement  — client-facing link
-- **Where:** the public signing page opened from the *Send Agreement Email* link; admin-side signing is `deliveryDocumentSignatureBlock` on the document record.
-- **Behind it:** native multi-party signing (SHA-256 hash chain, no DocuSign). `DeliveryDocActionController.signActionAdmin` for the admin-side sign.
-- **Status:** ⚠️ the document/agreement **engine** is proven (same engine generates the invoice in step 11). The **e-sign click-through** itself is not yet exercised — this is the one genuinely-untested link in the chain. Treat as "demo it live, don't claim it's regression-tested."
+## 3. Offer
 
-### 3 · Work comes in — "Report Issue"  — both apps
-- **Where:** Home or the utility bar → **Report Issue** (LWC `deliveryGhostRecorder`) → *Report Bug* / *Submit Feature*.
-- **Do:** subject (e.g. *Build client onboarding flow*), description, priority → submit.
-- **Behind it:** `DeliveryGhostController.createQuickRequest(subject, description, priority, contextData, workItemType)` → new `WorkItem__c` in **Backlog / New**, **un-activated** (lands in the Intake queue, not the board yet).
-- **⚠️ Precondition reminder:** this does **not** set the client link. If this item will be billed, set its **Client** field (step 6b) before you invoice.
-- **Status:** ✅ backend proven.
+In the **Delivery Hub Admin** app:
 
-### 4 · Route intake → Ready for Sizing  — both apps
-- **Where:** Home *Intake* queue / Workspace *Intake* tab (LWC `deliveryIntakeQueue`).
-- **Do:** on the row → **Route to dev** (pick a developer).
-- **Behind it:** `DeliveryTriageController.routeToDev(List<Id> workItemIds, Id developerUserId)` — the **only** UI path that writes `StageNamePk__c = 'Ready for Sizing'` and stamps `ActivatedDateTime__c` (activates it onto the board).
-- **Status:** ✅ backend proven (verified: stage → *Ready for Sizing*, activated → true).
+1. Open the item and find the **Requests** list. Press **New**.
+2. Set **Vendor** to your own company.
+3. Fill in **Quoted Hours**.
+4. Fill in **Cost Rate** only if this work has its own rate. The invoice then uses it instead of the client's default rate.
+5. Save, and open the request.
+6. Press **Send Offer to Vendor**. It sends the request for approval, whatever the name suggests. The status becomes Offer Sent. The message says the offer will be pushed to the vendor. You can ignore that.
 
-### 5 · Create the vendor request (vendor + rate)  — Admin
-- **Where:** the Work Item (Admin page) → *Requests* related list → **New**; or the `WorkRequest` tab → **New**.
-- **Do:** set **Delivery Entity** (the vendor, e.g. *Cloud Nimbus LLC*) and **Hourly Rate** (e.g. *175*) on the request record (Dynamic Forms).
-- **Behind it:** standard record create on `WorkRequest__c` (`WorkItemId__c`, `DeliveryEntityLookup__c`, `HourlyRateCurrency__c`). There is **no** one-shot "create vendor request" action that sets vendor + rate — it's a record create plus field edits. Buyer app cannot do this (no WorkRequest surface).
-- **Status:** ✅ backend proven.
+## 4. Decide
 
-### 6 · Size it  — both apps
-- **Where:** the board **+ New Work Item** modal (`DeveloperDaysSizeNumber__c`), or inline-edit on the Work Item / Work Request record.
-- **Do:** set **Estimated Hours** on the Work Item and **Quoted / Pre-Approved Hours** on the Work Request (e.g. *12*).
-- **Behind it:** standard field edits (LDS) — there is **no** Apex "size" method; sizing is field values.
-- **⚠️ Watch:** the board create modal is the historically-broken F16/F17 surface. The fields and data model are proven; give the modal render a real look in the browser.
-- **Status:** ✅ data model proven; modal UI is the eyeball item.
+The request appears under **Pending Work Approvals**. The approver chooses one:
 
-### 6b · Link the item to the client  *(precondition, not a headline step)*
-- **Where:** the Work Item record page → **Client** field (`ClientNetworkEntityLookup__c`, present on both the buyer and admin record pages).
-- **Do:** set it to the client (*Acme Corp*).
-- **Why:** the invoice (step 11) sums hours only for work items where `ClientNetworkEntityLookup__c = the client`. Skip this and the invoice is **$0**.
-- **Status:** ✅ field confirmed editable on the record page.
+| Button | What happens |
+|---|---|
+| **Approve** | The quoted hours are approved. The item moves to Ready for Development |
+| **Approve w/ change** | Same, with a different number of hours |
+| **Backlog** | Not now. The item goes back to the backlog |
+| **Decline** | The request is closed with a reason, and the item is put on hold |
 
-### 7 · Send to vendor  — Admin
-- **Where:** the Work Request record → **Send to vendor** (LWC `deliveryManageRequest`).
-- **Behind it:** `DeliveryRequestManagerController.sendRequestToVendor(requestId)` → sets `StatusPk__c = 'Offer Sent'` (verified by real call) and syncs the request out. **This is what makes it approvable.**
-- **Status:** ✅ backend proven (verified: status → *Offer Sent*).
+Delivery Hub saves who decided and when.
 
-### 8 · Approve the estimate  — both apps
-- **Where:** Home → **Pending Work Approvals** card (LWC `deliveryApprovalQueue`).
-- **Do:** **Approve** (or *Approve with change* → Confirm; or bulk *Approve selected*).
-- **Behind it:** `DeliveryWorkApprovalService.approve(workRequestId, approvedHours, note)` → request → **Accepted**, raises the Work Item's `ClientPreApprovedHoursNumber__c` cap, moves stage to *Ready for Development*. **Guard:** the request must be **Offer Sent** or it throws *"This request is not awaiting a decision."* — that's step 7's job.
-- **Status:** ✅ backend proven (verified: status → *Accepted*).
+## 5. Build
 
-### 9 · Log the hours delivered  — buyer Work Item record page
-- **Where:** the Work Item record page → *Actions* sidebar → **Log Time** (LWC `deliveryTimeLogger`, preset chips 15m–8h).
-- **Behind it:** `DeliveryTimeLoggerController.logHours(workItemId, hours, notes, workDate)` → new `WorkLog__c`. Defaults to **Approved** when `RequireWorkLogApprovalDateTime__c` is unset (the default). Requires an active Work Request to exist (steps 5/7).
-- **Note:** this card is on the **buyer** Work Item record page, not the admin one. Stage → Done is a *separate* action (step 10). If work-log approval is switched on, logs land **Draft** and there is **no** in-package manual approval screen — so leave that flag off for the simple loop.
-- **Status:** ✅ backend proven (verified: worklog created, 12h).
+Move the item along the board as the work goes on. Use the comments on the item to say what was done.
 
-### 10 · Mark done (close out)  — both apps
-- **Where:** Home → **Close Outs** card (LWC `deliveryCloseOutQueue`), or the board, or the record's *Advance Stage*.
-- **Do:** **Mark Done**.
-- **Behind it:** `DeliveryTriageController.markDone(List<Id> workItemIds)` → `StageNamePk__c = 'Done'`. **Note:** this sets the stage only — it does **not** write client acceptance into `AcceptanceCriteriaTxt__c`. To capture sign-off text, edit that field on the record.
-- **Status:** ✅ backend proven (verified: stage → *Done*).
+When the work is live, move the item to **Deployed to Prod**. The board only offers the next few stages. To skip ahead, change **Stage Name** on the item page.
 
-### 11 · Generate the invoice  — Admin
-- **Where:** Admin Home *Documents* card, or the client's *Documents* tab (LWC `deliveryDocumentViewer`) → **Generate Document** → template **Invoice** → **Generate**.
-- **Behind it:** `DeliveryDocumentController.generateDocument(entityId, 'Invoice', periodStart, periodEnd, null)` → sums in-period **Approved** work logs for the client's items (`Σ hours × rate`) into a **Draft** `DeliveryDocument__c`.
-- **The money check:** with the client link (6b) and approved hours in period, this produced **$2,100.00 / 12.00 h** on the fresh org. Without the client link it produces **$0** — the failure mode to avoid.
-- **Note:** the manual *Generate* button is **not** flag-gated. Only the *scheduled* invoice run needs `EnableInvoiceGenerationDateTime__c` + per-entity `EnableBillingDateTime__c`.
-- **Status:** ✅ backend proven (verified: DOC-000011, $2,100, Draft).
-- **Then:** send → record payment → the doc auto-marks **Paid** (invoice→paid is proven separately in prior sessions; not re-run here).
+## 6. Log hours
+
+In the **Delivery Hub** app:
+
+1. Open the item and find **Log Time**.
+2. Enter the hours, the date and a note.
+3. Press **Log Time**.
+
+Hours are billable as soon as they are logged, even on work nobody has approved. To change that, see [optional features](../GETTING_STARTED.md#optional-features).
+
+## 7. Accept
+
+Items in Deployed to Prod appear under **Close Outs**. The client checks the work and presses **Mark Done**.
+
+## 8. Invoice
+
+In the **Delivery Hub Admin** app:
+
+1. On the Home page, find **Documents** and press **Generate Document**.
+2. Choose the **Invoice** template, the client, and the first and last day of the period.
+3. Generate it, open it, and check your company's name, the hours and the total.
+4. Press **Prepare Email** to send it with the PDF attached. If you send it yourself, press **Mark as Ready**, then **Mark as Sent**.
+
+How the total is worked out:
+
+- It counts hours dated inside the period, on items that belong to the client. Draft and rejected hours are left out.
+- The rate comes from the request if it has one, then the work item, then the client.
+- It does not check whether the work was approved or marked done.
+
+An invoice is a snapshot. If you change the hours later, the invoice does not change. Generate it again for the same dates. The old one is marked Superseded.
+
+## 9. Get paid
+
+1. Open the sent invoice and press **Record Payment**.
+2. Enter the amount and the date.
+
+When the payments cover the total, the invoice becomes Paid. The next invoice for that client shows anything still owed from earlier periods.
 
 ---
 
-## What is NOT in this path (on purpose)
+## On main, not in 0.302.0.2
 
-Everything else Delivery Hub ships — the 8-layer cockpit, Watcher digest, forecasting, AI drafting, cross-org sync, the feature-toggle/approval framework, onboarding tracks, dev-loop mirror — is **off by default** or lives in the Admin "junk drawer." None of it is needed to run a client engagement from request to paid invoice. The install seeds only two internal flags on. Treat the rest as *available*, not *the product*. See `docs/DELIVERY-HUB-FUTURE.md` for what's worth finishing next.
+These changes are in the code but not in the released version:
 
-## Honest status summary
+- Report Issue fills in the client when the person's email matches one client.
+- The item page in the Delivery Hub app has an **Approval** panel. It sends the hours to a named approver, and you can ask for more hours there.
+- An offer cannot be sent when nobody is set to approve it.
+- A declined item leaves the approval stage, so it no longer looks like it is waiting.
+- **Close Outs** has "Not right, send it back".
+- Intake can show draft items made from a note, and the item page can show proof of the finished work.
 
-- **Proven on a fresh blank install (backend / admin context):** the full 11-step loop, ending in a correct $2,100 invoice.
-- **You confirm by clicking `fresh-walk`:** the browser UI for each step, and especially (a) the board create/size modal render, (b) buyer-permset FLS if you drive it as a non-admin.
-- **Genuinely untested:** the e-sign click-through (step 2). Demo it live; don't claim it's regression-covered.
-- **Landmines to remember:** the client-link precondition (→ $0 invoice) and the Offer-Sent precondition (→ approve error).
+---
 
-*Maintained alongside `simple-happy-path.md` (the status view) and an internal note (the client PM loop framing). This runbook supersedes them for "how do I actually drive it by hand."*
+## If you bill through another company
+
+Sometimes the invoice goes to another company at a different rate. Then keep a separate org just for invoices, and copy the approved hours there. Delivery Hub does not make this copy for you. Your client's org stays the source of truth.

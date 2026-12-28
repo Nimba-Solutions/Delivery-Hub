@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Delivery Hub — Build Storyline (grounded in merged PRs #259–#928, 2026-02-24 → 2026-06-17)
 > Distilled from the actual merged-PR record (600 PRs). Cited PR numbers throughout; "why" arcs are labeled inference. Purpose: give the Cowork campaign a *build-order → test-order* rationale and a fragility map (where to expect the most red). Companion to `00-master-execution-tracker.md`.
 

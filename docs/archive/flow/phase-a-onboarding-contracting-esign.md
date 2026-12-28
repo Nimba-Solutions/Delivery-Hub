@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase A — New-client onboarding · contracting · document generation · e-signature
 > Grounded read-only audit of the DH package (`delivery__`), 2026-06-17. Part of the end-to-end
 > DH operating documentation + Cowork validation set. Honest as-built — flags what's broken.

@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase G — "The Machine": autonomy layer + the instruction engine for agents (Delivery Hub, `delivery__`)
 > Grounded read-only audit + synthesis, 2026-06-18. North star (the-machine-0610): *a system that runs itself — agents learn the business, watch everything (SEE), turn inbound into staged ready-to-approve actions, catch + correct drift before anyone notices. Ladder: (1) owner is the integration layer; (2) owner becomes the approver — agents draft, human approves; (3) routine needs no approval. MCP exposes the platform as native tools.* This phase grounds that vision in code and tells the truth about the gap. **The spine is real and shipped but DARK; the machine sits at ~rung 1.5.**
 

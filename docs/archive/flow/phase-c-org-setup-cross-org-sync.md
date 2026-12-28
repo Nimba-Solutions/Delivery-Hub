@@ -1,3 +1,5 @@
+> **No longer offered. Kept for existing connections.**
+
 # Phase C — Org install · cross-org connection · sandbox sync · team access (Delivery Hub, `delivery__`)
 > Grounded read-only audit, 2026-06-18. The cross-org connection is real and robust at the *engine* level, but *setup* is half-manual: API keys aren't auto-minted, receiver approval is a manual queue, push-vs-poll hinges on endpoint config, and sandbox sync + post-refresh re-init are NOT turnkey.
 
