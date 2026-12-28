@@ -37,8 +37,8 @@ can hide or sweep it.
    `https://my-dh-instance.my.salesforce.com`. The workflow appends
    `/services/apexrest/delivery/deliveryhub/v1/api/scratch-orgs` to it.
 2. **An API key.** Generate a `NetworkEntity__c` row in your DH org and
-   capture its `ApiKeyTxt__c` value (`DeliveryPublicApiService.generateApiKey()`
-   helper exists for this). The DH public REST API authenticates via an
+   capture its `ApiKeyTxt__c` value (the
+   [API guide](PUBLIC_API_GUIDE.md) shows how to make a key). The DH public REST API authenticates via an
    `X-Api-Key` header — it does NOT use a Salesforce session, OAuth Bearer
    token, or Named Credential.
 3. **Two GitHub secrets in the subscriber repo:**

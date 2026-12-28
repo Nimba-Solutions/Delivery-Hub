@@ -56,6 +56,14 @@ public with sharing class DeliveryUserTriggerHandler {
         applyRulesAsyncFromIds(ids);
     }
 
+    /**
+     * @description Gives one user the access their profile is meant to have.
+     * @param userId The user.
+     */
+    public static void assignOne(Id userId) {
+        applyRulesAsyncFromIds(new Set<Id>{ userId });
+    }
+
     @TestVisible
     private static List<User> filterEligible(List<User> records) {
         List<User> eligible = new List<User>();

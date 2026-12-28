@@ -9,7 +9,7 @@ The invoice is still `Draft`. Client hasn't seen anything. Easiest case.
 **Steps:**
 1. Optionally set `DeliveryDocument__c.DisputeReasonTxt__c` with why you're adjusting (paper trail).
 2. Remove or edit the offending WorkLogs / WorkItems.
-3. Call `DeliveryDocumentController.generateDocument(entityId, 'Invoice', periodStart, periodEnd, null)`.
+3. Call `delivery.DeliveryDocumentController.generateDocument(entityId, 'Invoice', periodStart, periodEnd, null)`.
 4. Old draft auto-flips to `Superseded`, new version created with incremented `VersionNumber__c` and `PreviousVersionLookup__c` chain.
 5. Send the new version.
 
@@ -63,7 +63,7 @@ Payment arrives (ACH, check, Stripe, etc.). You record it so DH's A/R shows the 
 
 **Steps:**
 1. Find the doc that was paid.
-2. Call `DeliveryDocumentController.recordPayment(documentId, amount, paymentDate, note)`. Creates a `DeliveryTransaction__c` with `TypePk__c='Payment'`.
+2. Call `delivery.DeliveryDocumentController.recordPayment(documentId, amount, paymentDate, note)`. Creates a `DeliveryTransaction__c` with `TypePk__c='Payment'`.
 3. If `totalPaid >= doc.TotalCurrency__c`, the service auto-flips the doc to `Paid` status.
 4. Next invoice generated for that client shows the reduced prior balance automatically.
 

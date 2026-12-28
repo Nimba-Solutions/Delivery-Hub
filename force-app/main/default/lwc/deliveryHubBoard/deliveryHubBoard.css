@@ -141,19 +141,6 @@
     font-weight: 600;
 }
 
-.active-devs-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 14px;
-}
-.dev-count-input {
-    width: 50px;
-    text-align: center;
-    border: 1px solid var(--gray-200);
-    border-radius: 0.5rem;
-    padding: 0.25rem;
-}
 
 .new-work-item-button {
     background-color: var(--brand-primary);
@@ -1062,10 +1049,6 @@
 
     .filter-group {
         flex-wrap: wrap;
-    }
-
-    .active-devs-wrapper {
-        display: none; /* Hide on mobile — not useful for small screens */
     }
 
     .new-work-item-button {

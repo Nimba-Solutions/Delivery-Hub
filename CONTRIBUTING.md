@@ -1,99 +1,111 @@
 # Contributing to Delivery Hub
 
-Thank you for your interest in contributing. Delivery Hub is licensed under the
-[Business Source License 1.1](LICENSE.md) (converts to Apache 2.0 four years
-after each release).
+Thank you for wanting to help. The code is public under the [Business Source License 1.1](LICENSE.md). Each release becomes Apache 2.0 after four years.
 
-## Getting Started
+This is the only contributor guide. If it disagrees with [CLAUDE.md](CLAUDE.md), follow `CLAUDE.md`.
 
-1. **Fork** the repository and clone your fork.
-2. Install [CumulusCI](https://cumulusci.readthedocs.io/) and ensure you have
-   access to a Salesforce Dev Hub org.
-3. Create a scratch org for development:
+---
+
+## Get started
+
+1. Fork the repository and clone your fork.
+2. Install [CumulusCI](https://cumulusci.readthedocs.io/) and the Salesforce CLI. You need a Dev Hub that can create scratch orgs.
+3. Create a scratch org:
+
    ```bash
    cci flow run dev_org --org dev
    cci org browser dev
    ```
 
-## Branch Workflow
+On Windows, read the [test org playbook](docs/DELIVERY-HUB-PLAYBOOK.md) first. Some commands report success there when they failed.
 
-1. Create a feature branch from `main`. Any branch name works — CI runs on every
-   branch since PR #587. Historically `feature/*` was required; that gate is gone.
-   ```bash
-   git checkout -b feature/your-feature main
-   ```
-2. Make your changes and commit with descriptive messages.
-3. Push to your fork and open a pull request against `main`.
-4. **Never commit directly to `main`.** All changes go through PRs. CI will not
-   run on direct pushes to main, and a direct push will bypass the PMD + Apex
-   test gates.
+---
 
-## Pull Request Requirements
+## Branches and pull requests
 
-Every PR is validated by CI, which runs the following checks in a namespaced
-scratch org:
+- Start a branch from `main`. Name it `feat/<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>` or `refactor/<topic>`.
+- Never push to `main`. A direct push skips the checks.
+- Write PR titles like `feat(board): ...` or `fix(invoice): ...`.
+- One concern per PR. Each PR uses scratch orgs, so put related fixes together, but keep unrelated work apart.
+- Fill in the PR template.
+- **This repository is public.** No client names, people's names, rates, org addresses or record IDs, in code, docs, tests or commit messages. Use "Acme".
+- Merging a change to `force-app/`, `unpackaged/` or `datasets/` builds a new beta package. Only a maintainer merges.
 
-- **PMD static analysis** (`apex-scan` job) — zero violations at priority 1-4
-  required. The ruleset lives in [`category/xml/default.xml`](category/xml/default.xml)
-  and includes the custom `*FieldNamingConvention` rules enforcing the
-  type-suffix convention documented in [docs/FIELD_NAMING.md](docs/FIELD_NAMING.md).
-- **Apex tests** (`feature-test` job) — all tests must pass with 75%+ coverage.
-  The job spins up a namespaced scratch org, installs CumulusCI's dependency
-  chain, deploys `force-app/` and `unpackaged/post/`, and runs the `DH` test
-  suite defined in `unpackaged/post/testSuites/DH.testSuite-meta.xml`.
-  Since PR #587 the workflow runs on every branch, not just `feature/*`.
-- **No `console.log`** statements in LWC JavaScript. A pre-commit hook strips
-  inline `/* eslint */` comments — rule config must live in `.eslintrc.json`,
-  not inline.
-- **Backward compatible** — no breaking changes to public APIs, custom object
-  field API names, REST endpoints, or CMT developer names. Field renames on
-  Master-Detail fields are forbidden; see
-  [docs/FIELD_NAMING.md](docs/FIELD_NAMING.md) for the full constraint.
-- **New tests added to the `DH` test suite**. Every new Apex class needs a
-  matching test class that is referenced in the suite.
+---
 
-Please fill out the PR template completely, including a summary and test plan.
+## What CI checks
 
-### Known CI quirks
+| Check | What must pass |
+|---|---|
+| `feature-test` | The package deploys to a namespaced scratch org. The `DH` test suite passes, with at least 75% coverage |
+| `apex-scan` | No PMD findings at severity 1 to 4. The rules start at `pmd-rules.xml`. `AvoidDebugStatements` is strictly enforced |
 
-- `install-beta` job historically fails on a pre-existing `DeliveryHubSite`
-  ApexPage error. It does NOT block the upload-beta step or promotion. Safe to
-  promote when `upload-beta` is green.
-- `UNABLE_TO_LOCK_ROW` failures are flaky scratch-org contention — just re-run.
-- Each PR check + each manual trigger consumes two scratch orgs. Batch related
-  fixes into fewer PRs when possible.
+- **Add every new test class to the `DH` suite**, in `unpackaged/post/testSuites/DH.testSuite-meta.xml`. CI does not run a test that is not listed there.
+- LWC lint and LWC tests run on your machine, not in CI. Use `npm run test:lwc`. Put lint settings in the config file, not in inline comments.
+- Do not leave `console.log` in LWC code.
+- Do not break public APIs, field API names, REST paths or metadata names.
+- `UNABLE_TO_LOCK_ROW` failures come from the scratch org. Run the job again.
+- `install-beta` is known to fail on a `DeliveryHubSite` error. It does not block a release when `upload-beta` passes.
 
-## Code Style
+---
 
-- **Apex**: follow the existing naming conventions (`Delivery*` prefix for all
-  production classes). Apex class name limit is 40 characters. When making an
-  Apex class `global`, ALL inner classes used as return/param types must also
-  be `global` (except `Queueable`/`Schedulable` implementations).
-- **LWC**: component names use the `delivery` prefix (e.g., `deliveryHubBoard`).
-  LWC `@api` boolean props cannot default to `true` (LWC1503) — use an inverted
-  prop name. LWC templates do not support ternary expressions in API v62 — use
-  getters instead.
-- **SOQL**: use `WITH SYSTEM_MODE` in tests, never `WITH USER_MODE` — the
-  namespaced package test context rejects `USER_MODE` with `SecurityException`.
-- **Custom fields**: follow the type-suffix convention in
-  [docs/FIELD_NAMING.md](docs/FIELD_NAMING.md). PMD blocks violations at
-  priority 2. **No new Boolean fields** — use the `*DateTime__c` pattern (null
-  = off, populated timestamp = on + when).
-- **No `System.debug` outside catch blocks.** Dev tracing has to come out
-  before merge. The `AvoidDebugStatements` PMD rule is currently disabled but
-  will come back.
-- Keep methods focused and testable. Method parameter count is capped at 5 by
-  the tuned `ExcessiveParameterList` rule — use a DTO if you need more.
+## Apex
 
-## Reporting Issues
+- Production classes start with `Delivery`. A test class is the class name plus `Test`.
+- Names can have 40 characters at most, so keep production classes to 36.
+- End names with `Service`, `Controller` or `TriggerHandler`, by what they do.
+- When a class is `global`, every inner class it returns or accepts must be `global` too.
+- Use `WITH SYSTEM_MODE`. `WITH USER_MODE` fails in the namespaced package tests.
+- Use `getLocalName()`, not `getName()`, for field and object names.
+- Use `Foo__c.SObjectType.getDescribe()`, not `Schema.getGlobalDescribe().get('Foo__c')`. The second returns null in the package.
+- When you look up a permission set group by name, accept both forms: `'DeliveryHubAdmin'` and `'delivery__DeliveryHubAdmin'`.
+- Never check the text of `AuraHandledException.getMessage()` in a test. It is generic in the package.
+- Write ApexDoc with `@param` and `@return` on every `global` and `@AuraEnabled` method.
 
-Open a [GitHub issue](https://github.com/Nimba-Solutions/Delivery-Hub/issues)
-with steps to reproduce, expected behavior, and actual behavior.
+## LWC
 
-Security vulnerabilities — see [SECURITY.md](SECURITY.md). Do NOT open a public
-issue for security reports.
+- Component names start with `delivery`.
+- Templates cannot use ternary expressions. Use a getter.
+- A boolean `@api` property cannot default to `true`. Turn the name around, for example `disableX`.
+- Add a short `@description` at the top of the `.js` file.
 
-## Questions?
+## Fields and metadata
 
-Reach out via [GitHub Discussions](https://github.com/Nimba-Solutions/Delivery-Hub/discussions)
-or email hello@cloudnimbusllc.com.
+- Read [docs/FIELD_NAMING.md](docs/FIELD_NAMING.md) before you name a field. PMD checks names.
+- No new checkbox fields. Use a date and time field: a date means on, blank means off.
+- Picklists on `__c` objects use a global value set from the first day. Picklists on `__mdt` types use an inline list. See [docs/PICKLIST_INTEGRITY.md](docs/PICKLIST_INTEGRITY.md).
+- `<fieldManageability>` belongs only on `__mdt` fields.
+- Custom settings cannot hold long text, picklists or lookups.
+- A new settings field needs both a description and help text.
+- On a new object, set `enableSharing`, `enableBulkApi` and `enableStreamingApi` to the same value.
+
+## Permissions
+
+- New fields and objects get no access by default. Add them to `DeliveryHubAdmin_App`, and to `DeliveryHubApp` if users need them.
+- Put permissions in the permission sets, not in the groups.
+- Add a new tab to the tab list of each app that should show it.
+
+## Tests
+
+- Build test data with `TestDataFactory`.
+- Call `Test.calculatePermissionSetGroup()` before you check membership of a group.
+- `WorkLog__c.RequestId__c` is required on insert.
+- Use `Date.today()` in date tests, not fixed dates.
+- Never use realistic money or client data. Use clear placeholders.
+
+---
+
+## Documentation
+
+- A new object: update [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- A new REST path: update [docs/PUBLIC_API_GUIDE.md](docs/PUBLIC_API_GUIDE.md).
+- A changed screen or button: update the [user guide](docs/flow/confirmed-happy-path.md). Say so when a change is not released yet.
+- [Design principles](docs/DESIGN_PRINCIPLES.md) explains why these patterns exist.
+
+---
+
+## Report a problem
+
+Open a [GitHub issue](https://github.com/Nimba-Solutions/Delivery-Hub/issues) with the steps, what you expected and what happened.
+
+For security problems, follow [SECURITY.md](SECURITY.md). Do not open a public issue.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>RequirePortalCodeDateTime__c</fullName>
+    <description>When populated, a public API call that names a portal user (X-Portal-User) must also send that person's access code (X-Portal-Token). When null, the email alone is trusted, as before. On in new installs.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Before you turn this on in an org with a connected website, make sure the website sends X-Portal-Token.</inlineHelpText>
+    <label>Require Portal Access Code Since</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

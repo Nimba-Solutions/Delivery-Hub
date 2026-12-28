@@ -12,6 +12,7 @@
 import { LightningElement, api, track, wire } from "lwc";
 import { refreshApex } from "@salesforce/apex";
 import { NavigationMixin } from "lightning/navigation";
+import LightningConfirm from "lightning/confirm";
 
 // Update this line to include createRecord, getRecord, and getFieldValue
 import { updateRecord, createRecord, getRecord, getFieldValue } from "lightning/uiRecordApi";
@@ -33,6 +34,7 @@ import getWorkItems from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkItemCo
 import linkFilesAndSync from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkItemController.linkFilesAndSync";
 import getAiEnhancedWorkItemDetails from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkItemController.getAiEnhancedWorkItemDetails";
 import getWorkItemETAsWithPriority from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkItemETAService.getWorkItemETAsWithPriority";
+import getStoredETAs from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkItemETAService.getStoredETAs";
 import reorderWorkItem from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHubBoardController.reorderWorkItem";
 import createDependency from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHubBoardController.createDependency";
 import removeDependency from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHubBoardController.removeDependency";
@@ -71,7 +73,6 @@ const FIELDS = {
     ESTIMATED_HOURS: `%%%NAMESPACE_DOT%%%EstimatedHoursNumber__c`,
     PROJECTED_UAT_READY: `%%%NAMESPACE_DOT%%%ProjectedUATReadyDate__c`,
     
-    CREATED_DATE: 'CreatedDate',
     DEVELOPER: `%%%NAMESPACE_DOT%%%DeveloperLookup__c`,
     // Relationships
     DEP_REL_BLOCKED_BY: `%%%NAMESPACE_DOT%%%BlockedByDeps__r`,
@@ -97,7 +98,7 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
     @track realRecords = [];
     moveComment = "";
     @track recentComments = [];
-    numDevs = 2;
+    isRecalculating = false;
     @track etaResults = [];
     @track showAllColumns = false;
     @track hideEmptyColumns = true;
@@ -586,7 +587,7 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
             const today = new Date();
             today.setHours(0, 0, 0, 0); // Normalize to midnight
             
-            const target = new Date(targetDateStr);
+            const target = new Date(`${targetDateStr}T00:00:00`); // local midnight, not UTC
             target.setHours(0, 0, 0, 0); // Normalize to midnight
             
             // Calculate difference in milliseconds
@@ -621,7 +622,6 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
             const actualHours = getValue(rec, FIELDS.TOTAL_LOGGED_HOURS) || 0;
             const estimatedHours = getValue(rec, FIELDS.ESTIMATED_HOURS) || 0;
             const uatDate = getValue(rec, FIELDS.PROJECTED_UAT_READY);
-            const createdDate = getValue(rec, FIELDS.CREATED_DATE);
             const recordStoredETA = getValue(rec, FIELDS.CALCULATED_ETA);
 
             // --- DATE DISPLAY LOGIC ---
@@ -632,19 +632,14 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
             if (etaDto && etaDto.calculatedETA) {
                 // 1. Live Calculation
                 rawDateForDiff = etaDto.calculatedETA;
-                displayDate = new Date(rawDateForDiff).toLocaleDateString();
-                dateLabel = "Est. Completion (Live)";
+                displayDate = new Date(rawDateForDiff).toLocaleDateString(undefined, { timeZone: 'UTC' });
+                dateLabel = "Est. Completion";
             } else if (recordStoredETA) {
                 // 2. Stored Value (Fallback)
                 rawDateForDiff = recordStoredETA;
                 // Parse date manually to avoid timezone shifts on simple YYYY-MM-DD strings
                 displayDate = new Date(rawDateForDiff).toLocaleDateString(undefined, { timeZone: 'UTC' });
                 dateLabel = "Est. Completion";
-            } else if (createdDate) {
-                // 3. Created Date
-                displayDate = new Date(createdDate).toLocaleDateString();
-                dateLabel = "Created";
-                // We typically don't show (+5d) for created date, so we leave rawDateForDiff null
             }
 
             // Append day difference if we have a valid ETA date
@@ -930,13 +925,9 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
     }
     
     // --- LOAD ETAS ---
-    handleNumDevsChange(e) { this.numDevs = parseInt(e.target.value, 10) || 1; this.loadETAs(); }
-    
+    // Reads what is saved. Opening the Board must never move anyone's dates.
     loadETAs() {
-        getWorkItemETAsWithPriority({
-            numberOfDevs: this.numDevs,
-            prioritizedWorkItemIds: null,
-        })
+        getStoredETAs()
         .then((result) => {
             this.etaResults = result && result.workItems ? [...result.workItems] : [];
         })
@@ -944,6 +935,27 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
             this.etaResults = [];
             console.error("ETA error:", err);
         });
+    }
+
+    // The only place on the Board that writes dates, and only after a yes.
+    async handleRecalculate() {
+        const isSure = await LightningConfirm.open({
+            label: "Recalculate dates",
+            message: "This works out new start and end dates for open work from its hours, order and developer. "
+                + "It replaces dates set by hand on the timeline. Items it can't work out, such as blocked ones, keep the dates they have.",
+            theme: "warning"
+        });
+        if (!isSure) return;
+        this.isRecalculating = true;
+        try {
+            await getWorkItemETAsWithPriority({ numberOfDevs: 1, prioritizedWorkItemIds: null });
+            this.showToast("Dates recalculated", "The Board and the timeline now show the new dates.", "success");
+            this.refreshWorkItems();
+        } catch (error) {
+            this.showToast("Dates not recalculated", error.body?.message || error.message, "error");
+        } finally {
+            this.isRecalculating = false;
+        }
     }
 
     getWorkItemETA(workItemId) {

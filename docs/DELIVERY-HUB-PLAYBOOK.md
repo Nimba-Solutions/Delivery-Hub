@@ -1,4 +1,6 @@
-# Delivery Hub — Operating Playbook
+# Test org playbook (for contributors)
+
+> This page is about building and seeding **test orgs**. To install or use Delivery Hub, read the [install guide](GETTING_STARTED.md) and the [user guide](flow/confirmed-happy-path.md).
 
 > **Purpose.** A durable, handoff-grade framework for getting Delivery Hub **installed, seeded, and running** — written so a less-capable model (or a tired human) can follow it mechanically without rediscovering today's landmines. Every command here was executed and verified on 2026-07-06 unless marked otherwise.
 >
@@ -149,7 +151,7 @@ DeliveryDocument__c
 **The two apps** (`applications/*.app-meta.xml`):
 - **DeliveryHub** = simple buyer surface. Home = `DeliveryHubHome` flexipage. 9 tabs (Home, Delivery_Workspace, Board, Timeline, Activity, WorkItem, Comments, Guide, Cart). Nav locked down. Backed by permset **`DeliveryHubApp`**.
 - **DeliveryHubAdmin** = everything (~22 tabs incl. NetworkEntity, WorkRequest, SyncItem, Features, Settings, reports). Backed by **`DeliveryHubAdmin_App`**.
-- Install assigns the **`DeliveryHubAdmin` permission set *group*** (distinct from the permsets). New cacheable controllers need `classAccess` in **both** permsets or they no-op for buyers.
+- The install assigns nothing: this is an unlocked package, so `DeliveryHubInstallHandler.onInstall` never runs. First steps calls `setUpOrg()` instead. New cacheable controllers need `classAccess` in **both** permsets or they no-op for buyers.
 
 **Buyer entry point:** DeliveryHub app → `DeliveryHubHome` flexipage (mounts intake/close-out/getting-started/dashboards) → the durable workspace is the `Delivery_Workspace` tab → LWC `deliveryHubWorkspace` (holds Board/Timeline/Activity/Docs/Guide/Settings as internal tabs).
 

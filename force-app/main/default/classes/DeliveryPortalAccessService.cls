@@ -107,6 +107,7 @@ global without sharing class DeliveryPortalAccessService {
     @SuppressWarnings('PMD.CyclomaticComplexity')
     @AuraEnabled
     global static PortalAccess__c generatePortalAccess(Id entityId, String email, String role) {
+        DeliveryAccessService.requireAdmin('give portal access');
         if (entityId == null) {
             AuraHandledException ex = new AuraHandledException('Entity Id is required.');
             ex.setMessage('Entity Id is required.');
@@ -157,6 +158,26 @@ global without sharing class DeliveryPortalAccessService {
         );
         Database.insert(pa, AccessLevel.SYSTEM_MODE);
         return pa;
+    }
+
+    /**
+     * @description Whether an access code belongs to this person.
+     * @param email The portal user's email address.
+     * @param code The code from their portal access.
+     * @return true only when one of their access records holds exactly this code.
+     */
+    public static Boolean isCodeFor(String email, String code) {
+        if (String.isBlank(email) || String.isBlank(code)) {
+            return false;
+        }
+        for (PortalAccess__c pa : [
+            SELECT AccessTokenTxt__c FROM PortalAccess__c WHERE EmailTxt__c = :email WITH SYSTEM_MODE LIMIT 200
+        ]) {
+            if (code.equals(pa.AccessTokenTxt__c)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

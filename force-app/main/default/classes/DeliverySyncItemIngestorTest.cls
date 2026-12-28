@@ -1405,4 +1405,23 @@ private class DeliverySyncItemIngestorTest {
                 'A Review work item must be raised when approval is required');
         }
     }
+
+    /**
+     * @description An id inside a message is the sender's, never ours: whatever
+     *              way it is written, the message makes its own record.
+     */
+    @IsTest
+    static void testRecordIdInTheMessageIsSkipped() {
+        NetworkEntity__c existing = new NetworkEntity__c(Name = 'Existing', EntityTypePk__c = 'Client', StatusPk__c = 'Active');
+        insert existing;
+        Test.startTest();
+        for (String key : new List<String>{ 'Id', 'id', 'ID' }) {
+            Id made = DeliverySyncItemIngestor.processInboundItem('NetworkEntity__c', new Map<String, Object>{
+                key => String.valueOf(existing.Id), 'Name' => 'Sender ' + key, 'SourceId' => 'remote-' + key
+            });
+            System.assertNotEquals(existing.Id, made, 'a record of its own');
+        }
+        Test.stopTest();
+        System.assertEquals('Existing', [SELECT Name FROM NetworkEntity__c WHERE Id = :existing.Id].Name, 'ours is untouched');
+    }
 }

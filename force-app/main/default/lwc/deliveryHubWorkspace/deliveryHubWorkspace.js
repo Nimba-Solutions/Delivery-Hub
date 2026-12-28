@@ -13,6 +13,7 @@
 import { LightningElement, track, wire } from 'lwc';
 import isAdminUser from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHubDashboardController.isAdminUser';
 import canSeeBilling from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHoursDraftController.canSeeBilling';
+import isSimpleViewOn from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliverySimpleViewController.isOn';
 import getHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.getHiddenWorkspaceTabs';
 
 // The 10 toggleable non-admin tabs, in render order. Used to fall back to the first
@@ -41,6 +42,9 @@ export default class DeliveryHubWorkspace extends LightningElement {
     @track activeTab = 'intake';
     @track isAdmin = false;
     canBill = false;
+    isSimple = false;
+    isPlanOpen = false;
+    showChart = true;
     // tab value → isHidden. Empty until the wire returns → every tab shown by default.
     @track hiddenTabs = {};
     _userPicked = false;
@@ -48,6 +52,29 @@ export default class DeliveryHubWorkspace extends LightningElement {
     // rather than fire CloseActionScreenEvent (which only applies in the global
     // action modal). Bound as a property so the boolean reaches the child as true.
     requestEmbedded = true;
+
+    get planLabel() {
+        return this.isPlanOpen ? 'Close the planner' : 'Plan a project';
+    }
+
+    get planIcon() {
+        return this.isPlanOpen ? 'utility:close' : 'utility:add';
+    }
+
+    get planOpenText() {
+        return String(this.isPlanOpen);
+    }
+
+    handleTogglePlan() {
+        this.isPlanOpen = !this.isPlanOpen;
+    }
+
+    // Take the timeline off the page for a moment, so it loads again with the new project on it.
+    async handlePlanCreated() {
+        this.showChart = false;
+        await Promise.resolve();
+        this.showChart = true;
+    }
 
     @wire(isAdminUser)
     wiredAdmin({ data }) {
@@ -61,6 +88,17 @@ export default class DeliveryHubWorkspace extends LightningElement {
     @wire(canSeeBilling)
     wiredBilling({ data }) {
         this.canBill = data === true;
+    }
+
+    @wire(isSimpleViewOn)
+    wiredSimple({ data }) {
+        this.isSimple = data === true;
+        this.resolveActiveTab();
+    }
+
+    // Simple view leaves an admin Settings, where the switch is.
+    get showAdminExtras() {
+        return this.isAdmin && !this.isSimple;
     }
 
     @wire(getHiddenWorkspaceTabs)
@@ -126,7 +164,7 @@ export default class DeliveryHubWorkspace extends LightningElement {
             return;
         }
         const visible = TAB_ORDER.filter((t) => !this.isHidden(t)).concat(
-            this.isAdmin ? ADMIN_TAB_ORDER : []
+            this.showAdminExtras ? ADMIN_TAB_ORDER : this.isAdmin ? ['settings'] : []
         );
         // Degenerate edge: a buyer org hid all 10 tabs → nothing visible; leave on
         // Intake (blank) rather than engineer around an admin hiding everything.

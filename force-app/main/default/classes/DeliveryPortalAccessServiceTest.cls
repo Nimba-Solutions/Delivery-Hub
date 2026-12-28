@@ -213,6 +213,23 @@ private class DeliveryPortalAccessServiceTest {
         }
     }
 
+    /** @description Only an admin can hand out portal access; a refused call leaves nothing behind. */
+    @IsTest
+    static void testGeneratePortalAccessNeedsAdmin() {
+        NetworkEntity__c entityA = [SELECT Id FROM NetworkEntity__c WHERE Name = 'Alpha Corp' LIMIT 1];
+        DeliveryAccessService.adminOverride = false;
+        Boolean refused = false;
+        Test.startTest();
+        try {
+            DeliveryPortalAccessService.generatePortalAccess(entityA.Id, 'outsider@example.com', 'Admin');
+        } catch (AuraHandledException e) {
+            refused = true;
+        }
+        Test.stopTest();
+        System.assert(refused, 'refused');
+        System.assertEquals(0, [SELECT COUNT() FROM PortalAccess__c WHERE EmailTxt__c = 'outsider@example.com'], 'nothing made');
+    }
+
     @IsTest
     static void testGeneratePortalAccessDefaultRole() {
         System.runAs(testUser) {

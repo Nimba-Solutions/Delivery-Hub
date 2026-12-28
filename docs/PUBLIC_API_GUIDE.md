@@ -7,15 +7,15 @@ Get your first API response in 3 steps:
 **Step 1** -- Generate an API key and create a NetworkEntity:
 
 ```apex
-NetworkEntity__c entity = new NetworkEntity__c(
+delivery__NetworkEntity__c entity = new delivery__NetworkEntity__c(
     Name = 'My App',
-    EntityTypePk__c = 'Client',
-    StatusPk__c = 'Active',
-    ApiKeyTxt__c = DeliveryPublicApiService.generateApiKey(),
-    ConnectionStatusPk__c = 'Connected'
+    delivery__EntityTypePk__c = 'Client',
+    delivery__StatusPk__c = 'Active',
+    delivery__ApiKeyTxt__c = EncodingUtil.convertToHex(Crypto.generateAesKey(256)),
+    delivery__ConnectionStatusPk__c = 'Connected'
 );
 insert entity;
-System.debug('API Key: ' + entity.ApiKeyTxt__c);
+System.debug('API Key: ' + entity.delivery__ApiKeyTxt__c);
 ```
 
 **Step 2** -- Get your org's access token:
@@ -40,7 +40,7 @@ You should see a JSON response with `"success": true` and your dashboard data.
 
 ## Overview
 
-The Public API allows non-Salesforce clients (websites, mobile apps, external platforms) to interact with Delivery Hub data. All requests are authenticated via API key and scoped to a single NetworkEntity.
+The Public API allows non-Salesforce clients (websites, mobile apps, external platforms) to interact with Delivery Hub data. All requests are authenticated via API key. Routes for clients return only that company's data. The feature routes, the scratch-org routes and `/api/board-summary` are for your own tools.
 
 **Endpoint base**: `/services/apexrest/delivery/deliveryhub/v1/api/`
 
@@ -84,10 +84,12 @@ Error responses:
 | GET | `/api/pending-approvals` | Draft work logs awaiting approval |
 | POST | `/api/approve-worklogs` | Batch approve draft work logs |
 | POST | `/api/reject-worklogs` | Batch reject draft work logs |
-| GET | `/api/board-summary` | AI-generated board summary (returns `summary: null` when AI is not configured or no data) |
+| GET | `/api/board-summary` | **For your own tools.** AI-generated summary of active work (returns `summary: null` when AI is not configured or no data) |
 | GET | `/api/files` | Files attached to the entity's work items |
 
 ### Portal-user (multi-entity) headers
+
+**Access code.** When `RequirePortalCodeDateTime__c` is set in Delivery Hub settings (it is in new installs), every call that sends `X-Portal-User` must also send that person's access code in `X-Portal-Token`. Without it the answer is 403. Orgs that upgrade keep the old behavior until an admin sets it.
 
 | Header | Description |
 |--------|-------------|
@@ -846,7 +848,7 @@ curl -s -X POST \
 
 ### GET /api/board-summary
 
-Returns an AI-generated summary of the current board state. Uses the `DeliveryAiController.draftBoardSummary()` method internally. If AI generation fails, returns `null` for the summary field instead of an error.
+**For your own tools, not for a client's key.** Returns an AI-generated summary of the current board state. Uses the `DeliveryAiController.draftBoardSummary()` method internally. If AI generation fails, returns `null` for the summary field instead of an error.
 
 **Request**:
 
@@ -1050,7 +1052,7 @@ curl -s \
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `signingRequired` | Boolean | `true` if the document template has `RequiresSigningCheckbox__c = true` (Client Agreement, Contractor Agreement, or any custom signing template). `false` for regular invoices. |
+| `signingRequired` | Boolean | `true` if the document template has `RequireSigningDateTime__c` filled in (Client Agreement, Contractor Agreement, or any custom signing template). `false` for regular invoices. |
 | `signingComplete` | Boolean | `true` only when `signingRequired` is `true`, at least one slot exists, and every slot is `Completed`. |
 | `signingSlots` | Array | One entry per signer slot. Empty for documents that do not require signing. |
 | `signingSlots[].id` | String | `DocumentAction__c` record id |
@@ -1060,7 +1062,7 @@ curl -s \
 | `signingSlots[].status` | String | `Pending`, `Completed`, or `Voided` |
 | `signingSlots[].signedDate` | DateTime or null | When the slot was signed |
 | `signingSlots[].signerToken` | String or null | Per-signer access token for the `POST /sign/<token>` endpoint. Rotated to `null` on completion as defense in depth — only pending slots return a non-null token. |
-| `hashChainVerified` | Boolean | Whether the audit hash chain has been validated end-to-end for this document. Currently always `false` — per-document validation helper is planned. |
+| `hashChainVerified` | Boolean | Result of the built-in chain check. It can report good records as broken, so do not use it as proof. See [SECURITY.md](../SECURITY.md). |
 | `hashChainVerifiedAt` | DateTime or null | Timestamp of the last successful verification. |
 
 **Errors**:
@@ -1614,12 +1616,12 @@ External Client                    Salesforce (Delivery Hub)
 Keys are 64-character hex strings generated from cryptographically random bytes:
 
 ```apex
-String newKey = DeliveryPublicApiService.generateApiKey();
+String newKey = EncodingUtil.convertToHex(Crypto.generateAesKey(256));
 ```
 
 ### Data Scoping
 
-All data is scoped to the authenticated NetworkEntity. The API key determines which entity you are. You can only see WorkItems where `ClientNetworkEntityId__c` matches your entity. Attempting to access another entity's work items returns 403.
+Work items, comments, hours, files and document lists are scoped to the authenticated NetworkEntity. The feature routes, the scratch-org routes and `/api/board-summary` are not. The API key determines which entity you are. You can only see WorkItems where `ClientNetworkEntityLookup__c` matches your entity. Attempting to access another entity's work items returns 403.
 
 ### Connection Lifecycle
 
@@ -1650,15 +1652,15 @@ All data is scoped to the authenticated NetworkEntity. The API key determines wh
 
 The Public API supports opt-in rate limiting to protect org resources. When enabled, each NetworkEntity is limited to a configurable number of requests per hour.
 
-**Coverage:** GET, POST, **and PATCH** all run through the rate-limit gate. The PATCH gap was closed in PR #813 (previously `PATCH /api/scratch-orgs/{id}` bypassed throttling — a caller with a valid X-Api-Key could submit unlimited PATCH calls). See [docs/audits/rest-api-surface-review-2026-05-21.md](audits/rest-api-surface-review-2026-05-21.md) §3 for the audit finding.
+**Coverage:** GET, POST, **and PATCH** all run through the rate-limit gate. The PATCH gap was closed in PR #813 (previously `PATCH /api/scratch-orgs/{id}` bypassed throttling — a caller with a valid X-Api-Key could submit unlimited PATCH calls). See [docs/archive/audits/rest-api-surface-review-2026-05-21.md](archive/audits/rest-api-surface-review-2026-05-21.md) §3 for the audit finding.
 
 ### Configuration
 
 Set `PublicApiRateLimitNumber__c` on the `DeliveryHubSettings__c` custom setting to activate rate limiting:
 
 ```apex
-DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
-s.PublicApiRateLimitNumber__c = 100; // 100 requests per hour per entity
+delivery__DeliveryHubSettings__c s = delivery__DeliveryHubSettings__c.getOrgDefaults();
+s.delivery__PublicApiRateLimitNumber__c = 100; // 100 requests per hour per entity
 upsert s;
 ```
 
@@ -1701,16 +1703,16 @@ In the Developer Console (Execute Anonymous):
 
 ```apex
 // Create a NetworkEntity for the external client
-NetworkEntity__c entity = new NetworkEntity__c(
-    Name = 'cloudnimbusllc.com',
-    EntityTypePk__c = 'Client',
-    StatusPk__c = 'Active',
-    ApiKeyTxt__c = DeliveryPublicApiService.generateApiKey(),
-    ConnectionStatusPk__c = 'Connected'
+delivery__NetworkEntity__c entity = new delivery__NetworkEntity__c(
+    Name = 'My website',
+    delivery__EntityTypePk__c = 'Client',
+    delivery__StatusPk__c = 'Active',
+    delivery__ApiKeyTxt__c = EncodingUtil.convertToHex(Crypto.generateAesKey(256)),
+    delivery__ConnectionStatusPk__c = 'Connected'
 );
 insert entity;
 
-System.debug('API Key: ' + entity.ApiKeyTxt__c);
+System.debug('API Key: ' + entity.delivery__ApiKeyTxt__c);
 System.debug('Entity ID: ' + entity.Id);
 ```
 
@@ -1763,6 +1765,8 @@ curl -s \
 
 ### For Outbound Sync Authentication
 
+No longer offered. Kept for existing connections.
+
 When Delivery Hub sends sync payloads to another org, it includes the API key:
 
 ```
@@ -1772,4 +1776,4 @@ DeliverySyncItemProcessor
   -> Remote org validates the key if opt-in validation is enabled
 ```
 
-See the [Sync API Guide](SYNC_API_GUIDE.md) for full org-to-org setup instructions.
+See the archived [Sync API Guide](archive/sync/SYNC_API_GUIDE.md).

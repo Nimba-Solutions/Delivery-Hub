@@ -235,7 +235,7 @@ private class DeliveryOfferPanelControllerTest {
         WorkItem__c other = item();
         DeliveryOfferPanelController.sendOffer(wi.Id, 6, client.Id);
         WorkRequest__c req = [SELECT Id FROM WorkRequest__c WHERE WorkItemId__c = :wi.Id AND StatusPk__c = 'Offer Sent'];
-        WorkRequest__c draft = TestDataFactory.createWorkRequest(other.Id, new Map<String, Object>{ 'StatusPk__c' => 'Draft' });
+        WorkRequest__c draft = TestDataFactory.createWorkRequest(other.Id, new Map<String, Object>{ 'StatusPk__c' => 'Draft', 'QuotedHoursNumber__c' => 5 });
 
         Test.startTest();
         System.runAs(client) {
@@ -247,12 +247,21 @@ private class DeliveryOfferPanelControllerTest {
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Accepted'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'In Progress'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Completed'),
+                new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Budget Hold'),
+                new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = null),
+                new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = 0),
+                new WorkRequest__c(Id = draft.Id, ApproverUserLookup__c = UserInfo.getUserId()),
                 new WorkRequest__c(Id = req.Id, HourlyRateCurrency__c = 1)
             }) {
                 System.assert(!Database.update(change, false, AccessLevel.SYSTEM_MODE).isSuccess(), 'refused: ' + change);
             }
             System.assert(!Database.insert(new WorkRequest__c(WorkItemId__c = other.Id, StatusPk__c = 'Offer Sent',
                 QuotedHoursNumber__c = 5), false, AccessLevel.SYSTEM_MODE).isSuccess(), 'no new offer');
+            System.assert(!Database.insert(new WorkRequest__c(WorkItemId__c = other.Id, StatusPk__c = 'Draft',
+                ApproverUserLookup__c = [SELECT Id FROM User WHERE IsActive = TRUE AND Id != :client.Id LIMIT 1].Id),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'no approver of their own choice');
+            System.assertEquals(0, DeliveryTriageController.acknowledgeUnapprovedHours(
+                new List<Id>{ draft.Id }).succeededCount, 'no hours, nothing to approve');
             System.assert(isRefused(other.Id, draft.Id), 'neither server call works');
             DeliveryWorkApprovalService.approve(req.Id, null, null);
         }
@@ -260,6 +269,17 @@ private class DeliveryOfferPanelControllerTest {
         req = [SELECT StatusPk__c, QuotedHoursNumber__c, PreApprovedHoursNumber__c FROM WorkRequest__c WHERE Id = :req.Id];
         System.assertEquals('Accepted', req.StatusPk__c, 'the approver can still answer');
         System.assertEquals(6, req.PreApprovedHoursNumber__c, 'at the hours that were offered');
+        System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :draft.Id].StatusPk__c, 'still a draft');
+        System.runAs(client) {
+            System.assert(!Database.update(new WorkRequest__c(Id = req.Id, QuotedHoursNumber__c = 19), false,
+                AccessLevel.SYSTEM_MODE).isSuccess(), 'an approved quote stays as approved');
+            update new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = 7);
+            update new WorkRequest__c(Id = req.Id, StatusPk__c = 'Budget Hold');
+            System.assert(!Database.update(new WorkRequest__c(Id = req.Id, QuotedHoursNumber__c = 25), false,
+                AccessLevel.SYSTEM_MODE).isSuccess(), 'nor while it is on Budget Hold');
+        }
+        System.assertEquals('Budget Hold', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :req.Id].StatusPk__c,
+            'approved work can still go over its hours, whoever logs them');
     }
 
     private static Boolean isRefused(Id itemId, Id draftId) {
@@ -328,6 +348,62 @@ private class DeliveryOfferPanelControllerTest {
         wi = [SELECT StageNamePk__c, ClientPreApprovedHoursNumber__c FROM WorkItem__c WHERE Id = :wi.Id];
         System.assertEquals(6, wi.ClientPreApprovedHoursNumber__c, 'hours approved');
         System.assertEquals('Ready for Development', wi.StageNamePk__c, 'and the item moves');
+    }
+
+    private static Boolean acceptRefused(Id requestId, Id itemId) {
+        try {
+            DeliveryWorkItemQuotesController.acceptQuote(requestId, itemId);
+            return false;
+        } catch (AuraHandledException e) {
+            return true;
+        }
+    }
+
+    /**
+     * @description The approver can't accept a quote that was never sent, whatever
+     *              its status, and sees no button for it. A quote from another item
+     *              is refused for everyone and changes nothing. An admin may still
+     *              pick between bids.
+     */
+    @IsTest
+    static void testOnlySentQuotesCanBeAccepted() {
+        User approver = makeUser('ofrdrft');
+        settings(approver.Id, null);
+        WorkItem__c wi = item();
+        WorkItem__c elsewhere = item();
+        List<WorkRequest__c> bids = new List<WorkRequest__c>();
+        for (String status : new List<String>{ 'Draft', 'Open for Bids', 'Inactive' }) {
+            bids.add(new WorkRequest__c(WorkItemId__c = wi.Id, QuotedHoursNumber__c = 5, StatusPk__c = status));
+        }
+        insert bids;
+        DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
+        s.EnableUnapprovedHoursFlagDateTime__c = Datetime.now().addDays(-1);
+        update s;
+        insert new WorkLog__c(RequestId__c = bids[0].Id, WorkItemLookup__c = wi.Id, HoursLoggedNumber__c = 0.25,
+            WorkDateDate__c = Date.today());
+        Test.startTest();
+        System.runAs(approver) {
+            System.assertEquals(0, DeliveryTriageController.acknowledgeUnapprovedHours(
+                new List<Id>{ bids[0].Id }).succeededCount, 'a few hours do not accept the whole quote');
+            System.assert(!Database.update(new WorkItem__c(Id = wi.Id, ClientPreApprovedHoursNumber__c = 40),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'approved hours are not typed in');
+            System.assert(!Database.insert(new WorkItem__c(BriefDescriptionTxt__c = 'New', ClientPreApprovedHoursNumber__c = 40),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'nor on a new item');
+            update new WorkItem__c(Id = wi.Id, BriefDescriptionTxt__c = 'Other edits still work');
+            for (WorkRequest__c bid : bids) {
+                System.assert(acceptRefused(bid.Id, wi.Id), bid.StatusPk__c + ' was never sent');
+            }
+            for (DeliveryWorkItemQuotesController.QuoteRow row : DeliveryWorkItemQuotesController.getQuotes(wi.Id)) {
+                System.assertEquals(false, row.canAccept, 'no button on ' + row.status);
+            }
+        }
+        System.assert(acceptRefused(bids[0].Id, elsewhere.Id), 'wrong item');
+        System.assertEquals(1, [SELECT COUNT() FROM WorkRequest__c
+            WHERE WorkItemId__c = :wi.Id AND StatusPk__c = 'Open for Bids'], 'nothing changed');
+        DeliveryWorkItemQuotesController.acceptQuote(bids[1].Id, wi.Id);
+        Test.stopTest();
+        System.assertEquals('Accepted', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :bids[1].Id].StatusPk__c,
+            'the person running the work can pick a bid');
     }
 
     /**

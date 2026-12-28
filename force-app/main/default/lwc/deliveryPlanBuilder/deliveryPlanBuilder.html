@@ -1,0 +1,46 @@
+<template>
+    <section class="plan" aria-label="Plan a project">
+        <template lwc:if={createdId}>
+            <p class="plan-done" role="status">{doneMessage}</p>
+            <div class="plan-actions">
+                <lightning-button variant="brand" label="Open the project" onclick={handleOpen}></lightning-button>
+                <lightning-button lwc:if={canPlanAnother} label="Plan another" onclick={handleReset}></lightning-button>
+            </div>
+        </template>
+        <template lwc:else>
+            <div class="plan-form">
+                <lightning-input class="plan-wide" label="Project name" value={projectName} data-field="projectName" onchange={handleChange}></lightning-input>
+                <template lwc:if={isTyped}>
+                    <lightning-textarea class="plan-wide plan-steps" label="Steps, one on each line" value={text} data-field="text"
+                        placeholder={example} field-level-help="Write the hours and what a step waits on if you know them. You can paste a list from anywhere." onchange={handleChange}></lightning-textarea>
+                </template>
+                <lightning-combobox label="Client" value={clientId} options={clientOptions} data-field="clientId" onchange={handleChange}></lightning-combobox>
+                <lightning-input type="date" label="Start" value={startDate} data-field="startDate" onchange={handleChange}></lightning-input>
+                <lightning-input label="Hours a day" value={hoursPerDay} data-field="hoursPerDay" onchange={handleChange}></lightning-input>
+                <lightning-input type="checkbox" class="plan-check" label="Run steps side by side when nothing holds them up" checked={sideBySide} data-field="sideBySide" onchange={handleChange}></lightning-input>
+            </div>
+            <div class="plan-actions">
+                <lightning-button label="Preview the timeline" disabled={isBusy} onclick={handlePreview} data-action="preview"></lightning-button>
+            </div>
+            <p lwc:if={errorMessage} class="plan-error" role="alert">{errorMessage}</p>
+            <template lwc:if={plan}>
+                <p class="plan-summary" role="status">{summary}</p>
+                <ol class="plan-rows">
+                    <template for:each={rows} for:item="row">
+                        <li key={row.key} class="plan-row">
+                            <div class="plan-label">
+                                <span class="plan-title">{row.number}. {row.title}</span>
+                                <span class="plan-meta">{row.meta}</span>
+                            </div>
+                            <div class="plan-track" aria-hidden="true"><div class={row.barClass} style={row.barStyle}></div></div>
+                        </li>
+                    </template>
+                </ol>
+                <div class="plan-actions">
+                    <lightning-button variant="brand" label="Create the project" disabled={isBusy} onclick={handleCreate} data-action="create"></lightning-button>
+                    <span class="plan-hint">{createHint}</span>
+                </div>
+            </template>
+        </template>
+    </section>
+</template>
