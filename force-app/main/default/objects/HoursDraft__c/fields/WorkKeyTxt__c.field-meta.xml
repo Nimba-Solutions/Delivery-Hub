@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WorkKeyTxt__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Identifies the work behind a line, so the same work twice makes one suggestion and is loaded once</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set by whatever sends the list.</inlineHelpText>
+    <label>Work Key</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

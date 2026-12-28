@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ClientLookup__c</fullName>
+    <description>The client the invoice is for</description>
+    <externalId>false</externalId>
+    <inlineHelpText>The client the invoice is for.</inlineHelpText>
+    <label>Client</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>NetworkEntity__c</referenceTo>
+    <relationshipLabel>Invoice Attempts</relationshipLabel>
+    <relationshipName>InvoiceAttempts</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

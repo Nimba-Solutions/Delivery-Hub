@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WrittenOffReasonTxt__c</fullName>
+    <description>Why these hours will never be billed</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Required when writing hours off.</inlineHelpText>
+    <label>Why Written Off</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WorkItemLookup__c</fullName>
+    <description>The work item these suggested hours belong to</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Needed before the hours can be loaded.</inlineHelpText>
+    <label>Work Item</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WorkItem__c</referenceTo>
+    <relationshipLabel>Hours Drafts</relationshipLabel>
+    <relationshipName>HoursDrafts</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

@@ -61,6 +61,9 @@
                                 <span class="queue-stage">{row.stageDisplay}</span>
                                 <span class="queue-dev">{row.developerDisplay}</span>
                                 <span class="queue-hours">{row.hoursDisplay}</span>
+                                <template lwc:if={row.overDisplay}>
+                                    <span class="queue-over">{row.overDisplay}</span>
+                                </template>
                                 <span class="queue-age">{row.ageDisplay}</span>
                             </div>
                         </div>

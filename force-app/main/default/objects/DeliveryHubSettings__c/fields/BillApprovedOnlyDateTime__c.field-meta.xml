@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>BillApprovedOnlyDateTime__c</fullName>
+    <description>When populated, hours with no approval mark are left off invoices. When null, they are billed as if approved, which is how it always worked.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Turn it on from the Billing tab, which checks that no unmarked hours would drop off the next invoice.</inlineHelpText>
+    <label>Bill Only Approved Hours Since</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

@@ -278,6 +278,9 @@
                     </div>
                 </div>
 
+                <!-- Shows itself to admins on invoices only; the server decides. Never prints. -->
+                <c-delivery-invoice-left-off class="no-print" document-id={previewDoc.id}></c-delivery-invoice-left-off>
+
                 <!-- ── Document Content ── -->
                 <div class="document-content">
                     <!-- Document Header -->
@@ -305,6 +308,16 @@
                             <span class="doc-meta-label">Total Cost</span>
                             <span class="doc-meta-value doc-meta-value--accent">{formattedTotalCost}</span>
                         </div>
+                        <template lwc:if={hasPayments}>
+                            <div class="doc-meta-item">
+                                <span class="doc-meta-label">Paid</span>
+                                <span class="doc-meta-value">{formattedPaid}</span>
+                            </div>
+                            <div class="doc-meta-item">
+                                <span class="doc-meta-label">Still Owed</span>
+                                <span class="doc-meta-value">{formattedStillOwed}</span>
+                            </div>
+                        </template>
                     </div>
 
                     <!-- ── Invoice Template ── -->
@@ -396,8 +409,15 @@
                                 <span class="invoice-footer-label">Terms:</span> {documentTerms}
                             </div>
                             <div class="invoice-footer-total">
+                                <template lwc:if={hasPriorBalance}>
+                                    <div>This invoice: {formattedTotalCost}</div>
+                                    <div>Still owed from before: {formattedPriorBalance}</div>
+                                </template>
                                 <span class="invoice-footer-label">Total Due:</span>
-                                <span class="invoice-footer-amount">{formattedTotalCost}</span>
+                                <span class="invoice-footer-amount">{formattedAmountDue}</span>
+                                <template lwc:if={balanceCorrectedText}>
+                                    <div class="no-print">{balanceCorrectedText}</div>
+                                </template>
                             </div>
                         </div>
                     </template>
@@ -685,69 +705,14 @@
                 <div class="slds-backdrop slds-backdrop_open"></div>
             </template>
 
-            <!-- ── Record Payment Modal ── -->
             <template lwc:if={showPaymentModal}>
-                <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
-                    <div class="slds-modal__container">
-                        <header class="slds-modal__header">
-                            <lightning-button-icon
-                                icon-name="utility:close"
-                                alternative-text="Close"
-                                variant="bare-inverse"
-                                class="slds-modal__close"
-                                onclick={handleClosePaymentModal}
-                            ></lightning-button-icon>
-                            <h2 class="slds-text-heading_medium">Record Payment</h2>
-                        </header>
-                        <div class="slds-modal__content slds-p-around_medium">
-                            <lightning-input
-                                type="number"
-                                label="Payment Amount"
-                                value={paymentAmount}
-                                onchange={handlePaymentAmountChange}
-                                formatter="currency"
-                                step="0.01"
-                                min="0.01"
-                                required
-                            ></lightning-input>
-                            <lightning-input
-                                type="date"
-                                label="Payment Date"
-                                value={paymentDate}
-                                onchange={handlePaymentDateChange}
-                                required
-                                class="slds-m-top_small"
-                            ></lightning-input>
-                            <lightning-input
-                                type="text"
-                                label="Payment Note"
-                                value={paymentNote}
-                                onchange={handlePaymentNoteChange}
-                                placeholder="Check #, transaction ID, or note"
-                                max-length="255"
-                                class="slds-m-top_small"
-                            ></lightning-input>
-                            <p class="slds-text-color_weak slds-m-top_small slds-text-body_small">
-                                If the payment amount covers the full document total, the status will automatically change to Paid.
-                            </p>
-                        </div>
-                        <footer class="slds-modal__footer">
-                            <lightning-button
-                                label="Cancel"
-                                variant="neutral"
-                                onclick={handleClosePaymentModal}
-                            ></lightning-button>
-                            <lightning-button
-                                label={recordPaymentButtonLabel}
-                                variant="brand"
-                                onclick={handleRecordPayment}
-                                disabled={isRecordPaymentDisabled}
-                                class="slds-m-left_x-small"
-                            ></lightning-button>
-                        </footer>
-                    </div>
-                </section>
-                <div class="slds-backdrop slds-backdrop_open"></div>
+                <c-delivery-record-payment
+                    document-id={previewDoc.id}
+                    name={previewDoc.name}
+                    owed={stillOwed}
+                    onrecorded={handlePaymentRecorded}
+                    oncancel={handleClosePaymentModal}
+                ></c-delivery-record-payment>
             </template>
 
         </lightning-card>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>RequestKeyTxt__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>One-time key of the form that recorded this, so a double click records one payment</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set automatically.</inlineHelpText>
+    <label>Request Key</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

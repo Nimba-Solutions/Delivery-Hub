@@ -1,14 +1,10 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
- * @description  Sibling-of-deliveryDocumentViewer panel that lists Approved
- *               WorkLogs for a NetworkEntity in a period and lets the user
- *               toggle StatusPk__c -> Draft (with a [DEFERRED to YYYY-MM-DD]
- *               tag). Companion "Release Deferred to this Period" button
- *               flips matching Drafts back to Approved with WorkDate shifted
- *               to the milestone date so they roll into that period's
- *               invoice. Wired in a follow-up PR; today this is dropped on
- *               the same FlexiPage as deliveryDocumentViewer.
+ * @description  Optional panel that lists the billable hours of a client and
+ *               period and lets an admin put them off to a later date, or
+ *               release the ones whose date falls in this period. Put-off hours
+ *               are the ones the "Owed later" card totals.
  * @author Cloud Nimbus LLC
  */
 import { LightningElement, api, wire, track } from 'lwc';
@@ -135,7 +131,7 @@ export default class DeliveryInvoicePreviewDeferPanel extends LightningElement {
             this.dispatchEvent(
                 new ShowToastEvent({
                     title: 'Hours deferred',
-                    message: `${updated} work log(s) moved to Draft for milestone ${this.modalMilestoneDate}.`,
+                    message: `${updated} work log(s) put off until ${this.modalMilestoneDate}. They are in the Owed later total.`,
                     variant: 'success'
                 })
             );

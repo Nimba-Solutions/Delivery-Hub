@@ -1,0 +1,26 @@
+<template>
+    <template lwc:if={isShown}>
+        <lightning-card title="Automatic invoices" icon-name="standard:first_non_empty">
+            <template lwc:if={hasProblems}>
+                <p class="hint">{summary}</p>
+            </template>
+            <template lwc:if={resultMessage}>
+                <p class="result" role="status">{resultMessage}</p>
+            </template>
+            <ul class="list">
+                <template for:each={viewRows} for:item="row">
+                    <li key={row.attemptId} class="row">
+                        <div class="info">
+                            <div class="title">{row.title}</div>
+                            <p><strong class="error">No invoice was made.</strong> {row.reason}</p>
+                            <p class="basis">Last tried <lightning-formatted-date-time value={row.lastTried} year="numeric" month="short" day="numeric" hour="numeric" minute="2-digit"></lightning-formatted-date-time>. It is tried again on every daily run.</p>
+                        </div>
+                        <div class="actions">
+                            <lightning-button variant="brand" label="Try again" data-id={row.attemptId} disabled={isSaving} onclick={handleTryAgain}></lightning-button>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+        </lightning-card>
+    </template>
+</template>

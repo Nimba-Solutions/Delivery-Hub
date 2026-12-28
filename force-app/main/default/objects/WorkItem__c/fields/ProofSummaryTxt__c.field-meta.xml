@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ProofSummaryTxt__c</fullName>
+    <description>How the finished work was checked, and what it does not do</description>
+    <inlineHelpText>Shown in the Proof panel. Everyone who can see the item can read it.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>Proof Summary</label>
+    <length>4000</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>
