@@ -18,6 +18,8 @@ private class DeliveryFirstStepsControllerTest {
                 DeliveryFirstStepsController.saveCompany('');
             } else if (step == 'company') {
                 DeliveryFirstStepsController.saveCompany('Acme Web Studio');
+            } else if (step == 'setup') {
+                DeliveryFirstStepsController.setUp();
             } else if (step == 'bad email') {
                 DeliveryFirstStepsController.saveClient(null, 'Acme Bakery', 'not an email', 100);
             } else if (step == 'not a client') {
@@ -50,7 +52,14 @@ private class DeliveryFirstStepsControllerTest {
         System.assertEquals(true, s.show, 'an empty org sees it');
         System.assertEquals(null, s.clientId, 'nothing made up');
         System.assertEquals(null, s.itemId, 'nothing made up');
+        System.assertEquals(false, s.isSetUp, 'no settings yet');
 
+        DeliveryFirstStepsController.setUp();
+        System.assertEquals(true, DeliveryFirstStepsController.getSteps().isSetUp, 'set up');
+        DeliveryHubSettings__c made = DeliveryHubSettings__c.getOrgDefaults();
+        System.assertNotEquals(null, made.DisableSyncCaptureDateTime__c, 'sync starts off');
+        System.assertEquals(null, made.EnableEmailNotificationsDateTime__c, 'and so does email');
+        System.assertEquals(4, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name LIKE 'Delivery Hub Sync -%'], 'jobs started');
         DeliveryFirstStepsController.saveCompany('Acme Web Studio');
         DeliveryFirstStepsController.saveClient(null, ' Acme Bakery ', 'orders@example.com', 100);
         DeliveryFirstStepsController.saveApprover(UserInfo.getUserId());
@@ -99,7 +108,7 @@ private class DeliveryFirstStepsControllerTest {
             System.assertEquals('refused', refusalFrom(step, c.Id), step);
         }
         DeliveryAccessService.adminOverride = false;
-        for (String step : new List<String>{ 'company', 'client', 'approver', 'item' }) {
+        for (String step : new List<String>{ 'setup', 'company', 'client', 'approver', 'item' }) {
             System.assertEquals('refused', refusalFrom(step, c.Id), step + ' without the role');
         }
         DeliveryFirstStepsController.Steps s = DeliveryFirstStepsController.getSteps();

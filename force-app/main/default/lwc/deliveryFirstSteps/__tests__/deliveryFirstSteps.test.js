@@ -8,13 +8,14 @@
 import { createElement } from "lwc";
 import DeliveryFirstSteps from "c/deliveryFirstSteps";
 import getSteps from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.getSteps";
+import setUp from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.setUp";
 import saveCompany from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveCompany";
 import saveClient from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveClient";
 import saveApprover from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveApprover";
 import saveItem from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveItem";
 
-const BLANK = { show: true, approvers: [] };
-const EMPTY = { show: true, companyName: "Acme Web Studio", approvers: [{ label: "Sam Baker", value: "u1" }] };
+const BLANK = { show: true, isSetUp: true, approvers: [] };
+const EMPTY = { show: true, isSetUp: true, companyName: "Acme Web Studio", approvers: [{ label: "Sam Baker", value: "u1" }] };
 const CLIENT = { ...EMPTY, clientId: "c1", clientName: "Acme Bakery", rate: 100 };
 // eslint-disable-next-line @lwc/lwc/no-async-operation
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -41,6 +42,17 @@ describe("c-delivery-first-steps", () => {
         jest.resetAllMocks();
     });
 
+    it("sets up a fresh org first", async () => {
+        setUp.mockResolvedValue();
+        const el = await mount({ show: true, isSetUp: false, approvers: [] }, BLANK);
+        expect(text(el)).toContain("Set up this org");
+        expect(field(el, "company")).toBeNull();
+        await press(el);
+        expect(setUp).toHaveBeenCalledTimes(1);
+        expect(text(el)).toContain("Done: this org is set up");
+        expect(field(el, "company")).not.toBeNull();
+    });
+
     it("starts with your own company", async () => {
         saveCompany.mockResolvedValue();
         const el = await mount(BLANK, EMPTY);
@@ -55,7 +67,7 @@ describe("c-delivery-first-steps", () => {
     it("saves the client and moves to the next step", async () => {
         saveClient.mockResolvedValue();
         const el = await mount(EMPTY, CLIENT);
-        expect(text(el)).toContain("1 of 5 done");
+        expect(text(el)).toContain("2 of 6 done");
         field(el, "name").value = " Acme Bakery ";
         field(el, "rate").value = "87,50";
         await press(el);
@@ -64,7 +76,7 @@ describe("c-delivery-first-steps", () => {
         field(el, "rate").value = "$87.50";
         await press(el);
         expect(saveClient).toHaveBeenCalledWith({ clientId: null, clientName: "Acme Bakery", email: "", rate: 87.5 });
-        expect(text(el)).toContain("2 of 5 done");
+        expect(text(el)).toContain("3 of 6 done");
         expect(text(el)).toContain("Done: Acme Bakery, $100.00 an hour");
     });
 
@@ -86,7 +98,7 @@ describe("c-delivery-first-steps", () => {
         field(el, "title").value = "Order form";
         await press(el);
         expect(saveItem).toHaveBeenCalledWith({ title: "Order form", details: "", clientId: "c1" });
-        expect(text(el)).toContain("4 of 5 done");
+        expect(text(el)).toContain("5 of 6 done");
         expect(el.shadowRoot.querySelector("lightning-button").label).toBe("Open the work");
     });
 
@@ -102,7 +114,7 @@ describe("c-delivery-first-steps", () => {
 
     it("ticks steps that were done some other way", async () => {
         const el = await mount({ ...BLANK, clientId: "c1", clientName: "Acme Bakery", rate: 100, approverName: "Sam Baker", itemId: "w1", itemTitle: "Order form", isSent: true });
-        expect(text(el)).toContain("4 of 5 done");
+        expect(text(el)).toContain("5 of 6 done");
         expect(text(el)).toContain("Done: an offer was sent for approval");
         expect(field(el, "company")).not.toBeNull();
     });

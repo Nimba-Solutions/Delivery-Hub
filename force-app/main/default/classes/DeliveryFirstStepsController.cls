@@ -16,6 +16,8 @@ public with sharing class DeliveryFirstStepsController {
     public class Steps {
         /** False for anyone but an admin, and once everything is done. */
         @AuraEnabled public Boolean show = false;
+        /** The org has its default settings. An unlocked package can't make them while it installs. */
+        @AuraEnabled public Boolean isSetUp = false;
         /** Whose name goes on invoices: the oldest vendor, the same one the invoice reads. */
         @AuraEnabled public String companyName;
         @AuraEnabled public Id clientId;
@@ -45,6 +47,7 @@ public with sharing class DeliveryFirstStepsController {
         if (!DeliveryAccessService.isAdmin()) {
             return s;
         }
+        s.isSetUp = DeliveryHubSettings__c.getOrgDefaults().Id != null;
         List<NetworkEntity__c> companies = [
             SELECT Name FROM NetworkEntity__c WHERE EntityTypePk__c IN ('Vendor', 'Both')
             WITH SYSTEM_MODE ORDER BY CreatedDate ASC LIMIT 1
@@ -78,8 +81,17 @@ public with sharing class DeliveryFirstStepsController {
             WHERE StatusPk__c != NULL AND StatusPk__c NOT IN ('Draft', 'Inactive')
             WITH SYSTEM_MODE LIMIT 1
         ] > 0;
-        s.show = !(s.isSent && s.companyName != null && s.itemId != null && s.approverName != null && s.rate != null && s.rate > 0);
+        s.show = !(s.isSetUp && s.isSent && s.companyName != null && s.itemId != null && s.approverName != null && s.rate != null && s.rate > 0);
         return s;
+    }
+
+    /**
+     * @description Makes the default settings, starts the background jobs and gives the admin access.
+     */
+    @AuraEnabled
+    public static void setUp() {
+        requireAdmin();
+        DeliveryHubInstallHandler.setUpOrg();
     }
 
     /**

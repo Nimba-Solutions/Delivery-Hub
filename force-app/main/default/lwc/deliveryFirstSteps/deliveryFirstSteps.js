@@ -11,6 +11,7 @@ import { LightningElement } from "lwc";
 import { NavigationMixin } from "lightning/navigation";
 import WORK_ITEM from "@salesforce/schema/WorkItem__c";
 import getSteps from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.getSteps";
+import setUp from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.setUp";
 import saveCompany from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveCompany";
 import saveClient from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveClient";
 import saveApprover from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryFirstStepsController.saveApprover";
@@ -37,6 +38,7 @@ export default class DeliveryFirstSteps extends NavigationMixin(LightningElement
     get rows() {
         const s = this.steps;
         const rows = [
+            { name: "setup", isDone: s.isSetUp === true, doneText: "this org is set up", title: "Set up this org", help: "Makes the default settings, starts the background jobs and gives you access. It sends nothing and connects to no other org. Give other people access in Salesforce Setup, under Permission Sets.", button: "Set up" },
             { name: "company", isCompany: true, isDone: Boolean(s.companyName), doneText: `${s.companyName} sends the invoices`, title: "Enter your own company", help: "This name goes on your invoices.", button: "Save company" },
             { name: "client", isClient: true, isDone: Boolean(s.clientName && s.rate > 0), doneText: `${s.clientName}, ${dollarsText(s.rate)} an hour`, title: "Add who you work for", help: "Their name, and what an hour costs. Invoices use it.", button: "Save client" },
             { name: "approver", isApprover: true, isDone: Boolean(s.approverName), doneText: `${s.approverName} approves the hours`, title: "Choose who approves the hours", help: "Work starts after this person says yes. It can be you.", button: "Save approver" },
@@ -57,7 +59,9 @@ export default class DeliveryFirstSteps extends NavigationMixin(LightningElement
 
     handlePress() {
         const { name } = this.rows.find((r) => r.isNow);
-        if (name === "company") {
+        if (name === "setup") {
+            this._save(setUp());
+        } else if (name === "company") {
             const companyName = this._typed("company");
             this._save(companyName ? saveCompany({ companyName }) : null, "Enter your company's name first.");
         } else if (name === "client") {

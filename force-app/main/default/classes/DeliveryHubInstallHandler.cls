@@ -1,7 +1,8 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
- * @description Runs automatically when the Delivery Hub package is installed or upgraded.
+ * @description Sets up an org for Delivery Hub. Salesforce runs onInstall only for managed
+ *              packages. This one is unlocked, so First steps calls setUpOrg() instead.
  *              Initialises org-level default settings, schedules the four sync cron jobs,
  *              kicks an initial reconciliation pass, and backfills auto-assigned
  *              PermissionSets to existing active users — so administrators do not need
@@ -23,6 +24,18 @@ global class DeliveryHubInstallHandler implements InstallHandler {
         backfillUserPermissionSets();
         backfillWorkItemStatusDefaults();
         enqueueInitialReconciliation();
+    }
+
+    /**
+     * @description The same defaults, started by an admin from First steps. Gives
+     *              access to that admin only: who else gets in is their choice.
+     *              Safe to run again; settings that exist are never changed.
+     */
+    public static void setUpOrg() {
+        initializeDefaultSettings();
+        enqueueInstallSeed();
+        scheduleSyncJobs();
+        DeliveryUserTriggerHandler.assignOne(UserInfo.getUserId());
     }
 
     /**
