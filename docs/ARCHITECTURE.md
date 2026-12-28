@@ -107,7 +107,7 @@ The board reads its stages from custom metadata.
 
 ## Background work
 
-`DeliveryHubScheduler` runs every 15 minutes, as four scheduled jobs named "Delivery Hub Sync". Each run checks many small tasks: escalations, recurring items, invoices, reminders, digests and sync. Most stop at once unless their setting is on.
+Once an administrator has started it, `DeliveryHubScheduler` runs every 15 minutes, as four scheduled jobs named "Delivery Hub Sync". Each run checks many small tasks: escalations, recurring items, invoices, reminders, digests and sync. Most stop at once unless their setting is on.
 
 Settings live in `DeliveryHubSettings__c`, a hierarchy custom setting. A field ending in `DateTime__c` is a switch. A date means on. Blank means off.
 

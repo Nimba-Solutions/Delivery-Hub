@@ -50,7 +50,7 @@ Sometimes the invoice goes to another company, at a different rate from the one 
 Two things to know before you start:
 
 - **Skip Quickstart Connection.** It links your org to the publisher's and you don't need it. It sends your org's name, its ID and a new key to the publisher, and turns on two sync settings.
-- **Every active standard user gets the basic Delivery Hub permission set**, whichever option you choose on the install screen.
+- **You give people access yourself.** The install gives nobody a permission set and starts no background jobs. The install guide shows how.
 
 ---
 

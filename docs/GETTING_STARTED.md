@@ -10,8 +10,8 @@ The steps were read from the code of release 0.302.0.2. They have not yet been c
 
 - You need a system administrator login.
 - Start with a sandbox.
-- **Every active standard user gets access.** The installer gives the `DeliveryHubApp` permission set to every active user of type Standard. System Administrators also get `DeliveryHubAdmin_App`. This happens whichever option you choose on the install screen.
-- **It is quiet on day one.** Email, bell alerts, Slack, AI and automatic sync are all off. Only activity logging and board figures are on. The installer also schedules four background jobs, one for each quarter of an hour. They have little to do until you turn features on.
+- **You give people access yourself.** The install gives nobody a permission set.
+- **It is quiet on day one.** Email, bell alerts, Slack and AI are all off. No background jobs run until you start them.
 
 ---
 
@@ -20,6 +20,8 @@ The steps were read from the code of release 0.302.0.2. They have not yet been c
 1. Open the [latest release](https://github.com/Nimba-Solutions/Delivery-Hub/releases/latest) on GitHub.
 2. Use the **Sandbox & Scratch Orgs** link for a sandbox, or the **Production & Developer Edition Orgs** link for production.
 3. Log in as an administrator and follow the screens.
+4. In Salesforce Setup, open **Permission Sets**. Assign **Delivery Hub Admin App** and **Delivery Hub App** to yourself, and **Delivery Hub App** to anyone else who will use it.
+5. If Home shows **First steps** with a **Set up** button, press it. It makes the default settings and starts the background jobs. Release 0.302.0.2 and older don't have it. There, open the Developer Console, choose Debug, then Open Execute Anonymous Window, and run `delivery.DeliveryHubScheduler.scheduleAll();`.
 
 ## 2. Open Delivery Hub Admin and skip Quickstart Connection
 
