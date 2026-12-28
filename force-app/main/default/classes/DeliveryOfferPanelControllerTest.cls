@@ -330,6 +330,50 @@ private class DeliveryOfferPanelControllerTest {
         System.assertEquals('Ready for Development', wi.StageNamePk__c, 'and the item moves');
     }
 
+    private static Boolean acceptRefused(Id requestId, Id itemId) {
+        try {
+            DeliveryWorkItemQuotesController.acceptQuote(requestId, itemId);
+            return false;
+        } catch (AuraHandledException e) {
+            return true;
+        }
+    }
+
+    /**
+     * @description The approver can't accept a quote that was never sent, whatever
+     *              its status, and sees no button for it. A quote from another item
+     *              is refused for everyone and changes nothing. An admin may still
+     *              pick between bids.
+     */
+    @IsTest
+    static void testOnlySentQuotesCanBeAccepted() {
+        User approver = makeUser('ofrdrft');
+        settings(approver.Id, null);
+        WorkItem__c wi = item();
+        WorkItem__c elsewhere = item();
+        List<WorkRequest__c> bids = new List<WorkRequest__c>();
+        for (String status : new List<String>{ 'Draft', 'Open for Bids', 'Inactive' }) {
+            bids.add(new WorkRequest__c(WorkItemId__c = wi.Id, QuotedHoursNumber__c = 5, StatusPk__c = status));
+        }
+        insert bids;
+        Test.startTest();
+        System.runAs(approver) {
+            for (WorkRequest__c bid : bids) {
+                System.assert(acceptRefused(bid.Id, wi.Id), bid.StatusPk__c + ' was never sent');
+            }
+            for (DeliveryWorkItemQuotesController.QuoteRow row : DeliveryWorkItemQuotesController.getQuotes(wi.Id)) {
+                System.assertEquals(false, row.canAccept, 'no button on ' + row.status);
+            }
+        }
+        System.assert(acceptRefused(bids[0].Id, elsewhere.Id), 'wrong item');
+        System.assertEquals(1, [SELECT COUNT() FROM WorkRequest__c
+            WHERE WorkItemId__c = :wi.Id AND StatusPk__c = 'Open for Bids'], 'nothing changed');
+        DeliveryWorkItemQuotesController.acceptQuote(bids[1].Id, wi.Id);
+        Test.stopTest();
+        System.assertEquals('Accepted', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :bids[1].Id].StatusPk__c,
+            'the person running the work can pick a bid');
+    }
+
     /**
      * @description "Not now" is reported as its own answer, not as a decline.
      */
