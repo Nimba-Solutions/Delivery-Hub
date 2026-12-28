@@ -1,7 +1,6 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
-@SuppressWarnings('PMD.OperationWithLimitsInLoop')
  * @description  Test class for DeliveryInvoiceGenerationService and
  *               DeliveryInvoiceGenerationQueueable. Covers happy path,
  *               feature toggle states, frequency scheduling, zero-hours
@@ -155,9 +154,11 @@ private class DeliveryInvoiceGenerationServiceTest {
             Integer today = DeliveryInvoiceGenerationService.due(s).size();
             s.EnableInvoiceGenerationDateTime__c = Datetime.now().addYears(-1);
             update [SELECT Id FROM NetworkEntity__c];
-            for (NetworkEntity__c e : [SELECT Id FROM NetworkEntity__c WHERE EnableBillingDateTime__c != NULL]) {
-                update new NetworkEntity__c(Id = e.Id, EnableBillingDateTime__c = Datetime.now().addYears(-1));
+            List<NetworkEntity__c> billed = [SELECT Id FROM NetworkEntity__c WHERE EnableBillingDateTime__c != NULL];
+            for (NetworkEntity__c e : billed) {
+                e.EnableBillingDateTime__c = Datetime.now().addYears(-1);
             }
+            update billed;
             Integer lastYear = DeliveryInvoiceGenerationService.due(s).size();
             System.assert(lastYear > 0, 'due once it has been on for a while');
             System.assertEquals(Date.today().day() == 1 ? 1 : 0, today, 'a period that ended before it was on is left alone');
