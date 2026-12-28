@@ -1,7 +1,21 @@
 <template>
     <section class="offer">
         <h2 class="offer-title">Approval</h2>
-        <p class="offer-status">{statusText}</p>
+        <template lwc:if={project}>
+            <p class="offer-status">{projectText}</p>
+            <template lwc:if={missingText}>
+                <p class="offer-status">{missingText}</p>
+            </template>
+            <template lwc:if={canSendProject}>
+                <div class="offer-form">
+                    <lightning-combobox label="Who approves it" placeholder="Choose someone" value={approverId} options={approverOptions} onchange={handleApprover}></lightning-combobox>
+                    <lightning-button variant="brand" label={sendProjectLabel} disabled={isSaving} onclick={handleSendProject}></lightning-button>
+                </div>
+            </template>
+        </template>
+        <template lwc:else>
+            <p class="offer-status">{statusText}</p>
+        </template>
         <template lwc:if={overrun}>
             <p class="offer-over"><strong>{overrun}</strong> It stays marked until more hours are approved.</p>
         </template>

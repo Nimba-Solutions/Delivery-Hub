@@ -118,6 +118,17 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
      */
     @api chromeHiddenDefault = false;
 
+    /** Shows one project: this item and everything under it. Blank shows all work. */
+    @api
+    get projectId() { return this._projectId; }
+    set projectId(value) {
+        this._projectId = value || '';
+        if (this._mounted) this._showChosen();
+    }
+    _projectId = '';
+    _allTasks = []; // before the choice of project; _tasks is what is on screen
+    _allLinks = [];
+
     _scriptLoaded = false;
     _mounted = false;
     _tasks = [];
@@ -147,6 +158,40 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     _commitResults = null; // per-row results while a commit settles
 
     get isLoading() { return this.loadState === 'loading'; }
+    get showsPicker() { return this.mode === 'embedded' && this.projectOptions.length > 1; }
+    get fillClass() { return this.showsPicker ? 'timeline-fill timeline-fill_under' : 'timeline-fill'; }
+    get projectOptions() {
+        const parents = new Set(this._allTasks.map(t => t.parentWorkItemId));
+        const projects = this._allTasks.filter(t => parents.has(t.id) && !t.parentWorkItemId)
+            .map(t => ({ label: t.title || t.name, value: t.id }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+        return [{ label: 'All work', value: '' }, ...projects];
+    }
+
+    handleProject(event) {
+        this._projectId = event.detail.value;
+        this._showChosen();
+    }
+
+    _showChosen() {
+        this._takeTasks(this._allTasks);
+        this._pushToNg();
+    }
+
+    // Keeps everything, and puts the chosen project on screen. One that is gone means all work again.
+    _takeTasks(all) {
+        this._allTasks = all || [];
+        if (!this._allTasks.some(t => t.id === this._projectId)) this._projectId = '';
+        const inside = new Set([this._projectId]);
+        let before = 0;
+        while (this._projectId && inside.size > before) {
+            before = inside.size;
+            this._allTasks.forEach(t => { if (inside.has(t.parentWorkItemId)) inside.add(t.id); });
+        }
+        this._tasks = this._projectId ? this._allTasks.filter(t => inside.has(t.id)) : this._allTasks;
+        this._dependencies = this._mapDependenciesForNg(this._allLinks);
+    }
+
     get isEmpty() { return this.loadState === 'empty'; }
     get isFailed() { return this.loadState === 'error'; }
     get hasGuesses() { return this.loadState === 'ready' && this._tasks.some(t => t.hasGuessedDates); }
@@ -716,8 +761,8 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             this._fetchTeamPool(),
             this._fetchStages(),
         ]);
-        this._tasks = data || [];
-        this._dependencies = this._mapDependenciesForNg(deps);
+        this._allLinks = deps || [];
+        this._takeTasks(data);
         this._auditPassEnabled = !bypass;
         // Give DOM a tick to render the container
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -1680,12 +1725,10 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
 
     async _refetchAfterPatch() {
         try {
-            this._tasks = (await getProFormaTimelineData({ showCompleted: false })) || [];
-            // Re-filter deps against the refreshed task set so arrows whose
-            // endpoints just dropped out of view (completed, date-cleared)
-            // don't throw in DependencyRenderer. Map returns a new array
-            // reference, which NG relies on for layoutMap invalidation.
-            this._dependencies = this._mapDependenciesForNg(this._dependencies || []);
+            // Links are filtered again too: an arrow whose item just dropped out of
+            // view throws in DependencyRenderer. It is a new array every time, which
+            // NG relies on for layoutMap invalidation.
+            this._takeTasks(await getProFormaTimelineData({ showCompleted: false }));
             this._pushToNg();
             this._mountOrSayEmpty();
         } catch (error) {
