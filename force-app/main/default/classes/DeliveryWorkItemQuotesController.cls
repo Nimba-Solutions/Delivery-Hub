@@ -90,6 +90,10 @@ global with sharing class DeliveryWorkItemQuotesController {
             DeliveryWorkApprovalService.approve(requestId, null, null);
             return;
         }
+        if (new Set<String>{ 'Accepted', 'In Progress', 'Completed' }.contains(chosen.StatusPk__c)
+            && !DeliveryAccessService.isAdmin()) {
+            throw refusal('This quote is already accepted.');
+        }
         if (!DeliveryAccessService.isAdmin()) {
             throw refusal('This quote has not been sent for approval yet, so it can\'t be accepted.');
         }

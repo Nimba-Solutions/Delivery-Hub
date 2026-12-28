@@ -22,7 +22,8 @@ public with sharing class DeliveryWorkRequestTriggerHandler {
      * @description Everyone with the app can edit work requests, clients
      *              included. So outside the approval service, only a Delivery
      *              Hub admin may send an offer, change one that is waiting, or
-     *              mark a request approved. And nobody sends an offer that has
+     *              mark a request approved, choose who approves it, or put work
+     *              on Budget Hold that was never approved. And nobody sends an offer that has
      *              no one to answer it.
      * @param newRecords Trigger.new.
      * @param oldMap Trigger.oldMap; null on insert.
@@ -63,14 +64,33 @@ public with sharing class DeliveryWorkRequestTriggerHandler {
             }
             return null;
         }
-        if (req.StatusPk__c == was) {
-            return null;
+        if (choosesApprover(req, old)) {
+            return 'Only the person running the work can choose who approves it.';
         }
-        if (req.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT) {
+        return req.StatusPk__c == was ? null : statusProblem(req.StatusPk__c, was);
+    }
+
+    // A new request may name the default approver; anyone else is for the person running the work to pick.
+    private static Boolean choosesApprover(WorkRequest__c req, WorkRequest__c old) {
+        return old == null
+            ? req.ApproverUserLookup__c != null
+                && req.ApproverUserLookup__c != DeliveryApproverService.resolveDefaultApproverId()
+            : req.ApproverUserLookup__c != old.ApproverUserLookup__c;
+    }
+
+    private static String statusProblem(String status, String was) {
+        if (status == DeliveryWorkApprovalService.REQUEST_OFFER_SENT) {
             return 'Only the person running the work can send an offer.';
         }
+        if (APPROVED_STATUSES.contains(was)) {
+            return null;
+        }
+        // Budget Hold is for approved work that ran over: more hours turn it back into approved work.
+        if (status == DeliveryWorkCapEnforcementService.REQUEST_BUDGET_HOLD) {
+            return 'Only approved work can be put on Budget Hold.';
+        }
         // Approved work may move on to In Progress or Completed; nothing else becomes approved by hand.
-        return APPROVED_STATUSES.contains(req.StatusPk__c) && !APPROVED_STATUSES.contains(was)
+        return APPROVED_STATUSES.contains(status)
             ? 'Hours are approved in Pending Work Approvals, not by changing the status.' : null;
     }
 

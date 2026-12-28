@@ -469,7 +469,8 @@ public with sharing class DeliveryTriageController {
      *              approver change, plus one Work_Approval audit row
      *              ('Acknowledge_Hours') per request. Requests awaiting a
      *              decision (Offer Sent), declined (Inactive) or over budget
-     *              (Budget Hold) are refused per row. Already-approved requests
+     *              (Budget Hold) are refused per row, and so is a request with no
+     *              unapproved hours on it. Already-approved requests
      *              are idempotent successes. Approver or admin only.
      * @param requestIds WorkRequest__c ids from the card.
      * @return BulkResultDTO; succeededIds / failure ids are REQUEST ids.
@@ -488,10 +489,11 @@ public with sharing class DeliveryTriageController {
             WHERE Id IN :requested
             WITH SYSTEM_MODE
         ]);
+        Set<Id> withHours = requestsWithUnapprovedHours(requested);
         List<WorkRequest__c> toUpdate = new List<WorkRequest__c>();
         for (Id reqId : requested) {
             WorkRequest__c req = found.get(reqId);
-            String refusal = acknowledgeRefusal(req);
+            String refusal = acknowledgeRefusal(req, withHours);
             if (refusal != null) {
                 result.failures.add(new FailureDTO(reqId, refusal));
             } else if (APPROVED_REQUEST_STATUSES.contains(req.StatusPk__c)) {
@@ -538,11 +540,36 @@ public with sharing class DeliveryTriageController {
         Database.insert(audit, false, AccessLevel.SYSTEM_MODE);
     }
 
-    private static String acknowledgeRefusal(WorkRequest__c req) {
+    private static String acknowledgeRefusal(WorkRequest__c req, Set<Id> withHours) {
         if (req == null) {
             return 'Request not found.';
         }
-        return BLOCKED_REQUEST_STATUSES.get(req.StatusPk__c);
+        if (APPROVED_REQUEST_STATUSES.contains(req.StatusPk__c) || BLOCKED_REQUEST_STATUSES.containsKey(req.StatusPk__c)) {
+            return BLOCKED_REQUEST_STATUSES.get(req.StatusPk__c);
+        }
+        return withHours.contains(req.Id) ? null : 'There are no hours to approve on this request.';
+    }
+
+    // The same hours the card shows: none while the flag is off.
+    private static Set<Id> requestsWithUnapprovedHours(Set<Id> requestIds) {
+        Datetime cutover = DeliveryHubSettings__c.getOrgDefaults()?.EnableUnapprovedHoursFlagDateTime__c;
+        Set<Id> withHours = new Set<Id>();
+        if (cutover == null) {
+            return withHours;
+        }
+        for (AggregateResult ar : [
+            SELECT RequestId__c reqId
+            FROM WorkLog__c
+            WHERE RequestId__c IN :requestIds
+              AND CreatedDate >= :cutover
+              AND StatusPk__c != 'Rejected'
+              AND HoursLoggedNumber__c > 0
+            WITH SYSTEM_MODE
+            GROUP BY RequestId__c
+        ]) {
+            withHours.add((Id) ar.get('reqId'));
+        }
+        return withHours;
     }
 
     private static WorkRequest__c stampAcknowledged(WorkRequest__c req) {

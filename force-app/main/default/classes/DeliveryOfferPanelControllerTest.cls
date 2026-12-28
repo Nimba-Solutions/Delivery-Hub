@@ -247,12 +247,19 @@ private class DeliveryOfferPanelControllerTest {
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Accepted'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'In Progress'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Completed'),
+                new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Budget Hold'),
+                new WorkRequest__c(Id = draft.Id, ApproverUserLookup__c = UserInfo.getUserId()),
                 new WorkRequest__c(Id = req.Id, HourlyRateCurrency__c = 1)
             }) {
                 System.assert(!Database.update(change, false, AccessLevel.SYSTEM_MODE).isSuccess(), 'refused: ' + change);
             }
             System.assert(!Database.insert(new WorkRequest__c(WorkItemId__c = other.Id, StatusPk__c = 'Offer Sent',
                 QuotedHoursNumber__c = 5), false, AccessLevel.SYSTEM_MODE).isSuccess(), 'no new offer');
+            System.assert(!Database.insert(new WorkRequest__c(WorkItemId__c = other.Id, StatusPk__c = 'Draft',
+                ApproverUserLookup__c = [SELECT Id FROM User WHERE IsActive = TRUE AND Id != :client.Id LIMIT 1].Id),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'no approver of their own choice');
+            System.assertEquals(0, DeliveryTriageController.acknowledgeUnapprovedHours(
+                new List<Id>{ draft.Id }).succeededCount, 'no hours, nothing to approve');
             System.assert(isRefused(other.Id, draft.Id), 'neither server call works');
             DeliveryWorkApprovalService.approve(req.Id, null, null);
         }
@@ -260,6 +267,12 @@ private class DeliveryOfferPanelControllerTest {
         req = [SELECT StatusPk__c, QuotedHoursNumber__c, PreApprovedHoursNumber__c FROM WorkRequest__c WHERE Id = :req.Id];
         System.assertEquals('Accepted', req.StatusPk__c, 'the approver can still answer');
         System.assertEquals(6, req.PreApprovedHoursNumber__c, 'at the hours that were offered');
+        System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :draft.Id].StatusPk__c, 'still a draft');
+        System.runAs(client) {
+            update new WorkRequest__c(Id = req.Id, StatusPk__c = 'Budget Hold');
+        }
+        System.assertEquals('Budget Hold', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :req.Id].StatusPk__c,
+            'approved work can still go over its hours, whoever logs them');
     }
 
     private static Boolean isRefused(Id itemId, Id draftId) {
