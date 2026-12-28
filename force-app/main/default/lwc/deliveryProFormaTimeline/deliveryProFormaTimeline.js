@@ -46,7 +46,6 @@ import USER_ID from '@salesforce/user/Id';
 import getProFormaTimelineData from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.getProFormaTimelineData';
 import getGanttDependencies from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.getGanttDependencies';
 import getTeamPool from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.getTeamPool';
-import updateWorkItemDates from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.updateWorkItemDates';
 import updateWorkItemSortOrder from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.updateWorkItemSortOrder';
 import reorderWorkItemDense from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.reorderWorkItemDense';
 import updateWorkItemPriorityGroup from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.updateWorkItemPriorityGroup';
@@ -56,6 +55,7 @@ import deleteWorkItemDependency from '@salesforce/apex/%%%NAMESPACE_DOT%%%Delive
 import updateWorkItemFields from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.updateWorkItemFields';
 import isBypassAuditPassEnabled from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.isBypassAuditPassEnabled';
 import commitGanttPatches from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.commitGanttPatches';
+import createTimelineItem from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.createTimelineItem';
 // NG 0.197.0+ Pacing subtab — DH is the forecast brain, NG renders. getPacing
 // serializes DeliveryHoursAnalyticsController.getPortfolioPacing into NG's
 // render-ready PacingData JSON; fed at mount via config.pacing.data so the
@@ -77,6 +77,12 @@ const FULLSCREEN_TAB_API_NAME = 'Delivery_Gantt_Full_Bleed';
 // chat LWC's refreshApex pattern; no separate per-row engine push).
 // `stage_change` / `comment_*` values are owned by other LWCs and ignored.
 const PE_CHANNEL = '/event/%%%NAMESPACE_DOT%%%DeliveryWorkItemChange__e';
+// What a person may change on an item, as the detail panel and drags name it.
+// 'Title' is capitalized because the library shows the key in its review list
+// and keeps 'title' for the text on the bar, which may carry the guess mark.
+const EDIT_KEYS = ['Title', 'stage', 'priority', 'estimatedHours', 'startDate', 'endDate'];
+const DATE_KEYS = ['startDate', 'endDate'];
+const GUESS_MARK = '≈ ';
 const GANTT_REFRESH_CHANGE_TYPES = new Set(['task_upsert', 'dependency_change']);
 
 export default class DeliveryProFormaTimeline extends NavigationMixin(LightningElement) {
@@ -129,6 +135,20 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     _showAutoScheduleModal = false;
     _autoScheduleTasksSnapshot = null;
     _autoScheduleDepsSnapshot = null;
+
+    // 'loading' | 'ready' | 'empty' | 'error'. Drawn over the chart, never instead of it.
+    loadState = 'loading';
+    loadError = '';
+    notice = null; // { title, lines }
+    newItem = null; // the "Create here" form, while open
+    newItemError = '';
+    isCreating = false;
+    _commitResults = null; // per-row results while a commit settles
+
+    get isLoading() { return this.loadState === 'loading'; }
+    get isEmpty() { return this.loadState === 'empty'; }
+    get isFailed() { return this.loadState === 'error'; }
+    get hasGuesses() { return this.loadState === 'ready' && this._tasks.some(t => t.hasGuessedDates); }
 
     menuVisible = false;
     menuX = 0;
@@ -206,45 +226,53 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         return this.pickerOptions.length === 0;
     }
 
-    async connectedCallback() {
+    connectedCallback() {
         // Fullscreen FlexiPage route renders a Salesforce-injected SLDS page-header
         // band (tab label + motif) above the FlexiPage region. That band can only
         // be suppressed by a document-head CSS rule (LWC shadow DOM can't reach
         // the parent chrome); inject it when mode === 'fullscreen' so the
         // FlexiPage route visually matches the VF Full_Bleed route.
         this._installFullscreenChromeHide();
-        // Load core first so window.NimbusGantt is available when the app shell
-        // bundle runs. Locker Service may reject loadScript even when the
-        // script actually executed — catch and continue.
+        if (this.mode === 'fullscreen') {
+            // These pages give the component no height to fill, so ask for the
+            // window's (less Salesforce's own header on a Lightning tab).
+            this.template.host.style.minHeight = this._isInLightning ? 'calc(100vh - 110px)' : '100vh';
+        }
+        this._start();
+    }
+
+    async _start() {
+        this.loadState = 'loading';
         try {
-            await loadScript(this, NIMBUS_GANTT);
-        } catch (e) {
+            // Load core first so window.NimbusGantt is available when the app shell
+            // bundle runs. Locker Service may reject loadScript even when the
+            // script actually executed — catch and continue.
+            for (const script of [NIMBUS_GANTT, NIMBUS_GANTT_APP]) {
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    await loadScript(this, script);
+                } catch (e) {
+                    // eslint-disable-next-line no-console
+                    console.warn('[DeliveryTimeline] script warning (may be Locker Service):', e && e.message);
+                }
+            }
+            if (!window.NimbusGanttApp) {
+                throw new Error('Part of the page could not be downloaded.');
+            }
+            // Macrotask so FlexiPage @api prop hydration (fullscreenUrl in
+            // particular) is complete before the mount config snapshots it.
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (this.isConnected && !this._mounted) await this._loadAndMount();
+        } catch (error) {
             // eslint-disable-next-line no-console
-            console.warn('[DeliveryTimeline] nimbusgantt script warning (may be Locker Service):', e && e.message);
+            console.error('[deliveryProFormaTimeline] load failed', error);
+            this.loadError = this._reason(error);
+            this.loadState = 'error';
         }
-        try {
-            await loadScript(this, NIMBUS_GANTT_APP);
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.warn('[DeliveryTimeline] nimbusganttapp script warning (may be Locker Service):', e && e.message);
-        }
-        this._scriptLoaded = true;
-        if (!window.NimbusGanttApp) {
-            // eslint-disable-next-line no-console
-            console.error('[DeliveryTimeline] window.NimbusGanttApp not set after script load — bundle may have failed');
-            this._showError('Timeline bundle failed to load', new Error('window.NimbusGanttApp not defined'));
-            return;
-        }
-        // Defer mount via a macrotask so FlexiPage @api prop hydration
-        // (fullscreenUrl in particular) is guaranteed complete before the
-        // mount config snapshots them. connectedCallback's microtask awaits
-        // are not always enough on FlexiPage-hosted components — HQ probe
-        // at e8c20967 showed @api fullscreenUrl landing on the host element
-        // AFTER NimbusGanttApp.mount() had already snapshotted an undefined
-        // value, causing NG to fall through to native requestFullscreen.
-        setTimeout(() => {
-            if (!this._mounted) this._loadAndMount();
-        }, 0);
+    }
+
+    handleRetry() {
+        this._start();
     }
 
     disconnectedCallback() {
@@ -267,7 +295,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                 if (this._mountHandle && typeof this._mountHandle.destroy === 'function') {
                     this._mountHandle.destroy();
                 } else {
-                    const container = this.template.querySelector('.timeline-container');
+                    const container = this.refs.chart;
                     if (container && window.NimbusGanttApp) {
                         window.NimbusGanttApp.unmount(container);
                     }
@@ -419,11 +447,11 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                     ...this._dependencies,
                     ...this._mapDependenciesForNg([dto]),
                 ];
-                this._pushDependenciesToNg();
+                this._pushToNg();
             } else if (mode === 'remove-predecessor' || mode === 'remove-successor') {
                 await deleteWorkItemDependency({ depId: optId });
                 this._dependencies = (this._dependencies || []).filter(d => d.id !== optId);
-                this._pushDependenciesToNg();
+                this._pushToNg();
             }
         } catch (err) {
             this._showError('Dependency action failed', err);
@@ -432,19 +460,41 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         }
     }
 
-    _pushDependenciesToNg() {
-        const h = this._mountHandle;
-        if (!h) return;
-        try {
-            if (typeof h.setDependencies === 'function') {
-                h.setDependencies(this._dependencies);
-            } else if (typeof h.setData === 'function') {
-                h.setData(this._mapTasksForNg(this._tasks), this._dependencies);
-            }
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.warn('[DH] setDependencies push failed', e);
+    // The one way tasks and links reach the chart after it is mounted.
+    _pushToNg() {
+        if (this._mountHandle) {
+            this._mountHandle.setData(this._tasksForNg(), this._dependencies);
         }
+    }
+
+    // Tasks as saved, with changes still waiting for "Review & commit" laid on
+    // top. Without this a refresh moves staged bars back while they stay staged.
+    _tasksForNg() {
+        const mapped = this._mapTasksForNg(this._tasks);
+        const byId = new Map(mapped.map(t => [t.id, t]));
+        this._pendingEdits().forEach(p => {
+            const task = byId.get(p.taskId);
+            if (!task) return;
+            if (p.kind === 'edit') {
+                Object.assign(task, p.changes);
+                if (DATE_KEYS.some(k => p.changes[k])) task.title = task.Title;
+                return;
+            }
+            const { priorityGroup, sortOrder, parentId } = p.reorderPayload || {};
+            if (priorityGroup !== undefined) task.priorityGroup = priorityGroup;
+            if (sortOrder !== undefined) task.sortOrder = sortOrder;
+            if (parentId !== undefined) Object.assign(task, { parentId, parentWorkItemId: parentId });
+        });
+        return mapped;
+    }
+
+    _pendingEdits() {
+        return this._mountHandle ? this._mountHandle.getPendingEdits() : [];
+    }
+
+    // A parent's bar is drawn from the items under it; it has no dates of its own.
+    _hasItemsUnder(taskId) {
+        return this._tasks.some(t => t.parentWorkItemId === taskId);
     }
 
     _computeBucketEdgeSortOrder(group, edge) {
@@ -477,26 +527,13 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     //   1. Collects scheduling direction (Stage 1)
     //   2. Calls window.NimbusGantt.computeSchedule + optional serialLevel/parallelLevel
     //   3. Renders a per-task delta checklist (Stage 2)
-    //   4. On Apply, calls back into our dispatcher to push each PATCH into
-    //      the NG audit-pass pendingBuffer. The existing nimbus-gantt Submit
-    //      button then drains the buffer via onAuditSubmit → commitGanttPatches.
+    //   4. On Apply, calls back into our dispatcher, which stages each change for
+    //      "Review & commit", exactly like a drag.
 
     _openAutoScheduleModal() {
-        // Snapshot current state. Prefer NG handle's view if available; fall
-        // back to local _tasks for resilience.
-        let taskSnapshot = null;
-        try {
-            if (this._mountHandle && typeof this._mountHandle.getTasks === 'function') {
-                taskSnapshot = this._mountHandle.getTasks();
-            }
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.warn('[deliveryProFormaTimeline] handle.getTasks failed; using local _tasks', e);
-        }
-        if (!taskSnapshot || (Array.isArray(taskSnapshot) && taskSnapshot.length === 0)) {
-            taskSnapshot = this._tasks || [];
-        }
-        this._autoScheduleTasksSnapshot = taskSnapshot;
+        this._autoScheduleTasksSnapshot = this._tasksForNg()
+            .filter(t => !this._hasItemsUnder(t.id))
+            .map(t => ({ ...t, name: t.title }));
         this._autoScheduleDepsSnapshot = this._dependencies || [];
         this._showAutoScheduleModal = true;
     }
@@ -508,93 +545,28 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     }
 
     handleAutoScheduleApplied(event) {
-        const n = (event && event.detail && event.detail.appliedCount) || 0;
-        if (n > 0) {
-            this.dispatchEvent(new ShowToastEvent({
-                title: 'Auto-Schedule preview applied',
-                message: `${n} change${n === 1 ? '' : 's'} staged in the audit buffer. Click Submit to commit.`,
-                variant: 'success',
-            }));
-        }
+        this._announceApplied(event.detail.appliedCount);
     }
 
-    // Bound and passed to the modal so it can push PATCHes back into the
-    // gantt's pending-edits buffer. Defensive: tries the published Redux-
-    // style dispatch first, then falls back to whatever the NG bundle
-    // exposes. Last-resort path mutates local _tasks + setData — that
-    // bypasses the audit buffer and is logged at WARN so the regression
-    // is visible.
+    _announceApplied(count) {
+        const what = `${count} date change${count === 1 ? '' : 's'}`;
+        this._succeed('Auto-Schedule', this._auditPassEnabled
+            ? `${what} waiting. Nothing is saved until you press Review & commit.`
+            : `${what} sent to be saved.`);
+    }
+
+    // Stages one change the way a drag does. Throws when it can't, so nothing
+    // is ever announced as staged that isn't.
     autoScheduleDispatcher = ({ taskId, changes }) => {
-        if (!taskId || !changes) return;
-        try {
-            if (this._mountHandle && typeof this._mountHandle.dispatch === 'function') {
-                this._mountHandle.dispatch({ type: 'PATCH', taskId, changes });
-                return;
-            }
-            if (this._mountHandle && typeof this._mountHandle.patchTask === 'function') {
-                this._mountHandle.patchTask(taskId, changes);
-                return;
-            }
-            if (this._mountHandle && typeof this._mountHandle.updateTask === 'function') {
-                this._mountHandle.updateTask(taskId, changes);
-                return;
-            }
-        } catch (err) {
-            // eslint-disable-next-line no-console
-            console.error('[deliveryProFormaTimeline] dispatch via handle failed', err);
-        }
-        // Last-resort: mutate local _tasks + push via setData. This does NOT
-        // route through the audit pendingBuffer, so the user would lose the
-        // staged-review safety net for these specific changes.
-        // eslint-disable-next-line no-console
-        console.warn('[deliveryProFormaTimeline] auto-schedule fell back to setData (no dispatch/patchTask/updateTask on NG handle). These PATCHes will NOT land in the audit pendingBuffer.');
-        const idx = (this._tasks || []).findIndex(t => t && t.id === taskId);
-        if (idx >= 0) {
-            this._tasks[idx] = { ...this._tasks[idx], ...changes };
-        }
-        if (this._mountHandle && typeof this._mountHandle.setData === 'function') {
-            this._mountHandle.setData(this._mapTasksForNg(this._tasks), this._dependencies);
-        } else if (this._mountHandle && typeof this._mountHandle.setTasks === 'function') {
-            this._mountHandle.setTasks(this._mapTasksForNg(this._tasks));
-        }
+        this._mountHandle.dispatch({ type: 'PATCH', patch: { id: taskId, ...changes } });
     }
 
-    /**
-     * NG 0.196.1 onAutoSchedule({ changes }). NG computed an auto-schedule
-     * preview and the operator clicked Apply; NG hands us the proposed batch
-     * and writes nothing itself. Each change row is
-     * { id, name, startDate, endDate, previousStartDate, previousEndDate }.
-     * We route each into the SAME audit pendingBuffer manual drag-edits use
-     * (autoScheduleDispatcher -> handle.dispatch PATCH), so the moves show up
-     * in the review list and commit via the existing Submit -> onAuditSubmit
-     * -> commitGanttPatches flow. Nothing hits the org until the operator
-     * submits. Wrapped defensively so a bad batch never breaks the board.
-     */
+    // The library's own Auto-Schedule hands its batch here only when changes are
+    // saved as they are made; otherwise it stages them itself.
     _handleAutoSchedule(changes) {
-        const list = Array.isArray(changes) ? changes : [];
-        let staged = 0;
-        list.forEach((c) => {
-            if (!c || !c.id) return;
-            const next = {};
-            if (c.startDate !== undefined) next.startDate = c.startDate;
-            if (c.endDate !== undefined) next.endDate = c.endDate;
-            // Only stage rows that actually move a date.
-            if (Object.keys(next).length === 0) return;
-            try {
-                this.autoScheduleDispatcher({ taskId: c.id, changes: next });
-                staged += 1;
-            } catch (err) {
-                // eslint-disable-next-line no-console
-                console.error('[deliveryProFormaTimeline] onAutoSchedule stage failed for', c.id, err);
-            }
-        });
-        if (staged > 0) {
-            this.dispatchEvent(new ShowToastEvent({
-                title: 'Auto-Schedule staged',
-                message: `${staged} change${staged === 1 ? '' : 's'} staged in the audit buffer. Click Submit to commit.`,
-                variant: 'success',
-            }));
-        }
+        const moved = (changes || []).filter(c => !this._hasItemsUnder(c.id));
+        moved.forEach(({ id, startDate, endDate }) => this.autoScheduleDispatcher({ taskId: id, changes: { startDate, endDate } }));
+        if (moved.length > 0) this._announceApplied(moved.length);
     }
 
     /**
@@ -715,41 +687,35 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     }
 
     async _loadAndMount() {
-        try {
-            // Parallel-fetch tasks + dependencies + audit-pass setting.
-            // Dependencies include completed-dependent tasks
-            // (showCompleted:true) so dangling arrows don't disappear when
-            // the target task is hidden. Bypass setting is read once at
-            // mount; admin toggle takes effect on next page load.
-            const [data, deps, bypass] = await Promise.all([
-                getProFormaTimelineData({ showCompleted: false }),
-                getGanttDependencies({ showCompleted: true }),
-                isBypassAuditPassEnabled(),
-                // Pacing data is best-effort and self-guarded — it resolves to
-                // null on failure (NG then draws its preview). Awaited in the
-                // same batch so config.pacing.data is ready at mount, but its
-                // failure never rejects this Promise.all (handled inside).
-                this._fetchPacingData(),
-                // Team pool is best-effort too — resolves to null only when
-                // the read fails (NG then applies its own fallback). Awaited
-                // here so options.team is ready at mount.
-                this._fetchTeamPool(),
-            ]);
-            this._tasks = data || [];
-            this._dependencies = this._mapDependenciesForNg(deps);
-            this._auditPassEnabled = !bypass;
-            // Give DOM a tick to render the container
-            await new Promise(resolve => setTimeout(resolve, 0));
-            this._mount();
-        } catch (error) {
-            this._showError('Failed to load work items', error);
-        }
+        // Dependencies include completed-dependent tasks (showCompleted:true)
+        // so dangling arrows don't disappear when the target task is hidden.
+        // Bypass setting is read once at mount; an admin's change takes effect
+        // on next page load. Pacing and team pool guard themselves: they
+        // resolve to null on failure and never reject this batch.
+        const [data, deps, bypass] = await Promise.all([
+            getProFormaTimelineData({ showCompleted: false }),
+            getGanttDependencies({ showCompleted: true }),
+            isBypassAuditPassEnabled(),
+            this._fetchPacingData(),
+            this._fetchTeamPool(),
+        ]);
+        this._tasks = data || [];
+        this._dependencies = this._mapDependenciesForNg(deps);
+        this._auditPassEnabled = !bypass;
+        // Give DOM a tick to render the container
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (!this.isConnected) return;
+        this._subscribeToWorkItemChanges();
+        this._mountOrSayEmpty();
     }
 
-    // Apex DTO field is `dependencyType`; NG core expects `type`. Cheapest
-    // fix is client-side map — renaming the Apex field would force a
-    // managed-package upload. Default 'FS' when the DTO is missing it so
-    // old records still render.
+    _mountOrSayEmpty() {
+        if (this._tasks.length > 0 && !this._mounted) this._mount();
+        this.loadState = this._tasks.length > 0 ? 'ready' : 'empty';
+    }
+
+    // The server only sends 'Blocks' links, and a blocked item starts when its
+    // blocker finishes: Finish-to-Start, the only type the scheduler gets.
     _mapDependenciesForNg(raw) {
         // NG's DependencyRenderer throws when a referenced task has no rendered
         // bar (missing dates or not in the tasks array). Filter defensively so
@@ -766,23 +732,13 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                 id: d.id,
                 source: d.source,
                 target: d.target,
-                type: d.dependencyType || d.type || 'FS',
+                type: 'FS',
             }));
     }
 
     _mount() {
-        const container = this.template.querySelector('.timeline-container');
-        if (!container) {
-            // eslint-disable-next-line no-console
-            console.error('[DeliveryTimeline] Container element not found in template');
-            return;
-        }
-        if (!window.NimbusGanttApp) {
-            // eslint-disable-next-line no-console
-            console.error('[DeliveryTimeline] window.NimbusGanttApp not set — static resource may have failed to load');
-            return;
-        }
-
+        // By ref, not by class: the library replaces the element's class when it mounts.
+        const container = this.refs.chart;
         const tasks = this._mapTasksForNg(this._tasks);
 
         const mountConfig = {
@@ -824,14 +780,6 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // Show/Hide Header toggle that reveals the SF page-header chrome
             // that the Timeline tab hides by default.
             titleBarButtons: this._buildHostTitleBarButtons(),
-            // onItemClick deliberately NOT wired (5/6) so the bundle's
-            // default DetailPanel popover opens on bar click. Earlier this
-            // was wired to navigate to the record page in a new tab because
-            // the DetailPanel was reported as not opening on the embedded
-            // surface — that issue has since been resolved on the bundle
-            // side (NG 0.190.0). 5/6 maintainer feedback: prefers the in-gantt
-            // DetailPanel popover. New-tab record nav is still reachable
-            // from the DetailPanel link itself or via right-click → Open.
             onViewportChange: (state) => this._handleViewportChange(state),
             initialViewport: this._readInitialViewport(),
             // Dormant prop wiring — NG implements the handler in a future
@@ -847,7 +795,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // "/lightning/r/WorkItem__c/..." and subscriber gets
             // "/lightning/r/delivery__WorkItem__c/...". Library never navigates
             // itself — it just wraps the text; the browser handles the link.
-            recordUrlTemplate: `/lightning/r/${this._vfPrefix()}WorkItem__c/{id}/view`,
+            recordUrlTemplate: this._recordUrl('{id}'),
             chromeVisibleDefault: !this.chromeHiddenDefault,
             // NG 0.210.0 — pin the "Review & commit" pill to the VIEWPORT (not the
             // bottom of a tall board) so it's always reachable without scrolling.
@@ -872,16 +820,13 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // the dominant user need is bucket-move (NOW / NEXT / PROPOSED),
             // which was unavailable while this defaulted to false.
             enableDragReparent: true,
-            // NG 0.185.15+ DetailPanel fieldSchema. Keys map to
-            // WorkItem__c fields (unprefixed — Apex updateWorkItemFields
-            // handles namespace resolution). Picklist options mirror the
-            // sObject's current picklist values. Changes emitted via
-            // onItemEdit flow through _handleItemEdit → updateWorkItemFields
-            // for bulk patch. Date fields still work via the existing
-            // startDate/endDate path.
+            // DetailPanel fields. Every key must be one _mapTasksForNg emits, or the
+            // panel shows a filled-in field as blank; and one EDIT_KEYS lists, or
+            // it can't be saved. Details and acceptance criteria are rich text,
+            // which this plain box would flatten: they are edited on the record.
             fieldSchema: [
-                { key: 'BriefDescriptionTxt__c', label: 'Title', type: 'text', placeholder: 'Short task description' },
-                { key: 'StageNamePk__c', label: 'Stage', type: 'picklist', options: [
+                { key: 'Title', label: 'Title', type: 'text', placeholder: 'Short task description' },
+                { key: 'stage', label: 'Stage', type: 'picklist', options: [
                     'Backlog','Scoping In Progress','Clarification Requested (Pre-Dev)',
                     'Ready for Sizing','Sizing Underway','Ready for Prioritization',
                     'Proposal Requested','Drafting Proposal','Ready for Tech Review',
@@ -891,13 +836,14 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                     'Ready for Merge','Ready for Deployment','Deployed to Prod',
                     'Done','Cancelled'
                 ] },
-                { key: 'PriorityPk__c', label: 'Priority', type: 'picklist', options: ['Low','Medium','High'] },
-                { key: 'EstimatedHoursNumber__c', label: 'Estimated Hours', type: 'number', min: 0 },
+                { key: 'priority', label: 'Priority', type: 'picklist', options: ['Low','Medium','High'] },
+                { key: 'estimatedHours', label: 'Estimated Hours', type: 'number', min: 0 },
                 { key: 'startDate', label: 'Start Date', type: 'date' },
                 { key: 'endDate', label: 'End Date', type: 'date' },
-                { key: 'AcceptanceCriteriaTxt__c', label: 'Acceptance Criteria', type: 'textarea', placeholder: 'Given / When / Then...' },
-                { key: 'DetailsTxt__c', label: 'Details', type: 'textarea' },
             ],
+            // The library draws this plugin's dashed "future" shapes one row too
+            // high, so items look as if they had a second bar with another item's dates.
+            temporalAsymmetry: false,
             cssUrl: CLOUDNIMBUS_CSS,
             // Passed explicitly to avoid window-lookup races; the app shell
             // would otherwise reach for window.NimbusGantt at a point where
@@ -954,27 +900,14 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                     onOpenItem: (taskId) => this._navigateRecord(taskId),
                 },
             },
-            // NG 0.204.0 unified open-item contract (Gate 2 / 4.2): gantt bars
-            // (single-click), pacing drill-down rows, AND list-view row titles
-            // all fire this ONE callback with the task id. DH feeds WorkItem
-            // record ids as task ids, so navigation is direct. Supersedes the
-            // pacing-only config.pacing.onOpenItem path (kept above for
-            // backward-compat with pre-0.204 bundles).
-            onItemClick: (taskId) => this._navigateRecord(taskId),
+            // Bars, pacing drill-down rows and list-view titles all land here.
+            onItemClick: (taskId) => this._handleItemClick(taskId),
             // NG 0.205/0.206 (B4): the org's team capacity pool as resolved
             // by DeliveryCapacityService (Developer Capacity records, else
             // the Team Capacity Pool setting, else one nameless default
             // line), so the Pace dial quotes the same capacity as every
             // other surface. Omitted (undefined) only if the read failed.
             team: this._teamPool || undefined,
-            // NG 0.196.1 Auto-Schedule review-before-DML. When NG computes an
-            // auto-schedule preview and the operator clicks Apply, NG hands the
-            // proposed batch here (it writes NOTHING itself). Route each change
-            // through the SAME audit pendingBuffer the manual edits / the DH
-            // auto-schedule modal use (autoScheduleDispatcher -> handle.dispatch
-            // PATCH), so auto-schedule moves get reviewed + committed via the
-            // existing Submit -> onAuditSubmit -> commitGanttPatches flow instead
-            // of being applied silently. See _handleAutoSchedule.
             onAutoSchedule: ({ changes } = {}) => this._handleAutoSchedule(changes),
             // NG 0.199.5 Pacing onParamsChange. Fired when the user changes the
             // Pacing bucket (Week/Month/Quarter), range preset, or custom window.
@@ -992,85 +925,18 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         // setting is read once at mount; flipping it requires a refresh.
         if (this._auditPassEnabled) {
             mountConfig.batchMode = true;
-            mountConfig.onAuditSubmit = async (note) => {
-                if (!this._mountHandle || typeof this._mountHandle.getPendingEdits !== 'function') {
-                    return { ok: false, msg: 'Gantt handle missing getPendingEdits — cannot read pending buffer' };
-                }
-                const pending = this._mountHandle.getPendingEdits() || [];
-                if (pending.length === 0) {
-                    return { ok: true, msg: 'no changes to commit' };
-                }
-                try {
-                    const result = await commitGanttPatches({
-                        patchesJson: JSON.stringify(pending),
-                        commitNote: note || null,
-                    });
-                    // Refetch authoritative state so the post-commit gantt matches
-                    // what just persisted (vs. relying on optimistic patches).
-                    await this._scheduleRefetch();
-                    return {
-                        ok: true,
-                        msg: (result && result.message) || `${pending.length} patches committed`,
-                    };
-                } catch (error) {
-                    const errMsg = (error && error.body && error.body.message)
-                        || (error && error.message)
-                        || String(error);
-                    this._showError('Audit-pass commit failed', error);
-                    return { ok: false, msg: errMsg };
-                }
-            };
-        }
-
-        // Bypass-mode wiring (audit-pass OFF · BypassAuditPassDateTime__c set):
-        // wire all the immediate-DML callbacks so drag/reorder/click-edit
-        // persist on commit as before. When audit-pass is ON (default), we
-        // skip ALL of these — the bundle's batchMode path buffers drags into
-        // pendingBuffer and the operator submits in batch via onAuditSubmit.
-        // Skipping here is what guarantees the engine takes the buffer
-        // branch (line 5600 of the bundle) instead of immediate dispatch.
-        if (!this._auditPassEnabled) {
+            mountConfig.onAuditSubmit = (note) => this._commitStaged(note);
+            // Edits are buffered before these are reached; only commitEdits()
+            // calls them, once per row the person left ticked.
+            mountConfig.onItemEdit = async (taskId) => this._settle(taskId, 'edit');
+            mountConfig.onItemReorder = async (taskId) => this._settle(taskId, 'reorder');
+        } else {
+            // Audit pass bypassed: every change is saved as it is made.
             mountConfig.onPatch = (patch) => this._handlePatch(patch);
             mountConfig.onItemReorder = (taskId, payload) => this._handleItemReorder(taskId, payload);
             mountConfig.onItemReorderError = (taskId, error) => this._handleItemReorderError(taskId, error);
-            mountConfig.onItemEdit = async (taskId, changes) => {
-                const id = this._normalizeTaskId(taskId);
-                if (!id) { throw new Error('[DH] onItemEdit missing taskId'); }
-                const keys = Object.keys(changes || {});
-                if (keys.length === 0) {
-                    // Canvas drag-commit-move emits onItemEdit with empty changes
-                    // (dates flow via onTaskMove instead). Guard to avoid
-                    // updateWorkItemDates(null, null) nuking the record dates.
-                    // eslint-disable-next-line no-console
-                    console.warn('[DH onItemEdit inline] empty changes — no save');
-                    return;
-                }
-                // DetailPanel multi-field save (NG 0.185.15+). Split into:
-                //  - startDate/endDate → updateWorkItemDates (validated date endpoint)
-                //  - everything else   → updateWorkItemFields (generic patch)
-                // Both fire in parallel. NG holds optimistic state; no refetch.
-                const { startDate, endDate, ...restFields } = changes || {};
-                const ops = [];
-                if (startDate !== undefined || endDate !== undefined) {
-                    ops.push(updateWorkItemDates({
-                        workItemId: id,
-                        startDate: startDate || null,
-                        endDate: endDate || null,
-                    }));
-                }
-                if (Object.keys(restFields).length > 0) {
-                    ops.push(updateWorkItemFields({ workItemId: id, fields: restFields }));
-                }
-                try {
-                    await Promise.all(ops);
-                    // No refetch — causes visual "bounce" as setTasks rebuilds the
-            // whole gantt while NG's optimistic state already has the edit
-            // applied. Next page reload reads fresh from DB.
-                } catch (error) {
-                    this._showError('Failed to save change', error);
-                    throw error;
-                }
-            };
+            // The library puts the bar back when this rejects.
+            mountConfig.onItemEdit = (taskId, changes) => this._saveEdit(this._normalizeTaskId(taskId), changes);
             mountConfig.onItemEditError = (taskId, error) => this._showError('Failed to save change', error);
         }
 
@@ -1126,104 +992,102 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             mountConfig.fullscreenUrl = `/lightning/n/${this._vfPrefix()}${FULLSCREEN_TAB_API_NAME}`;
         }
 
+        const mountSnapshot = {
+            surface: (typeof window !== 'undefined' && window.location && window.location.pathname) || '',
+            mode: mountConfig.mode,
+            apiModeProp: this.mode,
+            apiFullscreenUrlProp: this.fullscreenUrl,
+            apiChromeHiddenDefaultProp: this.chromeHiddenDefault,
+            resolvedFullscreenUrl: mountConfig.fullscreenUrl,
+            hasOnEnter: !!mountConfig.onEnterFullscreen,
+            hasOnExit: !!mountConfig.onExitFullscreen,
+            hasOnPatch: !!mountConfig.onPatch,
+            hasOnItemEdit: !!mountConfig.onItemEdit,
+            hasOnItemReorder: !!mountConfig.onItemReorder,
+            hasOnItemClick: !!mountConfig.onItemClick,
+            hasOnViewportChange: !!mountConfig.onViewportChange,
+            hasOnTaskHover: !!mountConfig.onTaskHover,
+            hasOnAuditSubmit: !!mountConfig.onAuditSubmit,
+            batchMode: mountConfig.batchMode === true,
+            auditPassEnabled: this._auditPassEnabled === true,
+            taskCount: mountConfig.tasks ? mountConfig.tasks.length : 0,
+            chromeVisibleDefault: mountConfig.chromeVisibleDefault,
+            features: mountConfig.features,
+            initialViewport: mountConfig.initialViewport,
+            initialFocusDate: mountConfig.initialFocusDate,
+            recordUrlTemplate: mountConfig.recordUrlTemplate,
+            mountedAt: new Date().toISOString(),
+        };
+        // Triple-publish so the probe has multiple reading paths that
+        // don't all depend on the same LWS/Locker proxy behaving. Each
+        // publish target gets its own try/catch — in LWS strict mode on
+        // subscriber orgs (verified on client-prod 2026-04-19), globalThis
+        // evaluates to undefined and throws "Cannot set properties of
+        // undefined", which in a single-try block aborts the downstream
+        // CustomEvent dispatch too. Individual try/catches prevent one
+        // silent fail from cascading.
+        try { window.__DH_MOUNT_STATE = mountSnapshot; } catch (e) { /* Locker/LWS proxy */ }
         try {
-            // eslint-disable-next-line no-console
-            const mountSnapshot = {
-                surface: (typeof window !== 'undefined' && window.location && window.location.pathname) || '',
-                mode: mountConfig.mode,
-                apiModeProp: this.mode,
-                apiFullscreenUrlProp: this.fullscreenUrl,
-                apiChromeHiddenDefaultProp: this.chromeHiddenDefault,
-                resolvedFullscreenUrl: mountConfig.fullscreenUrl,
-                hasOnEnter: !!mountConfig.onEnterFullscreen,
-                hasOnExit: !!mountConfig.onExitFullscreen,
-                hasOnPatch: !!mountConfig.onPatch,
-                hasOnItemEdit: !!mountConfig.onItemEdit,
-                hasOnItemReorder: !!mountConfig.onItemReorder,
-                hasOnItemClick: !!mountConfig.onItemClick,
-                hasOnViewportChange: !!mountConfig.onViewportChange,
-                hasOnTaskHover: !!mountConfig.onTaskHover,
-                hasOnAuditSubmit: !!mountConfig.onAuditSubmit,
-                batchMode: mountConfig.batchMode === true,
-                auditPassEnabled: this._auditPassEnabled === true,
-                taskCount: mountConfig.tasks ? mountConfig.tasks.length : 0,
-                chromeVisibleDefault: mountConfig.chromeVisibleDefault,
-                features: mountConfig.features,
-                initialViewport: mountConfig.initialViewport,
-                initialFocusDate: mountConfig.initialFocusDate,
-                recordUrlTemplate: mountConfig.recordUrlTemplate,
-                mountedAt: new Date().toISOString(),
-            };
-            // Triple-publish so the probe has multiple reading paths that
-            // don't all depend on the same LWS/Locker proxy behaving. Each
-            // publish target gets its own try/catch — in LWS strict mode on
-            // subscriber orgs (verified on client-prod 2026-04-19), globalThis
-            // evaluates to undefined and throws "Cannot set properties of
-            // undefined", which in a single-try block aborts the downstream
-            // CustomEvent dispatch too. Individual try/catches prevent one
-            // silent fail from cascading.
-            try { window.__DH_MOUNT_STATE = mountSnapshot; } catch (e) { /* Locker/LWS proxy */ }
-            try {
-                if (typeof globalThis !== 'undefined' && globalThis) {
-                    globalThis.__DH_MOUNT_STATE = mountSnapshot;
-                }
-            } catch (e) { /* LWS strict — globalThis undefined */ }
-            try {
-                if (typeof document !== 'undefined' && document.body) {
-                    document.body.__DH_MOUNT_STATE = mountSnapshot;
-                }
-            } catch (e) { /* body attach blocked */ }
-            try {
-                document.dispatchEvent(new CustomEvent('dh:mount-ready', {
-                    detail: mountSnapshot,
-                    bubbles: true,
-                    composed: true,
-                }));
-            } catch (e) { /* dispatchEvent unavailable */ }
-            this._mountHandle = window.NimbusGanttApp.mount(container, mountConfig);
-            // Triple-publish the mount handle for the same LWS reasons as
-            // __cnEdit — DevTools can't see `window.*` writes in strict mode.
-            try { window.__DH_HANDLE = this._mountHandle; } catch (e) { /* LWS proxy */ }
-            try {
-                if (typeof document !== 'undefined' && document.body) {
-                    document.body.__DH_HANDLE = this._mountHandle;
-                }
-            } catch (e) { /* body attach blocked */ }
-            try {
-                document.dispatchEvent(new CustomEvent('dh:handle-ready', {
-                    detail: this._mountHandle,
-                    bubbles: true,
-                    composed: true,
-                }));
-            } catch (e) { /* dispatchEvent unavailable */ }
-            this._mounted = true;
-            // NG 0.197.0+ live push — if the handle exposes setPacingData and we
-            // have authoritative data, push it (covers the case where the data
-            // resolved after mount or config.pacing.data wasn't honored). Pure
-            // additive; no-op when the method or data is absent. Never throws.
-            try {
-                if (this._pacingData && this._mountHandle
-                    && typeof this._mountHandle.setPacingData === 'function') {
-                    this._mountHandle.setPacingData(this._pacingData);
-                }
-            } catch (e) {
-                // eslint-disable-next-line no-console
-                console.warn('[deliveryProFormaTimeline] setPacingData push failed (preview retained)', e);
+            if (typeof globalThis !== 'undefined' && globalThis) {
+                globalThis.__DH_MOUNT_STATE = mountSnapshot;
             }
-            this._installCnEditBridge();
-            // Subscribe to DeliveryWorkItemChange__e — on `task_upsert` events
-            // (other clients' writes), schedule a debounced refetch through
-            // the existing _scheduleRefetch path. Mirrors the refreshApex
-            // pattern in deliveryWorkItemChat.js.
-            this._subscribeToWorkItemChanges();
-        } catch (error) {
-            // eslint-disable-next-line no-console
-            console.error('[DeliveryTimeline] mount() threw — Locker Service container issue or bundle error:', error);
-            this._showError('Timeline failed to render', error);
+        } catch (e) { /* LWS strict — globalThis undefined */ }
+        try {
+            if (typeof document !== 'undefined' && document.body) {
+                document.body.__DH_MOUNT_STATE = mountSnapshot;
+            }
+        } catch (e) { /* body attach blocked */ }
+        try {
+            document.dispatchEvent(new CustomEvent('dh:mount-ready', {
+                detail: mountSnapshot,
+                bubbles: true,
+                composed: true,
+            }));
+        } catch (e) { /* dispatchEvent unavailable */ }
+        // In full-screen mode the library makes itself as tall as the window. On a
+        // Lightning tab there is less room than that, and the last rows were cut off.
+        if (this._isInLightning) container.style.minHeight = '0';
+        this._mountHandle = window.NimbusGanttApp.mount(container, mountConfig);
+        // Triple-publish the mount handle for the same LWS reasons as
+        // __cnEdit — DevTools can't see `window.*` writes in strict mode.
+        try { window.__DH_HANDLE = this._mountHandle; } catch (e) { /* LWS proxy */ }
+        try {
+            if (typeof document !== 'undefined' && document.body) {
+                document.body.__DH_HANDLE = this._mountHandle;
+            }
+        } catch (e) { /* body attach blocked */ }
+        try {
+            document.dispatchEvent(new CustomEvent('dh:handle-ready', {
+                detail: this._mountHandle,
+                bubbles: true,
+                composed: true,
+            }));
+        } catch (e) { /* dispatchEvent unavailable */ }
+        this._mounted = true;
+        if (this.mode === 'embedded') {
+            // The chart opens on its "Active" filter, which hides backlog items,
+            // and this mode has no filter bar to say so or change it.
+            this._mountHandle.dispatch({ type: 'SET_FILTER', id: 'all' });
         }
+        // NG 0.197.0+ live push — if the handle exposes setPacingData and we
+        // have authoritative data, push it (covers the case where the data
+        // resolved after mount or config.pacing.data wasn't honored). Pure
+        // additive; no-op when the method or data is absent. Never throws.
+        try {
+            if (this._pacingData && this._mountHandle
+                && typeof this._mountHandle.setPacingData === 'function') {
+                this._mountHandle.setPacingData(this._pacingData);
+            }
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.warn('[deliveryProFormaTimeline] setPacingData push failed (preview retained)', e);
+        }
+        this._installCnEditBridge();
     }
 
+    // On another person's change, refetch (debounced by _scheduleRefetch).
     _subscribeToWorkItemChanges() {
+        if (this._empSubscription) return;
         empOnError((err) => {
             // eslint-disable-next-line no-console
             console.warn('[DeliveryTimeline] empApi error:', JSON.stringify(err));
@@ -1244,6 +1108,10 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             this._scheduleRefetch();
         }).then((sub) => {
             this._empSubscription = sub;
+        }).catch((err) => {
+            // Live updates only; the full-screen pages may not have them.
+            // eslint-disable-next-line no-console
+            console.warn('[DeliveryTimeline] no live updates here:', err);
         });
     }
 
@@ -1257,7 +1125,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     }
 
     async _handlePatch(patch) {
-        const { id, sortOrder, priorityGroup, parentId, startDate, endDate } = patch;
+        const { id, sortOrder, priorityGroup, parentId, ...changes } = patch;
         const ops = [];
 
         if (sortOrder !== undefined) {
@@ -1269,12 +1137,8 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         if ('parentId' in patch) {
             ops.push(updateWorkItemParent({ workItemId: id, parentId: parentId || '' }));
         }
-        if (startDate !== undefined || endDate !== undefined) {
-            ops.push(updateWorkItemDates({
-                workItemId: id,
-                startDate: startDate || null,
-                endDate: endDate || null,
-            }));
+        if (EDIT_KEYS.some(k => changes[k] !== undefined)) {
+            ops.push(this._saveEdit(id, changes));
         }
 
         if (ops.length === 0) return;
@@ -1289,35 +1153,77 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         }
     }
 
-    /**
-     * NG 0.183 onItemEdit(taskId, { startDate?, endDate? }). Optimistic: NG
-     * holds the dragged bar in an in-flight state, awaits this promise, then
-     * commits on resolve or reverts on reject. Re-throw on Apex failure so
-     * NG reverts — the error UI is emitted by NG through onItemEditError.
-     *
-     * Signature-drift guard: NG may pass the full task object as arg 1 on
-     * some code paths (same risk flagged for onItemReorder). Normalize to
-     * a string id defensively.
-     */
-    async _handleItemEdit(arg1, changes) {
-        const taskId = this._normalizeTaskId(arg1);
-        if (!taskId) { throw new Error('[DH] onItemEdit missing taskId'); }
-        const { startDate, endDate } = changes || {};
-        if (startDate === undefined && endDate === undefined) {
-            // eslint-disable-next-line no-console
-            console.warn('[DH onItemEdit] empty changes — skipping to avoid nulling dates');
-            return;
-        }
-        await updateWorkItemDates({
-            workItemId: taskId,
-            startDate: startDate || null,
-            endDate: endDate || null,
-        });
-        // No refetch — NG holds optimistic state; refetch races commit.
+    // Saves one item's changes now. Rejects with the reason when it is refused.
+    async _saveEdit(taskId, changes) {
+        const kept = {};
+        EDIT_KEYS.filter(k => changes[k] !== undefined).forEach(k => { kept[k] = changes[k]; });
+        // A plain bar drag can arrive with no changes at all.
+        if (Object.keys(kept).length === 0) return;
+        const { results } = await this._send([{ taskId, kind: 'edit', changes: kept }], null);
+        if (!results[0].ok) throw new Error(results[0].error);
     }
 
-    _handleItemEditError(taskId, error) {
-        this._showError('Failed to save date change', error);
+    _send(rows, note) {
+        const patches = rows.map(({ taskId, kind, changes, reorderPayload }) => ({ taskId, kind, changes, reorderPayload }));
+        return commitGanttPatches({ patchesJson: JSON.stringify(patches), commitNote: note });
+    }
+
+    // ── "Review & commit" ─────────────────────────────────────────────────
+    // Only the library knows which rows the person unticked, and it tells
+    // nobody: commitEdits() just leaves them out. So it runs twice. First every
+    // row is turned down, which returns exactly the ticked ones, still staged.
+    // Those are saved in one call. Then it runs again and each row settles by
+    // its own result: saved rows leave the list, refused ones stay with their reason.
+    async _commitStaged(note) {
+        const handle = this._mountHandle;
+        this.notice = null;
+        try {
+            this._commitResults = new Map();
+            const { failed: ticked } = await handle.commitEdits({ continueOnError: true });
+            ticked.forEach(p => { delete p.lastError; });
+
+            const parentMoves = ticked.filter(p => p.kind === 'edit' && this._hasItemsUnder(p.taskId)
+                && Object.keys(p.changes).every(k => DATE_KEYS.includes(k)));
+            parentMoves.forEach(p => handle.removePendingPatch(p.taskId, p.kind));
+            const rows = ticked.filter(p => !parentMoves.includes(p));
+
+            const { results } = rows.length > 0 ? await this._send(rows, note || null) : { results: [] };
+            this._commitResults = new Map(results.map(res => [`${res.taskId}::${res.kind}`, res]));
+            await handle.commitEdits({ continueOnError: true });
+            await this._refetchAfterPatch();
+            return this._reportCommit(results, parentMoves.length);
+        } catch (error) {
+            this._showError('Nothing was saved', error);
+            return { ok: false, msg: this._reason(error) };
+        } finally {
+            this._commitResults = null;
+        }
+    }
+
+    _settle(taskId, kind) {
+        const result = this._commitResults && this._commitResults.get(`${taskId}::${kind}`);
+        if (!result) throw new Error('Not sent yet.');
+        if (!result.ok) throw new Error(result.error);
+    }
+
+    // ok:true makes the library empty its list, so it is only for "nothing left".
+    _reportCommit(results, parentCount) {
+        const count = (rows) => new Set(rows.map(row => row.taskId)).size;
+        const items = (n) => `${n} item${n === 1 ? '' : 's'}`;
+        const refused = results.filter(res => !res.ok);
+        const waiting = count(this._pendingEdits());
+        const title = `${items(count(results.filter(res => res.ok)))} saved`;
+        const lines = refused.map(res => {
+            const task = this._tasks.find(t => t.id === res.taskId);
+            return `Not saved: ${task ? task.title || task.name : res.taskId}. ${res.error}`;
+        });
+        if (parentCount > 0) {
+            lines.push(`${items(parentCount)} put back: a parent's dates come from the items under it. Move those instead.`);
+        }
+        if (waiting > 0) lines.push(`${items(waiting)} still waiting for Review & commit.`);
+        if (lines.length > 0) this.notice = { title, lines };
+        else this._succeed(title, 'Everything you changed is saved.');
+        return { ok: waiting === 0, msg: [title, ...lines].join(' ') };
     }
 
     /**
@@ -1341,11 +1247,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         // sortOrder. Confirmed client-prod 2026-04-19: users reported "won't let
         // me move it" when dragging bars horizontally.
         if (startDate || endDate) {
-            await updateWorkItemDates({
-                workItemId: taskId,
-                startDate: startDate || null,
-                endDate: endDate || null,
-            });
+            await this._saveEdit(taskId, { startDate: startDate || undefined, endDate: endDate || undefined });
             // No refetch — setTasks() rebuilds the whole gantt and causes
             // visual x-axis snap. NG's optimistic state already reflects
             // the new dates.
@@ -1421,27 +1323,13 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         this._showError('Failed to save reorder', error);
     }
 
-    /**
-     * NG 0.183 onItemClick(taskId). Opens the standard SF record page for
-     * the clicked WorkItem in a new browser tab. Namespace-aware via the
-     * sObject API name resolved through the schema import — Salesforce
-     * NavigationMixin handles namespace prefixing automatically when the
-     * objectApiName is the unprefixed local name (subscriber orgs resolve
-     * the package namespace at navigation time).
-     *
-     * Why new tab over same-tab: the gantt is the working surface;
-     * preserving it lets users reorder + reprioritize without losing scroll
-     * position / viewport state. Same-tab would dump that context.
-     */
+    // Full screen: the click has just opened the library's detail panel, which
+    // has its own link to the record, so stay. Elsewhere there is no panel.
     _handleItemClick(arg1) {
         const taskId = this._normalizeTaskId(arg1);
-        if (!taskId) {
-            return;
-        }
-        // Build URL via the recordUrlTemplate already in mount config so
-        // namespace handling stays in one place; open in a new tab.
-        const url = `/lightning/r/${this._vfPrefix()}WorkItem__c/${taskId}/view`;
-        window.open(url, '_blank');
+        const container = this.refs.chart;
+        if (!taskId || container.querySelector(`[data-slot="DetailPanel"][data-task-id="${taskId}"]`)) return;
+        this._navigateRecord(taskId);
     }
 
     // Hover tooltip is owned by nimbus-gantt's native TooltipManager (0.193.0+),
@@ -1463,12 +1351,15 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     //   dependency  → change-type-* / delete
 
     /**
-     * Customize the default menu per zone. Today: ADD "Open in new tab" +
-     * "Chat about this" to bar zone. Returning a non-empty array overrides
-     * NG's defaults for that zone, so we explicitly include the defaults
-     * we want to keep + the new items.
+     * Customize the default menu per zone. A link only offers removal: the
+     * library's "change type" choices have nothing behind them here. A bar gets
+     * its own list, which replaces the library's. Everything else keeps the
+     * library's menu.
      */
     _customizeContextMenu(hit, _pos) {
+        if (hit.zone === 'dependency') {
+            return [{ id: 'delete', label: 'Remove this link', icon: '×', onClick: () => this._handleCtxDependencyAction('delete', hit.depId, _pos) }];
+        }
         if (hit.zone !== 'bar') {
             // For all other zones, return undefined → NG renders its
             // default menu and our onTaskAction / onCreateTask / etc.
@@ -1476,7 +1367,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             return undefined;
         }
         const t = hit.task;
-        const recordUrl = `/lightning/r/${this._vfPrefix()}WorkItem__c/${t.id}/view`;
+        const recordUrl = this._recordUrl(t.id);
         return [
             { id: 'open-record', label: 'Open record', icon: '↗', onClick: () => window.open(recordUrl, '_blank') },
             { id: 'open-here', label: 'Open record (this tab)', onClick: () => this._navigateRecord(t.id) },
@@ -1491,23 +1382,59 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     }
 
     /**
-     * canvas-empty → user wants a new WorkItem at the clicked spot. Navigate
-     * to the standard New record page with date + bucket prefilled. Same-tab
-     * because the user gestured "create here" — keeping the gantt context
-     * isn't useful when they're switching to data entry.
+     * "Create here" on an empty spot, a group header or below the rows. Opens a
+     * small form in place. Salesforce's New page can't be prefilled safely: in a
+     * namespaced org it needs prefixed field names, and a prefilled date-time
+     * makes it refuse to open.
      */
     _handleCtxCreateTask(init, _pos) {
-        const defaultFieldValues = [];
-        if (init.startDate) defaultFieldValues.push(`EstimatedStartDevDate__c=${init.startDate}`);
-        if (init.endDate) defaultFieldValues.push(`EstimatedEndDevDate__c=${init.endDate}`);
-        if (init.parentId) defaultFieldValues.push(`ParentWorkItemLookup__c=${init.parentId}`);
-        if (init.bucket) defaultFieldValues.push(`PriorityGroupPk__c=${init.bucket}`);
-        defaultFieldValues.push('ActivatedDateTime__c=' + new Date().toISOString());
-        this[NavigationMixin.Navigate]({
-            type: 'standard__objectPage',
-            attributes: { objectApiName: `${this._vfPrefix()}WorkItem__c`, actionName: 'new' },
-            state: defaultFieldValues.length ? { defaultFieldValues: defaultFieldValues.join(',') } : {},
-        });
+        // On a group header the library sends the group's own id as the parent.
+        const parent = this._tasks.find(t => t.id === init.parentId);
+        this.newItemError = '';
+        this.newItem = {
+            title: '',
+            hours: null,
+            startDate: init.startDate,
+            endDate: init.endDate,
+            priorityGroup: init.bucket || null,
+            parentId: parent ? parent.id : null,
+            under: parent ? `Goes under "${parent.title || parent.name}".` : '',
+        };
+    }
+
+    handleCreateFirst() {
+        const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+        this._handleCtxCreateTask({ startDate: day(0), endDate: day(5) });
+    }
+
+    handleNewItemChange(e) {
+        this.newItem = { ...this.newItem, [e.target.name]: e.target.value };
+    }
+
+    handleNewItemCancel() {
+        this.newItem = null;
+    }
+
+    async handleNewItemSave() {
+        const { title, hours, startDate, endDate, priorityGroup, parentId } = this.newItem;
+        this.isCreating = true;
+        this.newItemError = '';
+        try {
+            await createTimelineItem({
+                title, startDate, endDate,
+                hours: hours === null || hours === '' ? null : Number(hours),
+                placement: { priorityGroup, parentId },
+            });
+            this.newItem = null;
+            await this._refetchAfterPatch();
+            // New items start in Backlog, which the "Active" filter hides.
+            this._mountHandle?.dispatch({ type: 'SET_FILTER', id: 'all' });
+            this._succeed('Work item added', `"${title}" is on the timeline, in Backlog.`);
+        } catch (error) {
+            this.newItemError = this._reason(error);
+        } finally {
+            this.isCreating = false;
+        }
     }
 
     /**
@@ -1560,16 +1487,12 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // Snapshot for revert-on-failure.
             const previousDeps = this._dependencies;
             this._dependencies = (previousDeps || []).filter(d => d.id !== depId);
-            if (this._mountHandle && typeof this._mountHandle.setData === 'function') {
-                this._mountHandle.setData(this._tasks, this._dependencies);
-            }
+            this._pushToNg();
             deleteWorkItemDependency({ depId })
                 .catch((err) => {
                     // Revert local state if Apex rejected.
                     this._dependencies = previousDeps;
-                    if (this._mountHandle && typeof this._mountHandle.setData === 'function') {
-                        this._mountHandle.setData(this._tasks, this._dependencies);
-                    }
+                    this._pushToNg();
                     this._showError('Could not delete dependency', err);
                 });
         }
@@ -1578,18 +1501,33 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
 
     _navigateRecord(taskId, actionName = 'view') {
         if (!taskId) return;
-        if (actionName === 'view') {
-            // Same-tab navigation via NavigationMixin.
-            this[NavigationMixin.Navigate]({
-                type: 'standard__recordPage',
-                attributes: { recordId: taskId, objectApiName: `${this._vfPrefix()}WorkItem__c`, actionName: 'view' },
-            });
-        } else {
-            this[NavigationMixin.Navigate]({
-                type: 'standard__recordPage',
-                attributes: { recordId: taskId, objectApiName: `${this._vfPrefix()}WorkItem__c`, actionName },
-            });
+        // Outside the Lightning app nothing answers NavigationMixin, and leaving
+        // the page would throw away changes that are still staged.
+        if (!this._isInLightning || this._pendingEdits().length > 0) {
+            window.open(this._recordUrl(taskId, actionName), '_blank');
+            return;
         }
+        this[NavigationMixin.Navigate]({
+            type: 'standard__recordPage',
+            attributes: { recordId: taskId, objectApiName: `${this._vfPrefix()}WorkItem__c`, actionName },
+        });
+    }
+
+    get _isInLightning() {
+        return window.location.pathname.indexOf('/lightning/') === 0;
+    }
+
+    _recordUrl(taskId, actionName = 'view') {
+        return this._lightningUrl(`/lightning/r/${this._vfPrefix()}WorkItem__c/${taskId}/${actionName}`);
+    }
+
+    // A Visualforce host has no /lightning path, so go to the org's Lightning
+    // host: drop the namespace (the last "--" part) and swap the domain.
+    _lightningUrl(path) {
+        const { hostname, protocol } = window.location;
+        if (hostname.indexOf('.vf.force.com') === -1) return path;
+        const host = hostname.replace(/--[^.-]+\./, '.').replace('.vf.force.com', '.lightning.force.com');
+        return `${protocol}//${host}${path}`;
     }
 
     _setStageThenRefetch(taskId, newStage) {
@@ -1644,7 +1582,8 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
                 : 0;
             return {
                 id: r.id,
-                title: r.title || r.name,
+                title: (r.hasGuessedDates ? GUESS_MARK : '') + (r.title || r.name),
+                Title: r.title || '',
                 priorityGroup: r.priorityGroup || 'follow-on',
                 stage: r.stage || '',
                 priority: r.priority || 'Medium',
@@ -1733,26 +1672,16 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
 
     async _refetchAfterPatch() {
         try {
-            const data = await getProFormaTimelineData({ showCompleted: false });
-            this._tasks = data || [];
-            const mapped = this._mapTasksForNg(this._tasks);
+            this._tasks = (await getProFormaTimelineData({ showCompleted: false })) || [];
             // Re-filter deps against the refreshed task set so arrows whose
             // endpoints just dropped out of view (completed, date-cleared)
             // don't throw in DependencyRenderer. Map returns a new array
             // reference, which NG relies on for layoutMap invalidation.
-            const deps = this._mapDependenciesForNg(this._dependencies || []);
-            this._dependencies = deps;
-            if (this._mountHandle && typeof this._mountHandle.setData === 'function') {
-                this._mountHandle.setData(mapped, deps);
-            } else if (this._mountHandle && typeof this._mountHandle.setTasks === 'function') {
-                this._mountHandle.setTasks(mapped);
-            } else {
-                // eslint-disable-next-line no-console
-                console.warn('[DH refetch] NG handle missing setData/setTasks — visual state will not refresh');
-            }
+            this._dependencies = this._mapDependenciesForNg(this._dependencies || []);
+            this._pushToNg();
+            this._mountOrSayEmpty();
         } catch (error) {
-            // eslint-disable-next-line no-console
-            console.warn('[DeliveryTimeline] post-save re-fetch failed (non-critical):', error);
+            this._showError('The timeline could not be refreshed. What you see may be out of date', error);
         }
     }
 
@@ -1789,26 +1718,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
     }
 
     _handleExitFullscreen() {
-        // The VF page may be rendered:
-        //   (a) standalone at /apex/DeliveryGanttStandalone on the VF
-        //       subdomain (host ends .vf.force.com) — window.top === window
-        //   (b) inside a LEX Lightning Out iframe — window.top is LEX
-        // Case (a): relative /lightning/n/... resolves against the VF
-        // domain which has no /lightning path. Must navigate to absolute
-        // LEX URL. Case (b): window.top.location.href breaks out to LEX.
-        const prefix = this._vfPrefix();
-        const path = `/lightning/n/${prefix}${EMBEDDED_TAB_API_NAME}`;
-        const host = window.location.hostname || '';
-        // VF host shape: "<instance>--<ns>.scratch.vf.force.com" or
-        // "<instance>.<mydomain>.vf.force.com". LEX host drops the --<ns>
-        // segment (or the plain vf. segment) and uses .lightning.force.com.
-        let lexHost = host.replace('.vf.force.com', '.lightning.force.com');
-        const nsPrefixMatch = lexHost.match(/^(.*?)--[^.]+\.(.*)$/);
-        if (nsPrefixMatch) {
-            lexHost = `${nsPrefixMatch[1]}.${nsPrefixMatch[2]}`;
-        }
-        const isVfHost = host.indexOf('.vf.force.com') !== -1;
-        const url = isVfHost ? `${window.location.protocol}//${lexHost}${path}` : path;
+        const url = this._lightningUrl(`/lightning/n/${this._vfPrefix()}${EMBEDDED_TAB_API_NAME}`);
         try {
             if (window.top && window.top !== window) {
                 window.top.location.href = url;
@@ -1819,13 +1729,27 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         window.location.href = url;
     }
 
+    // Stays on screen until closed. Toasts vanish, and the full-screen pages have none.
     _showError(prefix, error) {
-        const msg = (error && error.body && error.body.message) || (error && error.message) || 'Unknown error';
         // eslint-disable-next-line no-console
         console.error('[deliveryProFormaTimeline]', prefix, error);
-        this.dispatchEvent(new ShowToastEvent({
-            title: prefix, message: msg, variant: 'error',
-        }));
+        this.notice = { title: prefix, lines: [this._reason(error)] };
+    }
+
+    _reason(error) {
+        return (error && error.body && error.body.message) || (error && error.message) || 'Unknown error';
+    }
+
+    _succeed(title, message) {
+        if (this._isInLightning) {
+            this.dispatchEvent(new ShowToastEvent({ title, message, variant: 'success' }));
+        } else {
+            this.notice = { title, lines: [message] };
+        }
+    }
+
+    handleNoticeClose() {
+        this.notice = null;
     }
 
     // ------------------------------------------------------------------
@@ -1874,7 +1798,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             '  __cnEdit.reset()          -> no-op (reload page to refetch)',
             '',
             'Each mutation calls _handlePatch which POSTs directly to Apex',
-            '(updateWorkItemDates / SortOrder / PriorityGroup / Parent).',
+            '(commitGanttPatches / SortOrder / PriorityGroup / Parent).',
             ''
         ].join('\n');
 

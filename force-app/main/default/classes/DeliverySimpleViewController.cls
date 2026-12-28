@@ -17,7 +17,7 @@ public with sharing class DeliverySimpleViewController {
 
     /** Workspace tabs the loop doesn't use. Settings is never hidden: the switch is there. */
     private static final Set<String> EXTRA_TABS = new Set<String>{
-        'huddle', 'timeline', 'activity', 'guide', 'forecast', 'templates', 'analytics', 'velocity', 'workflows'
+        'huddle', 'activity', 'guide', 'forecast', 'templates', 'analytics', 'velocity', 'workflows'
     };
 
     /**

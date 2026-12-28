@@ -3,6 +3,10 @@
     <description>Grants visibility on both Pro Forma Timeline fullscreen tabs: Delivery_Gantt_Standalone (FlexiPage, has SF chrome) + Delivery_Gantt_Full_Bleed (VF + Lightning Out, no chrome).</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Delivery Hub — Gantt Fullscreen</label>
+    <pageAccesses>
+        <apexPage>DeliveryGanttStandalone</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
     <tabSettings>
         <tab>Delivery_Gantt_Standalone</tab>
         <visibility>Visible</visibility>

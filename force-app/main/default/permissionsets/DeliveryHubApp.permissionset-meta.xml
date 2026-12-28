@@ -1777,6 +1777,10 @@
         <apexPage>DeliveryDocumentView</apexPage>
         <enabled>true</enabled>
     </pageAccesses>
+    <pageAccesses>
+        <apexPage>DeliveryGanttStandalone</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
     <tabSettings>
         <tab>ActivityLog__c</tab>
         <visibility>Visible</visibility>
@@ -1795,6 +1799,14 @@
     </tabSettings>
     <tabSettings>
         <tab>Delivery_Cart</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Delivery_Gantt_Full_Bleed</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Delivery_Gantt_Standalone</tab>
         <visibility>Visible</visibility>
     </tabSettings>
     <tabSettings>
