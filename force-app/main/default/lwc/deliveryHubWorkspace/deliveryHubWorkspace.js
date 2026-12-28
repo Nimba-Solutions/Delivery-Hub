@@ -45,6 +45,7 @@ export default class DeliveryHubWorkspace extends LightningElement {
     isSimple = false;
     isPlanOpen = false;
     showChart = true;
+    plannedId = '';
     // tab value → isHidden. Empty until the wire returns → every tab shown by default.
     @track hiddenTabs = {};
     _userPicked = false;
@@ -69,9 +70,10 @@ export default class DeliveryHubWorkspace extends LightningElement {
         this.isPlanOpen = !this.isPlanOpen;
     }
 
-    // Take the timeline off the page for a moment, so it loads again with the new project on it.
-    async handlePlanCreated() {
+    // Take the timeline off the page for a moment, so it loads again, on the new project.
+    async handlePlanCreated(event) {
         this.showChart = false;
+        this.plannedId = event.detail;
         await Promise.resolve();
         this.showChart = true;
     }
