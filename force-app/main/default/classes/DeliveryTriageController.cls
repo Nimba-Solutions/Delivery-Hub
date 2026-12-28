@@ -470,7 +470,8 @@ public with sharing class DeliveryTriageController {
      *              ('Acknowledge_Hours') per request. Requests awaiting a
      *              decision (Offer Sent), declined (Inactive) or over budget
      *              (Budget Hold) are refused per row, and so is a request with no
-     *              unapproved hours on it. Already-approved requests
+     *              unapproved hours on it. Only an admin can approve hours on a quote
+     *              that was never sent, because that accepts the quote. Already-approved requests
      *              are idempotent successes. Approver or admin only.
      * @param requestIds WorkRequest__c ids from the card.
      * @return BulkResultDTO; succeededIds / failure ids are REQUEST ids.
@@ -484,7 +485,7 @@ public with sharing class DeliveryTriageController {
         BulkResultDTO result = new BulkResultDTO();
         Set<Id> requested = new Set<Id>(requestIds);
         Map<Id, WorkRequest__c> found = new Map<Id, WorkRequest__c>([
-            SELECT Id, StatusPk__c, WorkItemId__c, ApproverUserLookup__c
+            SELECT Id, StatusPk__c, WorkItemId__c, ApproverUserLookup__c, QuotedHoursNumber__c
             FROM WorkRequest__c
             WHERE Id IN :requested
             WITH SYSTEM_MODE
@@ -547,7 +548,12 @@ public with sharing class DeliveryTriageController {
         if (APPROVED_REQUEST_STATUSES.contains(req.StatusPk__c) || BLOCKED_REQUEST_STATUSES.containsKey(req.StatusPk__c)) {
             return BLOCKED_REQUEST_STATUSES.get(req.StatusPk__c);
         }
-        return withHours.contains(req.Id) ? null : 'There are no hours to approve on this request.';
+        if (!withHours.contains(req.Id)) {
+            return 'There are no hours to approve on this request.';
+        }
+        // Approving these hours would accept the whole quote, and nobody has sent it yet.
+        return req.QuotedHoursNumber__c > 0 && !DeliveryAccessService.isAdmin()
+            ? 'These hours are on a quote that has not been sent yet. Ask the person running the work to send it.' : null;
     }
 
     // The same hours the card shows: none while the flag is off.

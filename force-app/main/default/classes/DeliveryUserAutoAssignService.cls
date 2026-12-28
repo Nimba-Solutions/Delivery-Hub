@@ -151,12 +151,14 @@ public with sharing class DeliveryUserAutoAssignService {
         if (toInsert.isEmpty()) {
             return;
         }
-        try {
-            insert toInsert;
-        } catch (DmlException e) {
-            System.debug(LoggingLevel.WARN,
-                '[DeliveryUserAutoAssignService] PermissionSetAssignment insert failed: '
-                + e.getMessage());
+        // One by one: built-in users whose license can't hold the permission set must not
+        // cost everyone else their access.
+        for (Database.SaveResult saved : Database.insert(toInsert, false)) {
+            if (!saved.isSuccess()) {
+                System.debug(LoggingLevel.WARN,
+                    '[DeliveryUserAutoAssignService] PermissionSetAssignment insert failed: '
+                    + saved.getErrors()[0].getMessage());
+            }
         }
     }
 }
