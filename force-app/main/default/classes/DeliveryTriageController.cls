@@ -54,7 +54,11 @@ public with sharing class DeliveryTriageController {
     private static final String STAGE_DONE = 'Done';
     private static final String STAGE_CANCELLED = 'Cancelled';
 
-    /** Report DeveloperName backing the close-out tab's "open full report" link. */
+    /** Where a sent-back item goes, and the size of its reason field. */
+    private static final String STAGE_IN_DEVELOPMENT = 'In Development';
+    private static final Integer SEND_BACK_REASON_MAX = 255;
+
+    /** Report DeveloperName backing the close-out card's report link. */
     private static final String REPORT_CLOSE_OUT =
         'Deployed_To_Prod_Awaiting_Verification';
 
@@ -104,6 +108,8 @@ public with sharing class DeliveryTriageController {
         @AuraEnabled public String briefDescription;
         @AuraEnabled public Datetime createdDate;
         @AuraEnabled public String requestedByName;
+        /** Null when nobody has said which client this is for. */
+        @AuraEnabled public String clientName;
         @AuraEnabled public String currentStage;
     }
 
@@ -123,6 +129,7 @@ public with sharing class DeliveryTriageController {
         @AuraEnabled public String developerName;
         @AuraEnabled public Id developerId;
         @AuraEnabled public Decimal approvedHours;
+        @AuraEnabled public Decimal loggedHours;
     }
 
     /**
@@ -245,7 +252,8 @@ public with sharing class DeliveryTriageController {
         try {
             for (WorkItem__c wi : [
                 SELECT Id, Name, BriefDescriptionTxt__c, CreatedDate,
-                       StageNamePk__c, ExternalRequesterEmail__c, CreatedBy.Name
+                       StageNamePk__c, ExternalRequesterEmail__c, CreatedBy.Name,
+                       ClientNetworkEntityLookup__r.Name
                 FROM WorkItem__c
                 WHERE ActivatedDateTime__c = NULL
                   AND ArchivedDateTime__c = NULL
@@ -260,6 +268,7 @@ public with sharing class DeliveryTriageController {
                 dto.briefDescription = wi.BriefDescriptionTxt__c;
                 dto.createdDate = wi.CreatedDate;
                 dto.currentStage = wi.StageNamePk__c;
+                dto.clientName = wi.ClientNetworkEntityLookup__r?.Name;
                 // Prefer the external requester (email-to-case intake) when
                 // present; otherwise fall back to who created the record.
                 dto.requestedByName = String.isNotBlank(wi.ExternalRequesterEmail__c)
@@ -295,7 +304,7 @@ public with sharing class DeliveryTriageController {
         }
         for (WorkItem__c wi : [
             SELECT Id, Name, BriefDescriptionTxt__c, StageNamePk__c,
-                   StageEnteredDateTime__c, ClientPreApprovedHoursNumber__c,
+                   StageEnteredDateTime__c, ClientPreApprovedHoursNumber__c, TotalLoggedHoursSum__c,
                    DeveloperLookup__c, DeveloperLookup__r.Name
             FROM WorkItem__c
             WHERE StageNamePk__c IN :inFlight
@@ -314,6 +323,7 @@ public with sharing class DeliveryTriageController {
             dto.developerId = wi.DeveloperLookup__c;
             dto.developerName = wi.DeveloperLookup__r?.Name;
             dto.approvedHours = wi.ClientPreApprovedHoursNumber__c;
+            dto.loggedHours = wi.TotalLoggedHoursSum__c;
             byStage.get(wi.StageNamePk__c).add(dto);
         }
         List<InFlightItemDTO> rows = new List<InFlightItemDTO>();
@@ -504,8 +514,14 @@ public with sharing class DeliveryTriageController {
         if (toUpdate.isEmpty()) {
             return;
         }
-        Database.SaveResult[] saveResults =
-            Database.update(toUpdate, false, AccessLevel.SYSTEM_MODE);
+        // The caller was checked in acknowledgeUnapprovedHours.
+        DeliveryTriggerControl.approvalServiceContext = true;
+        Database.SaveResult[] saveResults;
+        try {
+            saveResults = Database.update(toUpdate, false, AccessLevel.SYSTEM_MODE);
+        } finally {
+            DeliveryTriggerControl.approvalServiceContext = false;
+        }
         List<ActivityLog__c> audit = new List<ActivityLog__c>();
         for (Integer i = 0; i < saveResults.size(); i++) {
             Id reqId = toUpdate[i].Id;
@@ -554,6 +570,57 @@ public with sharing class DeliveryTriageController {
     @AuraEnabled
     public static BulkResultDTO markDone(List<Id> workItemIds) {
         return applyStageUpdate(workItemIds, STAGE_DONE, null, false);
+    }
+
+    /**
+     * @description "Not right, send it back": a shipped item returns to work
+     *              and to the person who built it, with the reason on top of the
+     *              item until it ships again.
+     * @param workItemId A deployed item.
+     * @param reason What isn't right. Required.
+     * @return The stage it went to.
+     */
+    @AuraEnabled
+    public static String sendBack(Id workItemId, String reason) {
+        if (String.isBlank(reason)) {
+            throw refusal('Say what is not right, so it can be fixed. Nothing was changed.');
+        }
+        if (reason.trim().length() > SEND_BACK_REASON_MAX) {
+            throw refusal('The reason can hold ' + SEND_BACK_REASON_MAX + ' characters. Nothing was changed.');
+        }
+        List<WorkItem__c> found = [
+            SELECT StageNamePk__c, BuiltByLookup__c FROM WorkItem__c
+            WHERE Id = :workItemId AND StageNamePk__c = :STAGE_DEPLOYED_TO_PROD
+            WITH SYSTEM_MODE FOR UPDATE
+        ];
+        if (found.isEmpty()) {
+            throw refusal('This item is no longer waiting to be closed out. Nothing was changed.');
+        }
+        WorkItem__c wi = new WorkItem__c(
+            Id = workItemId,
+            StageNamePk__c = STAGE_IN_DEVELOPMENT,
+            DeveloperLookup__c = found[0].BuiltByLookup__c,
+            SentBackReasonTxt__c = reason.trim(),
+            SentBackByTxt__c = UserInfo.getName(),
+            SentBackDateTime__c = Datetime.now()
+        );
+        Database.SaveResult saved = Database.update(wi, false, AccessLevel.SYSTEM_MODE);
+        if (!saved.isSuccess()) {
+            // An unfinished blocker stops a start, so it waits in front of development instead.
+            wi.StageNamePk__c = DeliveryWorkApprovalService.STAGE_READY_FOR_DEVELOPMENT;
+            saved = Database.update(wi, false, AccessLevel.SYSTEM_MODE);
+        }
+        if (!saved.isSuccess()) {
+            throw refusal('It could not be sent back: ' + firstError(saved));
+        }
+        DeliveryWorkApprovalService.writeAuditRow(workItemId, 'Sent_Back', null, reason.trim());
+        return wi.StageNamePk__c;
+    }
+
+    private static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
     }
 
     /**

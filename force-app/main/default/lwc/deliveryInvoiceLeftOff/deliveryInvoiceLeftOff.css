@@ -1,0 +1,19 @@
+:host { display: block; margin-bottom: 1rem; }
+p { margin: 0.25rem 0; overflow-wrap: anywhere; }
+.hint { padding: 0 1.5rem 0.75rem; color: #4b5563; }
+.result { margin: 0 1.5rem 0.75rem; padding: 0.5rem 0.75rem; background: #eef4ff; border-radius: 0.375rem; }
+.list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #e5e7eb; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.875rem 1.5rem; border-bottom: 1px solid #f3f4f6; }
+.info { flex: 1 1 16rem; min-width: 0; color: #1f2937; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.basis { font-size: 0.75rem; color: #4b5563; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.form { flex: 1 1 100%; display: grid; gap: 0.5rem; max-width: 32rem; }
+.foot { padding: 0.875rem 1.5rem; }
+.error { color: #991b1b; }
+:host > .error, .error[role="alert"] { margin: 0.5rem 0; }
+.box { border: 1px solid #c9c9c9; border-radius: 0.375rem; margin: 0 0 1rem; padding: 0.75rem 1rem; background: #fff; }
+.head { font-weight: 600; font-size: 1rem; margin: 0; }
+.list { border-top: 0; }
+.row { padding: 0.375rem 0; border-bottom: 0; }
+@media print { :host { display: none; } }

@@ -192,7 +192,8 @@ public with sharing class DeliveryWorkLogTriggerHandler {
         List<WorkLog__c> newlyApproved = new List<WorkLog__c>();
         for (WorkLog__c wl : newLogs) {
             WorkLog__c old = oldMap.get(wl.Id);
-            if (wl.StatusPk__c == 'Approved' && old.StatusPk__c != 'Approved') {
+            // A log with no mark was sent when it was logged, so marking it approved must not send it again.
+            if (wl.StatusPk__c == 'Approved' && old.StatusPk__c != null && old.StatusPk__c != 'Approved') {
                 newlyApproved.add(wl);
             }
         }
@@ -237,34 +238,42 @@ public with sharing class DeliveryWorkLogTriggerHandler {
     private static void enforceLockout(
         List<WorkLog__c> logs, DeliveryHubSettings__c settings, Map<Id, Date> priorDates
     ) {
-        if (settings.InvoiceHourLockoutDayNumber__c == null) {
-            return;
+        for (WorkLog__c wl : logs) {
+            Date priorDate = priorDates == null ? null : priorDates.get(wl.Id);
+            String locked = lockedReason(wl.WorkDateDate__c, settings);
+            if (locked == null) {
+                locked = lockedReason(priorDate, settings);
+            }
+            if (locked != null) {
+                wl.addError(locked);
+            }
+        }
+    }
+
+    /**
+     * @description Why hours on this day can no longer be added or changed.
+     * @param workDate The day the work was done (null = never locked).
+     * @param settings Org-default settings.
+     * @return Plain-words reason, or null when the day is open.
+     */
+    public static String lockedReason(Date workDate, DeliveryHubSettings__c settings) {
+        if (workDate == null || settings == null || settings.InvoiceHourLockoutDayNumber__c == null) {
+            return null;
         }
         Integer lockoutDay = (Integer) settings.InvoiceHourLockoutDayNumber__c;
         Integer lockoutHour = settings.InvoiceHourLockoutTimeNumber__c != null
             ? (Integer) settings.InvoiceHourLockoutTimeNumber__c : 22; // default 5pm EST
-
         Datetime now = Datetime.now();
         Integer todayDay = now.dayGmt();
-        Integer todayHour = now.hourGmt();
-        Boolean pastLockout = todayDay > lockoutDay || (todayDay == lockoutDay && todayHour >= lockoutHour);
-
-        if (!pastLockout) {
-            return;
-        }
-
-        // After lockout: block work logs for the prior month
+        Boolean pastLockout = todayDay > lockoutDay || (todayDay == lockoutDay && now.hourGmt() >= lockoutHour);
+        // After lockout: the prior month and everything before it is closed.
         Date priorMonthEnd = Date.today().toStartOfMonth().addDays(-1);
-        for (WorkLog__c wl : logs) {
-            Date priorDate = priorDates == null ? null : priorDates.get(wl.Id);
-            Boolean inLockedMonth = (wl.WorkDateDate__c != null && wl.WorkDateDate__c <= priorMonthEnd)
-                || (priorDate != null && priorDate <= priorMonthEnd);
-            if (inLockedMonth) {
-                wl.addError('Hours for ' + priorMonthEnd.month() + '/' + priorMonthEnd.year()
-                    + ' are locked. Entries must be submitted by day '
-                    + lockoutDay + ' at ' + lockoutHour + ':00 UTC.');
-            }
+        if (!pastLockout || workDate > priorMonthEnd) {
+            return null;
         }
+        return 'Hours for ' + priorMonthEnd.month() + '/' + priorMonthEnd.year()
+            + ' are locked. Entries must be submitted by day '
+            + lockoutDay + ' at ' + lockoutHour + ':00 UTC.';
     }
 
     // ── Shared sync item creation ──────────────────────────────────────

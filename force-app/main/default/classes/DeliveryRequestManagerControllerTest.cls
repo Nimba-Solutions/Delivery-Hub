@@ -13,6 +13,8 @@ private class DeliveryRequestManagerControllerTest {
     @IsTest
     static void testController() {
         System.runAs(testUser) {
+            insert new DeliveryHubSettings__c(SetupOwnerId = UserInfo.getOrganizationId(),
+                ApproverUserIdTxt__c = UserInfo.getUserId());
             // Setup mock data
             WorkItem__c t = new WorkItem__c(BriefDescriptionTxt__c='Test Work Item', StageNamePk__c='Backlog');
             insert t;
@@ -35,5 +37,27 @@ private class DeliveryRequestManagerControllerTest {
             System.assertEquals('Offer Sent', updatedReq.StatusPk__c, 'Request status should be Offer Sent');
             System.assert(msg.contains('Status:'), 'Should return status message');
         }
+    }
+
+    /**
+     * @description With nobody set to approve, the offer is refused and the
+     *              request stays a draft.
+     */
+    @IsTest
+    static void testSendNeedsAnApprover() {
+        WorkItem__c t = new WorkItem__c(BriefDescriptionTxt__c = 'No approver', StageNamePk__c = 'Backlog');
+        insert t;
+        WorkRequest__c r = new WorkRequest__c(WorkItemId__c = t.Id, StatusPk__c = 'Draft');
+        insert r;
+        Boolean refused = false;
+        Test.startTest();
+        try {
+            DeliveryRequestManagerController.sendRequestToVendor(r.Id);
+        } catch (AuraHandledException e) {
+            refused = true;
+        }
+        Test.stopTest();
+        System.assert(refused, 'refused');
+        System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :r.Id].StatusPk__c, 'not sent');
     }
 }

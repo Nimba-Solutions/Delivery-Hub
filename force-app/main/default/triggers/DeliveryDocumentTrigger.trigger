@@ -4,7 +4,7 @@
  * @description  Trigger for DeliveryDocument__c. Delegates all logic to DeliveryDocumentTriggerHandler.
  * @author Cloud Nimbus LLC
  */
-trigger DeliveryDocumentTrigger on DeliveryDocument__c (after insert, after update, before delete) { //NOPMD - AvoidLogicInTrigger: trivial guards + handler delegation only
+trigger DeliveryDocumentTrigger on DeliveryDocument__c (after insert, after update, before delete, after delete) { //NOPMD - AvoidLogicInTrigger: trivial guards + handler delegation only
     if (Trigger.isAfter && Trigger.isInsert) {
         DeliveryDocumentTriggerHandler.onAfterInsert(Trigger.new);
     }
@@ -13,5 +13,8 @@ trigger DeliveryDocumentTrigger on DeliveryDocument__c (after insert, after upda
     }
     if (Trigger.isBefore && Trigger.isDelete) {
         DeliveryDocumentTriggerHandler.onBeforeDelete(Trigger.old);
+    }
+    if (Trigger.isAfter && Trigger.isDelete) {
+        DeliveryDocumentTriggerHandler.onAfterDelete(Trigger.old);
     }
 }

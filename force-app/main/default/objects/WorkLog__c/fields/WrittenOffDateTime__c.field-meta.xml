@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WrittenOffDateTime__c</fullName>
+    <description>When these hours were written off. They are never billed.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set from the Owed later card.</inlineHelpText>
+    <label>Written Off</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

@@ -1,0 +1,27 @@
+<template>
+    <template lwc:if={isShown}>
+        <section class="box" aria-label="Not on this invoice">
+            <p class="head">{heading}</p>
+            <p class="basis">Only you see this. It is not on the PDF or the client's link.</p>
+            <template lwc:if={hasRows}>
+                <ul class="list">
+                    <template for:each={viewRows} for:item="row">
+                        <li key={row.key} class="row">
+                            <span class="info"><strong>{row.what}</strong> {row.reason}</span>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <template lwc:if={hasNotes}>
+                <p class="title">On the invoice, but easy to miss</p>
+                <ul class="list">
+                    <template for:each={viewNotes} for:item="row">
+                        <li key={row.key} class="row">
+                            <span class="info"><strong>{row.what}</strong> {row.reason}</span>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+        </section>
+    </template>
+</template>

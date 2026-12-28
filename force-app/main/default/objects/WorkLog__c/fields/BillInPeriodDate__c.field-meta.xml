@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>BillInPeriodDate__c</fullName>
+    <description>The day these hours count for on an invoice, when that is not the day the work was done. The work date never changes.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set when put-off hours are billed.</inlineHelpText>
+    <label>Bill In Period</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SuggestedHoursNumber__c</fullName>
+    <description>The hours as first suggested, before anyone changed them. Lets the sender tell a change in the work from a change made by the reader.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set by whatever sends the list.</inlineHelpText>
+    <label>First Suggested</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

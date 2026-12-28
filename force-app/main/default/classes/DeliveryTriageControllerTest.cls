@@ -428,4 +428,71 @@ private class DeliveryTriageControllerTest {
         System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :reqs[0].Id].StatusPk__c,
             'nothing changed');
     }
+
+    // ── Not right, send it back ─────────────────────────────────────────
+
+    private static WorkItem__c shipped() {
+        WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
+            'StageNamePk__c' => 'Deploying', 'DeveloperLookup__c' => UserInfo.getUserId() });
+        update new WorkItem__c(Id = wi.Id, StageNamePk__c = 'Deployed to Prod');
+        return wi;
+    }
+
+    private static Boolean sendBackRefused(Id itemId, String reason) {
+        try {
+            DeliveryTriageController.sendBack(itemId, reason);
+            return false;
+        } catch (AuraHandledException e) {
+            return true;
+        }
+    }
+
+    private static WorkItem__c reload(Id itemId) {
+        return [SELECT StageNamePk__c, DeveloperLookup__c, SentBackReasonTxt__c, SentBackByTxt__c, SentBackDateTime__c
+                FROM WorkItem__c WHERE Id = :itemId];
+    }
+
+    /**
+     * @description Sent back: out of Close Outs, in development, with whoever
+     *              built it, and the reason on the item. Shipping it again
+     *              clears the reason.
+     */
+    @IsTest
+    static void testSendBackAndShipAgain() {
+        WorkItem__c wi = shipped();
+        update new WorkItem__c(Id = wi.Id, DeveloperLookup__c = null); // as if handed to someone else to verify
+        Test.startTest();
+        DeliveryTriageController.sendBack(wi.Id, ' The date can be in the past ');
+        WorkItem__c back = reload(wi.Id);
+        Integer waiting = DeliveryTriageController.getCloseOutItems().size();
+        Boolean secondTime = sendBackRefused(wi.Id, 'again');
+        update new WorkItem__c(Id = wi.Id, StageNamePk__c = 'Deployed to Prod');
+        Test.stopTest();
+        System.assertEquals('In Development', back.StageNamePk__c, 'back to work');
+        System.assertEquals(UserInfo.getUserId(), back.DeveloperLookup__c, 'with the person who built it');
+        System.assertEquals('The date can be in the past', back.SentBackReasonTxt__c, 'reason kept');
+        System.assertEquals(UserInfo.getName(), back.SentBackByTxt__c, 'and who');
+        System.assertEquals(0, waiting, 'gone from Close Outs');
+        System.assert(secondTime, 'only a shipped item can be sent back');
+        System.assertEquals(null, reload(wi.Id).SentBackReasonTxt__c, 'cleared when it ships again');
+    }
+
+    /**
+     * @description No reason, or one that is too long: refused, nothing moves.
+     *              With an unfinished blocker it waits in front of development.
+     */
+    @IsTest
+    static void testSendBackNeedsAReason() {
+        WorkItem__c wi = shipped();
+        WorkItem__c blocker = TestDataFactory.createWorkItem(new Map<String, Object>{ 'StageNamePk__c' => 'Ready for Development' });
+        insert new WorkItemDependency__c(BlockingWorkItemLookup__c = blocker.Id, BlockedWorkItemLookup__c = wi.Id, TypePk__c = 'Blocks');
+        Test.startTest();
+        System.assert(sendBackRefused(wi.Id, null), 'no reason');
+        System.assert(sendBackRefused(wi.Id, '  '), 'blank reason');
+        System.assert(sendBackRefused(wi.Id, 'x'.repeat(256)), 'too long');
+        System.assertEquals('Deployed to Prod', reload(wi.Id).StageNamePk__c, 'nothing moved');
+        DeliveryTriageController.sendBack(wi.Id, 'Not right');
+        Test.stopTest();
+        System.assertEquals('Ready for Development', reload(wi.Id).StageNamePk__c, 'waits for its blocker');
+    }
 }

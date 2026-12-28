@@ -6,8 +6,10 @@
  *              DeliveryDocEmailService, and DeliveryDocApprovalService.
  * @author Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.AvoidGlobalModifier')
+@SuppressWarnings('PMD.AvoidGlobalModifier, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 global with sharing class DeliveryDocumentController {
+
+    private static final Set<String> UNSENT = new Set<String>{ 'Draft', 'Ready' };
 
     // ═══════════════════════════════════════════════════════════
     //  GENERATION
@@ -58,6 +60,17 @@ global with sharing class DeliveryDocumentController {
      */
     @AuraEnabled(cacheable=true)
     global static Map<String, Object> getDocumentById(Id documentId) {
+        return DeliveryDocQueryService.getDocumentById(documentId);
+    }
+
+    /**
+     * @description A document as it is right now. getDocumentById is cached in
+     *              the browser, so it can show an old balance after a payment.
+     * @param documentId DeliveryDocument__c record Id.
+     * @return The same map as getDocumentById.
+     */
+    @AuraEnabled
+    public static Map<String, Object> getDocumentNow(Id documentId) {
         return DeliveryDocQueryService.getDocumentById(documentId);
     }
 
@@ -126,6 +139,7 @@ global with sharing class DeliveryDocumentController {
      */
     @AuraEnabled
     global static void updateDocumentStatus(Id documentId, String newStatus) {
+        newStatus = newStatus == null ? null : newStatus.trim();
         DeliveryDocument__c doc = [
             SELECT Id, StatusPk__c, SentDateTime__c, DueDateDate__c, TermsTxt__c,
                    TemplatePk__c, NetworkEntityId__r.Name
@@ -134,6 +148,12 @@ global with sharing class DeliveryDocumentController {
             WITH SYSTEM_MODE
             LIMIT 1
         ];
+        // Everyone else may move a document forward. Anything that changes what is owed takes an admin.
+        Boolean isForward = (UNSENT.contains(doc.StatusPk__c) && (newStatus == 'Ready' || newStatus == 'Sent'))
+            || (doc.StatusPk__c == 'Sent' && newStatus == 'Viewed');
+        if (!isForward) {
+            DeliveryAccessService.requireAdmin('change this document to ' + newStatus);
+        }
 
         doc.StatusPk__c = newStatus;
 
@@ -182,6 +202,8 @@ global with sharing class DeliveryDocumentController {
      */
     @AuraEnabled
     global static void recordPayment(Id documentId, Decimal amount, Date paymentDate, String note) {
+        // Reachable by anyone who can open the app, so the role is checked here.
+        DeliveryAccessService.requireAdmin('record payments');
         DeliveryDocPaymentService.recordPayment(documentId, amount, paymentDate, note);
     }
 

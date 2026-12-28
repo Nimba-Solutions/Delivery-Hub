@@ -95,6 +95,8 @@ global with sharing class DeliveryGhostController {
             // here would skip Intake entirely (the item would land straight on
             // the Board), which defeats the triage step.
             t.StatusPk__c = 'New';
+            // Blank when it isn't certain; Intake and the item then say so.
+            t.ClientNetworkEntityLookup__c = DeliveryClientMatchService.clientFor(UserInfo.getUserEmail());
 
             // Insert honoring the intake-first org setting, then ping live
             // subscribers so the new request pops into Intake — see

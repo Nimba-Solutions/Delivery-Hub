@@ -65,12 +65,24 @@ global with sharing class DeliveryWorkItemQuotesController {
      */
     @AuraEnabled
     global static void acceptQuote(Id requestId, Id workItemId) {
+        DeliveryAccessService.requireApproverOrAdmin('accept a quote');
         List<WorkRequest__c> allRequests = [
             SELECT Id, StatusPk__c
             FROM WorkRequest__c
             WHERE WorkItemId__c = :workItemId
             WITH SYSTEM_MODE
         ];
+        Boolean isOffer = false;
+        for (WorkRequest__c req : allRequests) {
+            isOffer = isOffer || (req.Id == requestId
+                && req.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT);
+        }
+        // An offer waiting for approval is answered the same way as in the approval list:
+        // same checks, hours and stage. Work approved earlier is not stood down by it.
+        if (isOffer) {
+            DeliveryWorkApprovalService.approve(requestId, null, null);
+            return;
+        }
         List<WorkRequest__c> toUpdate = new List<WorkRequest__c>();
         for (WorkRequest__c req : allRequests) {
             String newStatus = req.Id == requestId ? 'Accepted' : 'Inactive';
@@ -80,7 +92,12 @@ global with sharing class DeliveryWorkItemQuotesController {
         }
         if (!toUpdate.isEmpty()) {
             // FIX: SYSTEM_MODE to prevent packaging test failures on namespaced fields
-            Database.update(toUpdate, AccessLevel.SYSTEM_MODE);
+            DeliveryTriggerControl.approvalServiceContext = true;
+            try {
+                Database.update(toUpdate, AccessLevel.SYSTEM_MODE);
+            } finally {
+                DeliveryTriggerControl.approvalServiceContext = false;
+            }
         }
     }
 }

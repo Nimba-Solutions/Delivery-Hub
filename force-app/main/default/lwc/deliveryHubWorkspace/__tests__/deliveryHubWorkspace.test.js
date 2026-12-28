@@ -42,6 +42,7 @@ import DeliveryHubWorkspace from 'c/deliveryHubWorkspace';
 // eslint-disable-next-line import/first
 import isAdminUser from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHubDashboardController.isAdminUser';
 // eslint-disable-next-line import/first
+import canSeeBilling from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHoursDraftController.canSeeBilling';
 import getHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.getHiddenWorkspaceTabs';
 
 function flushPromises() {
@@ -80,6 +81,20 @@ describe('c-delivery-hub-workspace', () => {
         expect(values).toContain('board');
         expect(values).toContain('forecast');
         expect(values.length).toBe(11); // buyer → no admin tabs
+    });
+
+    it('shows Billing only to someone the server says runs the work', async () => {
+        const element = createComponent();
+        isAdminUser.emit(false);
+        getHiddenWorkspaceTabs.emit({});
+        await flushPromises();
+        expect(tabValues(element)).not.toContain('billing');
+        canSeeBilling.emit(true);
+        await flushPromises();
+        expect(tabValues(element)).toContain('billing');
+        canSeeBilling.error();
+        await flushPromises();
+        expect(tabValues(element)).not.toContain('billing');
     });
 
     it('hides a tab when its visibility setting is set', async () => {

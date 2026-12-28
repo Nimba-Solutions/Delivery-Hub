@@ -75,6 +75,9 @@ export default class DeliveryIntakeQueue extends NavigationMixin(LightningElemen
     isLoading = true;
     isSaving = false;
 
+    // Open drafts shown by the child; the card is not "empty" while there are any.
+    draftCount = 0;
+
     // Developer chosen in the inline picker (null = route unassigned).
     developerId = null;
 
@@ -137,6 +140,7 @@ export default class DeliveryIntakeQueue extends NavigationMixin(LightningElemen
             stageDisplay: dto.currentStage || "",
             requestedByDisplay: dto.requestedByName || "",
             hasRequestedBy: Boolean(dto.requestedByName),
+            clientName: dto.clientName || "",
             isSelected: this.selectedIds.includes(dto.workItemId)
         }));
     }
@@ -148,7 +152,7 @@ export default class DeliveryIntakeQueue extends NavigationMixin(LightningElemen
     }
 
     get isEmpty() {
-        return !this.isLoading && !this.errorMessage && this.itemsRaw.length === 0;
+        return !this.isLoading && !this.errorMessage && this.itemsRaw.length === 0 && this.draftCount === 0;
     }
 
     get hasError() {
@@ -177,6 +181,10 @@ export default class DeliveryIntakeQueue extends NavigationMixin(LightningElemen
 
     get isAllSelected() {
         return this.itemsRaw.length > 0 && this.selectedCount === this.itemsRaw.length;
+    }
+
+    handleDraftCount(event) {
+        this.draftCount = event.detail;
     }
 
     // ── Navigation ───────────────────────────────────────────────
@@ -290,6 +298,10 @@ export default class DeliveryIntakeQueue extends NavigationMixin(LightningElemen
     }
 
     handleRefresh() {
+        const drafts = this.template.querySelector("c-delivery-draft-items");
+        if (drafts && drafts.refresh) {
+            drafts.refresh();
+        }
         if (this.wiredResult) {
             refreshApex(this.wiredResult);
         }

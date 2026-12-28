@@ -2,8 +2,9 @@
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
  * @description  Service that automatically generates invoices and daily hour summaries
- *               for billing-enabled NetworkEntity__c records. Evaluates each entity's
- *               BillingFrequencyPk__c to determine when documents should be created.
+ *               for billing-enabled NetworkEntity__c records, for the last period
+ *               that ended in each one's BillingFrequencyPk__c. Making each one,
+ *               and remembering what failed, is DeliveryInvoiceAttemptService.
  *               Also marks overdue invoices past their due date.
  * @author Cloud Nimbus LLC
  */
@@ -11,65 +12,59 @@
 public with sharing class DeliveryInvoiceGenerationService {
 
     /**
-     * @description Main entry point called by the Queueable. Checks the feature toggle,
-     *              queries billing-enabled entities, evaluates frequency schedules,
-     *              and generates documents for entities with approved hours.
+     * @description Main entry point called by the Queueable. Works out which
+     *              invoices are due, adds the ones that failed before, and tries
+     *              each in its own transaction, so one failure can't stop or
+     *              undo another.
      */
     public static void generateScheduledDocuments() {
         DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
-
         if (!shouldRunToday(settings)) {
             return;
         }
+        DeliveryInvoiceAttemptService.plan(due(settings));
 
-        List<NetworkEntity__c> entities = [
-            SELECT Id, Name, BillingFrequencyPk__c
+        // Stamped so the next scheduler tick doesn't start a second run. What
+        // fails stays open as an InvoiceAttempt__c and is tried again tomorrow.
+        settings.LastInvoiceGenerationDate__c = Date.today();
+        upsert settings;
+
+        if (DeliveryInvoiceAttemptService.countOpen() > 0) {
+            Database.executeBatch(new DeliveryInvoiceAttemptBatch(), 1);
+        }
+    }
+
+    /**
+     * @description Every automatic invoice whose period has ended. A run that was
+     *              missed is caught up on the next one, but turning the feature
+     *              on never reaches back to periods that ended before that.
+     * @param settings The org defaults, with the date the feature was turned on.
+     * @return Unsaved attempts, one per client and period.
+     */
+    @TestVisible
+    private static List<InvoiceAttempt__c> due(DeliveryHubSettings__c settings) {
+        List<InvoiceAttempt__c> out = new List<InvoiceAttempt__c>();
+        for (NetworkEntity__c entity : [
+            SELECT Id, BillingFrequencyPk__c, EnableBillingDateTime__c
             FROM NetworkEntity__c
             WHERE EnableBillingDateTime__c != null
             AND StatusPk__c = 'Active'
             WITH SYSTEM_MODE
-        ];
-
-        if (entities.isEmpty()) {
-            return;
+        ]) {
+            String frequency = String.isNotBlank(entity.BillingFrequencyPk__c) ? entity.BillingFrequencyPk__c : 'Monthly';
+            Map<String, Date> period = lastPeriod(frequency, Date.today());
+            if (period.isEmpty() || period.get('periodEnd') < settings.EnableInvoiceGenerationDateTime__c.date().addDays(-1)
+                || period.get('periodEnd') < entity.EnableBillingDateTime__c.date().addDays(-1)) {
+                continue;
+            }
+            out.add(new InvoiceAttempt__c(
+                ClientLookup__c = entity.Id,
+                TemplateTxt__c = frequency == 'Daily' ? 'Daily_Hours_Summary' : 'Invoice',
+                PeriodStartDate__c = period.get('periodStart'),
+                PeriodEndDate__c = period.get('periodEnd')
+            ));
         }
-
-        for (NetworkEntity__c entity : entities) {
-            String frequency = String.isNotBlank(entity.BillingFrequencyPk__c)
-                ? entity.BillingFrequencyPk__c : 'Monthly';
-
-            if (frequency == 'On_Demand') {
-                continue;
-            }
-
-            if (!shouldGenerateForEntity(frequency)) {
-                continue;
-            }
-
-            Map<String, Date> period = getPeriodForFrequency(frequency);
-            Date periodStart = period.get('periodStart');
-            Date periodEnd = period.get('periodEnd');
-
-            if (!hasApprovedHoursInPeriod(entity.Id, periodStart, periodEnd)) {
-                continue;
-            }
-
-            String templateType = (frequency == 'Daily') ? 'Daily_Hours_Summary' : 'Invoice';
-
-            try {
-                DeliveryDocumentController.generateDocument(
-                    entity.Id, templateType, periodStart, periodEnd, null
-                );
-            } catch (Exception ex) {
-                // Continue processing other entities — log silently
-                String msg = ex.getMessage(); // satisfy PMD empty-catch rule
-                msg.length();
-            }
-        }
-
-        // Stamp today to prevent duplicate runs
-        settings.LastInvoiceGenerationDate__c = Date.today();
-        upsert settings;
+        return out;
     }
 
     /**
@@ -84,81 +79,31 @@ public with sharing class DeliveryInvoiceGenerationService {
     }
 
     /**
-     * @description Checks whether any approved work logs exist for the given entity
-     *              within the specified date range.
-     * @param entityId The NetworkEntity__c Id.
-     * @param periodStart First day of the period.
-     * @param periodEnd Last day of the period.
-     * @return true if at least one approved or unreviewed work log exists.
+     * @description The last period that has ended for a billing frequency.
+     * @param frequency The BillingFrequencyPk__c value.
+     * @param today The day to look back from.
+     * @return Map with 'periodStart' and 'periodEnd'; empty for On_Demand.
      */
     @TestVisible
-    private static Boolean hasApprovedHoursInPeriod(Id entityId, Date periodStart, Date periodEnd) {
-        Integer logCount = [
-            SELECT COUNT()
-            FROM WorkLog__c
-            WHERE WorkItemLookup__r.ClientNetworkEntityLookup__c = :entityId
-            AND WorkDateDate__c >= :periodStart
-            AND WorkDateDate__c <= :periodEnd
-            AND (StatusPk__c = 'Approved' OR StatusPk__c = null)
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        return logCount > 0;
-    }
-
-    /**
-     * @description Determines whether a document should be generated today based
-     *              on the billing frequency schedule.
-     * @param frequency The BillingFrequencyPk__c value.
-     * @return true if today is a generation day for this frequency.
-     */
-    @TestVisible
-    private static Boolean shouldGenerateForEntity(String frequency) {
+    private static Map<String, Date> lastPeriod(String frequency, Date today) {
+        Date nextStart;
+        Date start;
         if (frequency == 'Daily') {
-            return true;
-        }
-        if (frequency == 'Weekly') {
-            return Date.today().toStartOfWeek() == Date.today();
-        }
-        if (frequency == 'Monthly') {
-            return Date.today().day() == 1;
-        }
-        if (frequency == 'Quarterly') {
-            Integer month = Date.today().month();
-            return Date.today().day() == 1
-                && (month == 1 || month == 4 || month == 7 || month == 10);
-        }
-        return false;
-    }
-
-    /**
-     * @description Calculates the period start and end dates for a given frequency.
-     * @param frequency The BillingFrequencyPk__c value.
-     * @return Map with 'periodStart' and 'periodEnd' Date keys.
-     */
-    private static Map<String, Date> getPeriodForFrequency(String frequency) {
-        Map<String, Date> result = new Map<String, Date>();
-        Date today = Date.today();
-
-        if (frequency == 'Daily') {
-            result.put('periodStart', today.addDays(-1));
-            result.put('periodEnd', today.addDays(-1));
+            nextStart = today;
+            start = today.addDays(-1);
         } else if (frequency == 'Weekly') {
-            result.put('periodStart', today.addDays(-7));
-            result.put('periodEnd', today.addDays(-1));
+            nextStart = today.toStartOfWeek();
+            start = nextStart.addDays(-7);
         } else if (frequency == 'Monthly') {
-            Date firstOfLastMonth = today.addMonths(-1).toStartOfMonth();
-            Date lastOfLastMonth = firstOfLastMonth.addMonths(1).addDays(-1);
-            result.put('periodStart', firstOfLastMonth);
-            result.put('periodEnd', lastOfLastMonth);
+            nextStart = today.toStartOfMonth();
+            start = nextStart.addMonths(-1);
         } else if (frequency == 'Quarterly') {
-            Date firstOfLastQuarter = today.addMonths(-3).toStartOfMonth();
-            Date lastOfLastQuarter = firstOfLastQuarter.addMonths(3).addDays(-1);
-            result.put('periodStart', firstOfLastQuarter);
-            result.put('periodEnd', lastOfLastQuarter);
+            nextStart = Date.newInstance(today.year(), 3 * ((today.month() - 1) / 3) + 1, 1);
+            start = nextStart.addMonths(-3);
+        } else {
+            return new Map<String, Date>();
         }
-
-        return result;
+        return new Map<String, Date>{ 'periodStart' => start, 'periodEnd' => nextStart.addDays(-1) };
     }
 
     /**

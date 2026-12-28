@@ -1,0 +1,39 @@
+<template>
+    <section class="offer">
+        <h2 class="offer-title">Approval</h2>
+        <p class="offer-status">{statusText}</p>
+        <template lwc:if={overrun}>
+            <p class="offer-over"><strong>{overrun}</strong> It stays marked until more hours are approved.</p>
+        </template>
+        <template lwc:if={showForm}>
+            <div class="offer-form">
+                <lightning-input label="Hours to offer" value={hours} data-field="hours" onchange={handleHours}></lightning-input>
+                <lightning-combobox label="Who approves it" placeholder="Choose someone" value={approverId} options={approverOptions} onchange={handleApprover}></lightning-combobox>
+                <lightning-button variant="brand" label={sendLabel} disabled={isSaving} onclick={handleSend}></lightning-button>
+            </div>
+        </template>
+        <template lwc:if={extraDeclined}>
+            <p class="offer-status">{extraDeclined}</p>
+        </template>
+        <template lwc:if={canAsk}>
+            <template lwc:if={isAsking}>
+                <div class="offer-form">
+                    <lightning-input label="Extra hours" value={extraHours} data-field="extra" onchange={handleExtra}></lightning-input>
+                    <lightning-textarea label="Why" value={reason} data-field="reason" onchange={handleReason}></lightning-textarea>
+                    <div>
+                        <lightning-button variant="brand" label="Ask for more hours" disabled={isSaving} onclick={handleAsk}></lightning-button>
+                        <lightning-button class="offer-cancel" label="Cancel" disabled={isSaving} onclick={handleCancelAsk}></lightning-button>
+                    </div>
+                </div>
+            </template>
+            <template lwc:else>
+                <div class="offer-form">
+                    <lightning-button label="Ask for more hours" onclick={handleOpenAsk}></lightning-button>
+                </div>
+            </template>
+        </template>
+        <template lwc:if={errorMessage}>
+            <p class="offer-error" role="alert">{errorMessage}</p>
+        </template>
+    </section>
+</template>

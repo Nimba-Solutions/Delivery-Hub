@@ -228,46 +228,66 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         if (workItemId == null) {
             throw new AuraHandledException('A work item is required to log hours.');
         }
-        List<WorkRequest__c> accepted = [
-            SELECT Id FROM WorkRequest__c
-            WHERE WorkItemId__c = :workItemId
-              AND StatusPk__c IN ('Accepted', 'In Progress')
-            WITH SYSTEM_MODE
-            ORDER BY CreatedDate DESC
-            LIMIT 1
-        ];
-        if (!accepted.isEmpty()) {
-            return accepted[0].Id;
+        Set<Id> itemIds = new Set<Id>{ workItemId };
+        Id requestId = ensureLogRequestIds(itemIds, new List<WorkRequest__c>()).get(workItemId);
+        if (requestId != null) {
+            return requestId;
         }
-        List<WorkRequest__c> drafts = [
-            SELECT Id FROM WorkRequest__c
-            WHERE WorkItemId__c = :workItemId
-              AND StatusPk__c = 'Draft'
-            WITH SYSTEM_MODE
-            ORDER BY CreatedDate DESC
-            LIMIT 1
-        ];
-        if (!drafts.isEmpty()) {
-            return drafts[0].Id;
-        }
-        List<WorkItem__c> items = [
-            SELECT Id, ClientNetworkEntityLookup__c, ClientPreApprovedHoursNumber__c
-            FROM WorkItem__c
-            WHERE Id = :workItemId
-            WITH SYSTEM_MODE
-            LIMIT 1
-        ];
-        if (items.isEmpty()) {
+        if ([SELECT COUNT() FROM WorkItem__c WHERE Id = :workItemId WITH SYSTEM_MODE] == 0) {
             throw new AuraHandledException('Work item not found.');
         }
-        WorkRequest__c req = buildDraftRequest(items[0], findDefaultVendorEntityId());
-        if (req == null) {
-            throw new AuraHandledException(
-                'Cannot log hours: there is no Active Vendor network entity and this work item '
-                + 'has no client entity. Create a Vendor entity or link the item to a client first.');
+        throw new AuraHandledException(NO_ENTITY_FOR_LOG);
+    }
+
+    /** What to tell a person when hours have no request to hang off and none can be made. */
+    public static final String NO_ENTITY_FOR_LOG =
+        'Cannot log hours: there is no Active Vendor network entity and this work item '
+        + 'has no client entity. Create a Vendor entity or link the item to a client first.';
+
+    /**
+     * @description ensureLogRequestId for many work items at once, same rules.
+     * @param workItemIds The work items.
+     * @param created Filled with the Draft requests this call had to create, so
+     *        a caller whose hours then fail to save can take them away again.
+     * @return Request id by work item id; items with none possible are absent.
+     */
+    public static Map<Id, Id> ensureLogRequestIds(Set<Id> workItemIds, List<WorkRequest__c> created) {
+        Map<Id, Id> accepted = new Map<Id, Id>();
+        Map<Id, Id> drafts = new Map<Id, Id>();
+        for (WorkRequest__c req : [
+            SELECT Id, WorkItemId__c, StatusPk__c FROM WorkRequest__c
+            WHERE WorkItemId__c IN :workItemIds
+              AND StatusPk__c IN ('Accepted', 'In Progress', 'Draft')
+            WITH SYSTEM_MODE
+            ORDER BY CreatedDate ASC
+        ]) {
+            // Oldest first, so the newest of each kind is the one left standing.
+            (req.StatusPk__c == 'Draft' ? drafts : accepted).put(req.WorkItemId__c, req.Id);
         }
-        Database.insert(req, AccessLevel.SYSTEM_MODE);
-        return req.Id;
+        Map<Id, Id> requestByItem = drafts.clone();
+        requestByItem.putAll(accepted);
+        Set<Id> missing = workItemIds.clone();
+        missing.removeAll(requestByItem.keySet());
+        if (missing.isEmpty()) {
+            return requestByItem;
+        }
+        Id vendorId = findDefaultVendorEntityId();
+        for (WorkItem__c wi : [
+            SELECT Id, ClientNetworkEntityLookup__c, ClientPreApprovedHoursNumber__c
+            FROM WorkItem__c
+            WHERE Id IN :missing
+            WITH SYSTEM_MODE
+        ]) {
+            WorkRequest__c req = buildDraftRequest(wi, vendorId);
+            if (req != null) {
+                created.add(req);
+            }
+        }
+        Database.insert(created, AccessLevel.SYSTEM_MODE);
+        for (WorkRequest__c req : created) {
+            requestByItem.put(req.WorkItemId__c, req.Id);
+        }
+        return requestByItem;
     }
     
     /**
@@ -425,6 +445,18 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         }
     }
 
+    // Someone changed the client intention themselves, so the hold is no longer the decline's to clear.
+    private static void releaseDeclineHoldOnHandEdit(List<WorkItem__c> newRows, Map<Id, WorkItem__c> oldMap) {
+        for (WorkItem__c wi : newRows) {
+            WorkItem__c old = oldMap.get(wi.Id);
+            if (wi.HeldByDeclineDateTime__c != null
+                && wi.HeldByDeclineDateTime__c == old.HeldByDeclineDateTime__c
+                && wi.ClientIntentionPk__c != old.ClientIntentionPk__c) {
+                wi.HeldByDeclineDateTime__c = null;
+            }
+        }
+    }
+
     /**
      * @description Logic to handle Before Update events (stage timestamp + blocking logic)
      * @param newWorkItems List of WorkItem__c records being updated
@@ -434,6 +466,7 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         protectGanttCriticalFieldsFromNull(newWorkItems, oldMap);
         stampStageEnteredOnUpdate(newWorkItems, oldMap);
         assignDeployVerifier(newWorkItems, oldMap);
+        releaseDeclineHoldOnHandEdit(newWorkItems, oldMap);
 
         // Auto-generate bounty token when BountyEnabledDateTime__c flips to true on update
         for (WorkItem__c workItem : newWorkItems) {
@@ -464,6 +497,8 @@ public without sharing class DeliveryWorkItemTriggerHandler {
                 FROM WorkItemDependency__c
                 WHERE BlockedWorkItemLookup__c IN :workItemsToCheck
                 AND BlockingWorkItemLookup__r.StageNamePk__c NOT IN :resolvedStages
+                // 'Relates To' and 'Clones' are information, not a reason to stop. Blank means Blocks.
+                AND TypePk__c IN ('Blocks', NULL)
                 WITH SYSTEM_MODE
             ];
             for (WorkItemDependency__c dependency : unresolvedBlockers) {
@@ -724,6 +759,13 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         List<WorkItem__c> deployed = collectNewlyDeployed(newWorkItems, oldMap);
         if (deployed.isEmpty()) {
             return;
+        }
+        for (WorkItem__c wi : deployed) {
+            // Remembered so "send it back" can return it; and shipping again answers an earlier one.
+            wi.BuiltByLookup__c = wi.DeveloperLookup__c;
+            wi.SentBackReasonTxt__c = null;
+            wi.SentBackByTxt__c = null;
+            wi.SentBackDateTime__c = null;
         }
         Id verifierId = DeliveryNotificationService.resolveConfiguredApproverId();
         if (verifierId == null) {

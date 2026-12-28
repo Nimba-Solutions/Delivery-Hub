@@ -63,6 +63,16 @@
                 </lightning-button>
             </div>
 
+            <template lwc:if={bulkWarning}>
+                <div class="queue-inline queue-warning" role="alert">
+                    <p class="queue-warning-text">{bulkWarning}</p>
+                    <div class="queue-inline-actions">
+                        <lightning-button variant="brand" label="Approve all anyway" disabled={isSaving} onclick={handleApproveAnyway}></lightning-button>
+                        <lightning-button variant="neutral" label="Cancel" onclick={handleCancelInline}></lightning-button>
+                    </div>
+                </div>
+            </template>
+
             <template for:each={sections} for:item="section">
               <div key={section.key} class="queue-section">
                 <div class="queue-section-header">
@@ -79,6 +89,15 @@
                         onclick={handleApproveSection}>
                     </lightning-button>
                 </div>
+                <template lwc:if={section.warning}>
+                    <div class="queue-inline queue-warning" role="alert">
+                        <p class="queue-warning-text">{section.warning}</p>
+                        <div class="queue-inline-actions">
+                            <lightning-button variant="brand" label="Approve all anyway" disabled={isSaving} onclick={handleApproveAnyway}></lightning-button>
+                            <lightning-button variant="neutral" label="Cancel" onclick={handleCancelInline}></lightning-button>
+                        </div>
+                    </div>
+                </template>
                 <ul class="queue-list">
                     <template for:each={section.rows} for:item="row">
                     <li key={row.key} class="queue-row">
@@ -103,6 +122,9 @@
                                     </template>
                                     <span class="queue-age">{row.ageDisplay}</span>
                                 </div>
+                                <template lwc:if={row.reasonDisplay}>
+                                    <div class="queue-reason">{row.reasonDisplay}</div>
+                                </template>
                             </div>
                             <div class="queue-row-actions">
                                 <lightning-button
@@ -151,10 +173,7 @@
                         <template lwc:if={row.isChangeOpen}>
                             <div class="queue-inline">
                                 <lightning-input
-                                    type="number"
                                     label="Approved hours"
-                                    step="0.25"
-                                    min="0"
                                     value={draftHours}
                                     onchange={handleHoursChange}
                                     class="queue-inline-input">
@@ -179,6 +198,17 @@
                                         label="Cancel"
                                         onclick={handleCancelInline}>
                                     </lightning-button>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template lwc:if={row.warning}>
+                            <div class="queue-inline queue-warning" role="alert">
+                                <p class="queue-warning-text">{row.warning}</p>
+                                <div class="queue-inline-actions">
+                                    <lightning-button variant="brand" label="Approve anyway" disabled={isSaving} onclick={handleApproveAnyway}></lightning-button>
+                                    <lightning-button variant="neutral" label="Change the number" data-request-id={row.key} disabled={isSaving} onclick={handleChangeNumber}></lightning-button>
+                                    <lightning-button variant="neutral" label="Cancel" onclick={handleCancelInline}></lightning-button>
                                 </div>
                             </div>
                         </template>

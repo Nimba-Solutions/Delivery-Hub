@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>AttemptKeyTxt__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Client, template and period, so one invoice is only ever due once</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set automatically.</inlineHelpText>
+    <label>Attempt Key</label>
+    <length>120</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

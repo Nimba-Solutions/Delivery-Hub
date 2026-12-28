@@ -37,6 +37,12 @@ public without sharing class DeliveryAccessService {
     @TestVisible
     private static final String ADMIN_PERMISSION_SET_GROUP = 'DeliveryHubAdmin';
 
+    /** Permission sets and groups that open the app, and with it the approval list. */
+    private static final Set<String> APP_PERMISSION_SETS =
+        new Set<String>{ 'DeliveryHubApp', ADMIN_PERMISSION_SET };
+    private static final Set<String> APP_PERMISSION_SET_GROUPS =
+        new Set<String>{ 'DeliveryHubUser', ADMIN_PERMISSION_SET_GROUP };
+
     /** Per-transaction cache keyed by user (System.runAs can switch users mid-transaction). */
     private static Map<Id, Boolean> adminByUser = new Map<Id, Boolean>();
 
@@ -111,6 +117,36 @@ public without sharing class DeliveryAccessService {
         }
         return sameUser(settings.ApproverUserIdTxt__c, userId)
             || sameUser(settings.ApproverBackupUserIdTxt__c, userId);
+    }
+
+    /**
+     * @description Active people who can open the approval list, so an offer
+     *              sent to them is one they can answer: anyone with a Delivery
+     *              Hub permission set or group, plus the configured approvers.
+     * @return User name by user id, ordered by name.
+     */
+    public static Map<Id, String> possibleApprovers() {
+        Map<Id, String> nameById = new Map<Id, String>();
+        for (PermissionSetAssignment a : [
+            SELECT AssigneeId, Assignee.Name
+            FROM PermissionSetAssignment
+            WHERE Assignee.IsActive = TRUE
+              AND (PermissionSet.Name IN :APP_PERMISSION_SETS
+                   OR PermissionSetGroup.DeveloperName IN :APP_PERMISSION_SET_GROUPS)
+            WITH SYSTEM_MODE
+            ORDER BY Assignee.Name
+            LIMIT 1000
+        ]) {
+            nameById.put(a.AssigneeId, a.Assignee.Name);
+        }
+        Set<Id> configured = new Set<Id>{
+            DeliveryApproverService.resolveDefaultApproverId(),
+            DeliveryApproverService.resolveBackupApproverId()
+        };
+        for (User u : [SELECT Id, Name FROM User WHERE Id IN :configured AND IsActive = TRUE WITH SYSTEM_MODE]) {
+            nameById.put(u.Id, u.Name);
+        }
+        return nameById;
     }
 
     private static Boolean sameUser(String configured, Id userId) {

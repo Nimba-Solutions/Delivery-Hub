@@ -237,6 +237,10 @@ public class TestDataFactory {
     /** @description Build + insert a WorkRequest__c. */
     public static WorkRequest__c createWorkRequest(Id workItemId, Map<String, Object> overrides) {
         WorkRequest__c wr = buildWorkRequest(workItemId, overrides);
+        // An offer needs someone to answer it.
+        if (wr.StatusPk__c == 'Offer Sent' && wr.ApproverUserLookup__c == null) {
+            wr.ApproverUserLookup__c = UserInfo.getUserId();
+        }
         insert wr;
         return wr;
     }

@@ -1,0 +1,41 @@
+<template>
+    <lightning-card title="Hours with no approval mark" icon-name="standard:approval">
+        <lightning-button slot="actions" label="Refresh" icon-name="utility:refresh" onclick={handleRefresh}></lightning-button>
+        <p class="hint">{summary}</p>
+        <template lwc:if={resultMessage}>
+            <p class="result" role="status">{resultMessage}</p>
+        </template>
+        <template lwc:if={hasRows}>
+            <ul class="list">
+                <template for:each={viewRows} for:item="row">
+                    <li key={row.workItemId} class="row">
+                        <div class="info">
+                            <div class="title">{row.itemLabel}</div>
+                            <p>{row.detail}</p>
+                        </div>
+                        <div class="actions">
+                            <lightning-button label="Approve" data-id={row.workItemId} disabled={isSaving} onclick={handleApproveItem}></lightning-button>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+            <div class="foot">
+                <lightning-button variant="brand" label={approveAllLabel} disabled={isSaving} onclick={handleApproveAll}></lightning-button>
+            </div>
+        </template>
+        <template lwc:if={isLoaded}>
+            <div class="row">
+                <div class="info">
+                    <div class="title">Bill only approved hours: {switchState}</div>
+                    <p>{switchText}</p>
+                    <template lwc:if={switchError}>
+                        <p class="error" role="alert">{switchError}</p>
+                    </template>
+                </div>
+                <div class="actions">
+                    <lightning-button label={switchLabel} disabled={isSaving} onclick={handleSwitch}></lightning-button>
+                </div>
+            </div>
+        </template>
+    </lightning-card>
+</template>

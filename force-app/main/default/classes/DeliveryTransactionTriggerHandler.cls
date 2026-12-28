@@ -15,6 +15,7 @@ public with sharing class DeliveryTransactionTriggerHandler {
     public static void onAfterInsert(List<DeliveryTransaction__c> newRecords) {
         if (!DeliveryTriggerControl.runAfterLogic) { return; }
         DeliveryFieldTrackingService.trackCreates(newRecords);
+        DeliveryDocPaymentService.afterPaymentsChanged(newRecords, false);
     }
 
     /**
@@ -25,6 +26,7 @@ public with sharing class DeliveryTransactionTriggerHandler {
     public static void onAfterUpdate(List<DeliveryTransaction__c> newRecords, Map<Id, DeliveryTransaction__c> oldMap) {
         if (!DeliveryTriggerControl.runAfterLogic) { return; }
         DeliveryFieldTrackingService.trackChanges(newRecords, oldMap);
+        DeliveryDocPaymentService.afterPaymentsChanged(newRecords, true);
     }
 
     /**
@@ -34,5 +36,14 @@ public with sharing class DeliveryTransactionTriggerHandler {
     public static void onBeforeDelete(List<DeliveryTransaction__c> oldRecords) {
         if (!DeliveryTriggerControl.runAfterLogic) { return; }
         DeliveryFieldTrackingService.trackDeletes(oldRecords);
+    }
+
+    /**
+     * @description Handles after-delete: what the payment covered is owed again.
+     * @param oldRecords The deleted DeliveryTransaction__c records.
+     */
+    public static void onAfterDelete(List<DeliveryTransaction__c> oldRecords) {
+        if (!DeliveryTriggerControl.runAfterLogic) { return; }
+        DeliveryDocPaymentService.afterPaymentsChanged(oldRecords, true);
     }
 }
