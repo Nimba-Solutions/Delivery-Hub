@@ -1071,6 +1071,8 @@ public without sharing class DeliverySyncItemIngestor {
             if (key == 'SourceId' || key == 'TargetId' || key == 'GlobalSourceId' || key == 'SenderOrgId') { continue; }
             
             String searchKey = stripNamespace(key).toLowerCase();
+            // The record was already picked above; an id in the message belongs to the sender's org.
+            if (searchKey == 'id') { continue; }
             if (cleanNameIndex.containsKey(searchKey)) {
                 SObjectField field = cleanNameIndex.get(searchKey);
                 Object val = payload.get(key);
