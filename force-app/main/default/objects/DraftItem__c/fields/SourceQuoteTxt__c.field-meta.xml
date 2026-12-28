@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SourceQuoteTxt__c</fullName>
+    <description>The words in the source note that this draft came from</description>
+    <inlineHelpText>Stays on the draft. Never copied to the work item, because a note can hold private remarks.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>You Said</label>
+    <length>2000</length>
+    <trackTrending>false</trackTrending>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

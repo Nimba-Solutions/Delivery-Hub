@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>HeldByDeclineDateTime__c</fullName>
+    <description>Set when declining an offer put the item On Hold. Lets a later approval clear that hold and leave holds set by hand alone.</description>
+    <inlineHelpText>Set by the approval list. Blank when nobody declined the item, or the hold was set by hand.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>Held By Decline</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

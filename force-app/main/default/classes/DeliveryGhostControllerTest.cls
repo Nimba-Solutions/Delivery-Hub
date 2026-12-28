@@ -406,4 +406,45 @@ private class DeliveryGhostControllerTest {
             System.assert(t.BriefDescriptionTxt__c.contains('[Bug] No desc'), 'Brief should contain subject with prefix');
         }
     }
+
+    private static NetworkEntity__c client(String name, String email, String status) {
+        return new NetworkEntity__c(Name = name, ContactEmailTxt__c = email, EntityTypePk__c = 'Client', StatusPk__c = status);
+    }
+
+    /**
+     * @description The client comes from the filer's email: the exact contact
+     *              first, then a company domain only one active client has.
+     */
+    @IsTest
+    static void testClientIsWorkedOutFromTheEmail() {
+        NetworkEntity__c bakery = client('Acme Bakery', 'owner@acmebakery.example', 'Active');
+        NetworkEntity__c north = client('North Group One', 'one@northgroup.example', 'Active');
+        NetworkEntity__c south = client('North Group Two', 'two@northgroup.example', 'Active');
+        NetworkEntity__c solo = client('Solo', 'solo.owner@gmail.com', 'Active');
+        NetworkEntity__c old = client('Old', 'x@closed.example', 'Inactive');
+        insert new List<NetworkEntity__c>{ bakery, north, south, solo, old };
+        Test.startTest();
+        System.assertEquals(bakery.Id, DeliveryClientMatchService.clientFor('Baker@AcmeBakery.example'), 'same company');
+        System.assertEquals(south.Id, DeliveryClientMatchService.clientFor('two@northgroup.example'), 'exact contact wins');
+        System.assertEquals(null, DeliveryClientMatchService.clientFor('three@northgroup.example'), 'two could fit: no guess');
+        System.assertEquals(solo.Id, DeliveryClientMatchService.clientFor('solo.owner@gmail.com'), 'exact public address');
+        System.assertEquals(null, DeliveryClientMatchService.clientFor('someone@gmail.com'), 'public domain: no guess');
+        System.assertEquals(null, DeliveryClientMatchService.clientFor('y@closed.example'), 'inactive client');
+        System.assertEquals(null, DeliveryClientMatchService.clientFor(null), 'no email');
+        Test.stopTest();
+    }
+
+    /**
+     * @description Report Issue fills in the client, and Intake names it.
+     */
+    @IsTest
+    static void testReportIssueFillsInTheClient() {
+        insert client('My Company', UserInfo.getUserEmail(), 'Active');
+        Test.startTest();
+        Id itemId = DeliveryGhostController.createQuickRequest('Logo looks blurry', 'On phones', 'Medium', null, 'Bug');
+        Test.stopTest();
+        System.assertEquals('My Company',
+            [SELECT ClientNetworkEntityLookup__r.Name FROM WorkItem__c WHERE Id = :itemId].ClientNetworkEntityLookup__r.Name, 'filled in');
+        System.assertEquals('My Company', DeliveryTriageController.getIntakeItems()[0].clientName, 'shown in Intake');
+    }
 }

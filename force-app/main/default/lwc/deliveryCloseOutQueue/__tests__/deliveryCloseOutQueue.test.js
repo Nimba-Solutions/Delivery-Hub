@@ -13,6 +13,7 @@ import { createElement } from "lwc";
 import DeliveryCloseOutQueue from "c/deliveryCloseOutQueue";
 import getCloseOutItems from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.getCloseOutItems";
 import getCloseOutReportId from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.getCloseOutReportId";
+import sendBack from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.sendBack";
 import markDone from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.markDone";
 
 const ITEM_ONE = "a42000000000001AAA";
@@ -195,5 +196,29 @@ describe("c-delivery-close-out-queue", () => {
         await flushPromises();
 
         expect(element.shadowRoot.querySelector(".queue-error")).not.toBeNull();
+    });
+
+    it("sends an item back only with a reason", async () => {
+        sendBack.mockResolvedValue("In Development");
+        const element = createComponent();
+        getCloseOutItems.emit(sampleItems());
+        await new Promise((r) => setTimeout(r, 0));
+        const click = async (label) => {
+            [...element.shadowRoot.querySelectorAll("lightning-button")].find((b) => b.label === label).click();
+            await new Promise((r) => setTimeout(r, 0));
+        };
+        const type = (value) => element.shadowRoot.querySelector('[data-field="reason"]').dispatchEvent(new CustomEvent("change", { detail: { value } }));
+        const error = () => element.shadowRoot.querySelector(".queue-send-back-error").textContent;
+        await click("Not right, send it back");
+        await click("Send it back");
+        expect(error()).toContain("Say what isn't right");
+        type("x".repeat(256));
+        await click("Send it back");
+        expect(error()).toContain("1 too many");
+        expect(sendBack).not.toHaveBeenCalled();
+        type(" The date can be in the past ");
+        await click("Send it back");
+        expect(sendBack).toHaveBeenCalledWith({ workItemId: ITEM_ONE, reason: "The date can be in the past" });
+        expect(element.shadowRoot.querySelector(".queue-send-back")).toBeNull();
     });
 });

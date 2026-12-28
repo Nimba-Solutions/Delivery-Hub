@@ -36,6 +36,12 @@
         </itemInstances>
         <itemInstances>
             <componentInstance>
+                <componentName>deliveryWorkItemWaits</componentName>
+                <identifier>c_deliveryWorkItemWaits</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentName>runtime_sales_pathassistant:pathAssistant</componentName>
                 <identifier>runtime_sales_pathassistant_pathAssistant</identifier>
             </componentInstance>
@@ -1034,6 +1040,12 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>deliveryWorkItemProof</componentName>
+                <identifier>c_deliveryWorkItemProof</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentInstanceProperties>
                     <name>tabs</name>
                     <value>maintabs</value>
@@ -1051,6 +1063,12 @@
 
     <!-- Tab 1: Actions — things the user does -->
     <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>deliveryOfferPanel</componentName>
+                <identifier>c_deliveryOfferPanel</identifier>
+            </componentInstance>
+        </itemInstances>
         <itemInstances>
             <componentInstance>
                 <componentName>deliveryHoursPills</componentName>

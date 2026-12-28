@@ -19,6 +19,7 @@
 import { LightningElement, wire } from "lwc";
 import { NavigationMixin, CurrentPageReference } from "lightning/navigation";
 import { refreshApex } from "@salesforce/apex";
+import { hoursText, overBy } from "c/deliveryHoursText";
 import WORK_ITEM_OBJECT from "@salesforce/schema/WorkItem__c";
 import getInFlightItems from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.getInFlightItems";
 import getInFlightReportId from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.getInFlightReportId";
@@ -37,7 +38,31 @@ export default class DeliveryInFlightQueue extends NavigationMixin(LightningElem
 
     // Home-page visibility: when the HideHome setting for this card is set,
     // self-hide on Home only (it stays visible anywhere else it is placed).
-    @wire(CurrentPageReference) _homePageRef;
+    _homePageRef;
+
+    // Coming back to Home: hours may have been logged or approved meanwhile.
+    @wire(CurrentPageReference)
+    wiredPage(ref) {
+        this._homePageRef = ref;
+        this._refresh();
+    }
+
+    // The approval list on the same page sends this after a decision.
+    connectedCallback() {
+        this._onDecided = () => this._refresh();
+        window.addEventListener("deliveryhubdecided", this._onDecided);
+    }
+
+    disconnectedCallback() {
+        window.removeEventListener("deliveryhubdecided", this._onDecided);
+    }
+
+    _refresh() {
+        if (this.wiredResult) {
+            refreshApex(this.wiredResult);
+        }
+    }
+
     @wire(getHiddenHomeComponents) _hiddenHomeComponents;
 
     get isOnHomePage() {
@@ -99,6 +124,9 @@ export default class DeliveryInFlightQueue extends NavigationMixin(LightningElem
             stageDisplay: dto.stage || "In flight",
             developerDisplay: dto.developerName || "Unassigned",
             hoursDisplay: this._hoursDisplay(dto.approvedHours),
+            overDisplay: dto.approvedHours > 0 && overBy(dto.approvedHours, dto.loggedHours)
+                ? `over by ${hoursText(overBy(dto.approvedHours, dto.loggedHours))}`
+                : "",
             ageDisplay: this._ageDisplay(dto.stageEnteredAt)
         }));
     }

@@ -102,7 +102,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testSubmitUnderThresholdAutoApproves() {
-        configureSettings(8, 40, null);
+        configureSettings(8, 40, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 4
         });
@@ -192,7 +192,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testSubmitOverMonthlyCapDoesNotAutoApprove() {
-        configureSettings(8, 40, null);
+        configureSettings(8, 40, UserInfo.getUserId());
         seedConsumedAutoHours(40); // cap fully consumed this month
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 4
@@ -230,7 +230,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testMonthlyCapCountsWithinSingleSubmit() {
-        configureSettings(8, 40, null);
+        configureSettings(8, 40, UserInfo.getUserId());
         seedConsumedAutoHours(36);
         WorkItem__c first = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 4
@@ -261,7 +261,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testSubmitUsesExplicitQuotedHours() {
-        configureSettings(8, null, null);
+        configureSettings(8, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 50
         });
@@ -289,7 +289,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testSubmitReusesDraftRequest() {
-        configureSettings(null, null, null); // Auto disabled — plain queue path
+        configureSettings(null, null, UserInfo.getUserId()); // Auto disabled — plain queue path
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 10
         });
@@ -321,7 +321,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testBlankThresholdDisablesAutoPath() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 0.5
         });
@@ -390,7 +390,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testApproveDefaultsToQuotedHours() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 12
         });
@@ -616,7 +616,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testApproveManyMixedBatchCollectsFailure() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c decidedWi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 10
         });
@@ -682,7 +682,7 @@ private class DeliveryWorkApprovalServiceTest {
         Id guardedRequestId = DeliveryWorkApprovalService.submitForApproval(
             new Set<Id>{ guardedWi.Id })[0].workRequestId;
         // Second item submits unassigned — any authorised caller may decide.
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c openWi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 5
         });
@@ -722,7 +722,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testDeclineStandsDownAndParksItem() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 30
         });
@@ -747,10 +747,43 @@ private class DeliveryWorkApprovalServiceTest {
             'deciding user stamped on the previously-unassigned request');
 
         WorkItem__c after = [
-            SELECT ClientIntentionPk__c FROM WorkItem__c WHERE Id = :wi.Id
+            SELECT ClientIntentionPk__c, StageNamePk__c FROM WorkItem__c WHERE Id = :wi.Id
         ];
         System.assertEquals('On Hold', after.ClientIntentionPk__c,
             'declined item drops out of the committed cohort');
+        System.assertEquals('Backlog', after.StageNamePk__c,
+            'a declined item must leave the approval stage');
+    }
+
+    /**
+     * @description Declining a request on an item that was never moved to the
+     *              approval stage (offer sent straight from the request record)
+     *              parks it On Hold but leaves its current stage alone.
+     */
+    @IsTest
+    static void testDeclineLeavesNonApprovalStageAlone() {
+        configureSettings(null, null, UserInfo.getUserId());
+        WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
+            'EstimatedHoursNumber__c' => 30,
+            'StageNamePk__c' => 'In Development'
+        });
+        WorkRequest__c offer = new WorkRequest__c(
+            WorkItemId__c = wi.Id,
+            StatusPk__c = 'Offer Sent',
+            QuotedHoursNumber__c = 30
+        );
+        insert offer;
+
+        Test.startTest();
+        DeliveryWorkApprovalService.decline(offer.Id, 'Not approved');
+        Test.stopTest();
+
+        WorkItem__c after = [
+            SELECT ClientIntentionPk__c, StageNamePk__c FROM WorkItem__c WHERE Id = :wi.Id
+        ];
+        System.assertEquals('In Development', after.StageNamePk__c,
+            'only an item waiting in an approval stage moves on decline');
+        System.assertEquals('On Hold', after.ClientIntentionPk__c, 'still parked');
     }
 
     /**
@@ -760,10 +793,11 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testDeclineIncreaseLeavesItemInFlight() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 40,
-            'ClientPreApprovedHoursNumber__c' => 40
+            'ClientPreApprovedHoursNumber__c' => 40,
+            'StageNamePk__c' => 'In Development'
         });
         Id newRequestId = DeliveryWorkApprovalService.requestIncrease(wi.Id, 10, 'delta ask');
 
@@ -780,13 +814,15 @@ private class DeliveryWorkApprovalServiceTest {
             'reason stored');
 
         WorkItem__c after = [
-            SELECT ClientIntentionPk__c, ClientPreApprovedHoursNumber__c
+            SELECT ClientIntentionPk__c, ClientPreApprovedHoursNumber__c, StageNamePk__c
             FROM WorkItem__c WHERE Id = :wi.Id
         ];
         System.assertEquals(40, after.ClientPreApprovedHoursNumber__c,
             'original cap untouched');
         System.assertNotEquals('On Hold', after.ClientIntentionPk__c,
             'in-flight item must NOT park when only the delta is declined');
+        System.assertEquals('In Development', after.StageNamePk__c,
+            'in-flight item keeps its stage when only the delta is declined');
     }
 
     // ────────────────────────────────────────────────────────────────────
@@ -847,10 +883,10 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testApproveIncreaseRaisesCap() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 40,
-            'ClientPreApprovedHoursNumber__c' => 40
+            'ClientPreApprovedHoursNumber__c' => 40, 'StageNamePk__c' => 'In Development'
         });
         Id newRequestId = DeliveryWorkApprovalService.requestIncrease(wi.Id, 10, 'delta');
 
@@ -864,8 +900,8 @@ private class DeliveryWorkApprovalServiceTest {
         ];
         System.assertEquals(50, after.ClientPreApprovedHoursNumber__c,
             'cap raised 40 + 10 = 50 — the delta adds, it does not overwrite');
-        System.assertEquals('Ready for Development', after.StageNamePk__c,
-            'item returns to dev-ready');
+        System.assertEquals('In Development', after.StageNamePk__c,
+            'work under way stays where it is');
 
         WorkRequest__c req = [
             SELECT PreApprovedHoursNumber__c FROM WorkRequest__c WHERE Id = :newRequestId
@@ -880,7 +916,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testApproveIncreaseWithReducedDelta() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 40,
             'ClientPreApprovedHoursNumber__c' => 40
@@ -911,7 +947,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testProposeEstimateStampsItemDraftCommentAndAudit() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 20
         });
@@ -987,7 +1023,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testProposeEstimateCreatesDraftWhenAbsent() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 20
         });
@@ -1115,7 +1151,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testGetPendingCarriesParentEpic() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c epic = TestDataFactory.createWorkItem(new Map<String, Object>{
             'BriefDescriptionTxt__c' => 'Billing epic',
             'EstimatedHoursNumber__c' => 0
@@ -1164,7 +1200,10 @@ private class DeliveryWorkApprovalServiceTest {
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 20
         });
-        DeliveryWorkApprovalService.submitForApproval(new Set<Id>{ wi.Id });
+        // Offers can't be sent unassigned any more, but older ones exist.
+        DeliveryTriggerControl.inboundSyncContext = true;
+        insert new WorkRequest__c(WorkItemId__c = wi.Id, StatusPk__c = 'Offer Sent', QuotedHoursNumber__c = 20);
+        DeliveryTriggerControl.inboundSyncContext = false;
 
         Test.startTest();
         List<DeliveryWorkApprovalService.PendingApprovalDTO> queue =
@@ -1183,7 +1222,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testGetPendingCarriesLatestProposalNote() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c proposedWi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 20
         });
@@ -1413,7 +1452,7 @@ private class DeliveryWorkApprovalServiceTest {
      */
     @IsTest
     static void testDecidedPingSkipsSilentlyWhenNoDevAssigned() {
-        configureSettings(null, null, null);
+        configureSettings(null, null, UserInfo.getUserId());
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
             'EstimatedHoursNumber__c' => 20
         }); // no DeveloperLookup__c
@@ -1436,33 +1475,28 @@ private class DeliveryWorkApprovalServiceTest {
     }
 
     /**
-     * @description Blank approver setting + unassigned request = the submit
-     *              ping skips silently: nothing to target, no exception, no
-     *              queueable, and the offer still goes out.
+     * @description With no approver anywhere the offer is refused, and neither
+     *              the item nor any request changes.
      */
     @IsTest
-    static void testSubmitPingSkipsSilentlyWhenNoApproverAnywhere() {
+    static void testSubmitNeedsAnApprover() {
         configureSettings(null, null, null); // no default approver, Auto off
         WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{
-            'EstimatedHoursNumber__c' => 20
+            'EstimatedHoursNumber__c' => 20, 'StageNamePk__c' => 'Ready for Sizing'
         });
-
+        Boolean refused = false;
         Test.startTest();
-        Integer asyncBefore = [SELECT COUNT() FROM AsyncApexJob WHERE JobType = 'Queueable'];
-        List<DeliveryWorkApprovalService.SubmitResultDTO> results =
+        try {
             DeliveryWorkApprovalService.submitForApproval(new Set<Id>{ wi.Id });
-        Integer asyncAfter = [SELECT COUNT() FROM AsyncApexJob WHERE JobType = 'Queueable'];
+        } catch (AuraHandledException e) {
+            refused = true;
+        }
         Test.stopTest();
-
-        System.assertEquals(asyncBefore, asyncAfter,
-            'no assigned approver and no configured default = no submit ping');
-        WorkRequest__c req = [
-            SELECT StatusPk__c, ApproverUserLookup__c
-            FROM WorkRequest__c WHERE Id = :results[0].workRequestId
-        ];
-        System.assertEquals('Offer Sent', req.StatusPk__c,
-            'the offer itself must never be blocked by the silent skip');
-        System.assertEquals(null, req.ApproverUserLookup__c, 'request is unassigned');
+        System.assert(refused, 'refused');
+        System.assertEquals(0, [SELECT COUNT() FROM WorkRequest__c
+            WHERE WorkItemId__c = :wi.Id AND StatusPk__c = 'Offer Sent'], 'nothing sent');
+        System.assertEquals('Ready for Sizing',
+            [SELECT StageNamePk__c FROM WorkItem__c WHERE Id = :wi.Id].StageNamePk__c, 'item untouched');
     }
 
     /**
@@ -1525,5 +1559,57 @@ private class DeliveryWorkApprovalServiceTest {
 
         System.assertEquals(asyncBefore, asyncAfter,
             'a disabled Approval_Request Bell preference must suppress the approval ping');
+    }
+
+    // ────────────────────────────────────────────────────────────────────
+    // ON HOLD AFTER A DECLINE
+    // ────────────────────────────────────────────────────────────────────
+
+    private static Id offer(Id itemId) {
+        DeliveryWorkApprovalService.submitForApproval(new Set<Id>{ itemId });
+        return [SELECT Id FROM WorkRequest__c WHERE WorkItemId__c = :itemId AND StatusPk__c = 'Offer Sent' LIMIT 1].Id;
+    }
+
+    private static String intentionOf(Id itemId) {
+        return [SELECT ClientIntentionPk__c FROM WorkItem__c WHERE Id = :itemId].ClientIntentionPk__c;
+    }
+
+    /**
+     * @description Declined, offered again, approved: the hold the decline put
+     *              on is gone.
+     */
+    @IsTest
+    static void testApprovalClearsTheDeclineHold() {
+        configureSettings(null, null, UserInfo.getUserId());
+        WorkItem__c wi = TestDataFactory.createWorkItem(new Map<String, Object>{ 'EstimatedHoursNumber__c' => 6 });
+        Test.startTest();
+        DeliveryWorkApprovalService.decline(offer(wi.Id), 'Not now');
+        String declined = intentionOf(wi.Id);
+        DeliveryWorkApprovalService.approve(offer(wi.Id), null, null);
+        Test.stopTest();
+        System.assertEquals('On Hold', declined, 'held by the decline');
+        System.assertEquals(null, intentionOf(wi.Id), 'cleared by the approval');
+    }
+
+    /**
+     * @description A hold a person set by hand survives, whether it was set
+     *              before the decline or after it.
+     */
+    @IsTest
+    static void testApprovalKeepsAHoldSetByHand() {
+        configureSettings(null, null, UserInfo.getUserId());
+        WorkItem__c before = TestDataFactory.createWorkItem(new Map<String, Object>{
+            'EstimatedHoursNumber__c' => 6, 'ClientIntentionPk__c' => 'On Hold' });
+        WorkItem__c after = TestDataFactory.createWorkItem(new Map<String, Object>{ 'EstimatedHoursNumber__c' => 6 });
+        Test.startTest();
+        DeliveryWorkApprovalService.decline(offer(before.Id), 'Not now');
+        DeliveryWorkApprovalService.approve(offer(before.Id), null, null);
+        DeliveryWorkApprovalService.decline(offer(after.Id), 'Not now');
+        update new WorkItem__c(Id = after.Id, ClientIntentionPk__c = null);
+        update new WorkItem__c(Id = after.Id, ClientIntentionPk__c = 'On Hold');
+        DeliveryWorkApprovalService.approve(offer(after.Id), null, null);
+        Test.stopTest();
+        System.assertEquals('On Hold', intentionOf(before.Id), 'held before the decline');
+        System.assertEquals('On Hold', intentionOf(after.Id), 'held again by hand afterwards');
     }
 }

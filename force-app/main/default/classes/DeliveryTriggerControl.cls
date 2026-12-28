@@ -26,6 +26,11 @@ public with sharing class DeliveryTriggerControl {
     // path keep their existing auto-activate behavior.
     public static Boolean suppressAutoActivate = false;
 
+    // DeliveryWorkApprovalService (and the triager's "Approve hours") set this true around their own
+    // saves, after checking who is asking. Any other save of an offer must come from a Delivery Hub
+    // admin: see DeliveryWorkRequestTriggerHandler.guardOffers.
+    public static Boolean approvalServiceContext = false;
+
     /**
      * @description Disables the after-trigger logic that enqueues jobs.
      */
