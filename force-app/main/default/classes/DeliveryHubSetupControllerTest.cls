@@ -295,4 +295,34 @@ private class DeliveryHubSetupControllerTest {
             return res;
         }
     }
+
+    /** @description Connections are an admin's to make, approve or reject. */
+    @IsTest
+    static void testConnectionsNeedAnAdmin() {
+        NetworkEntity__c entity = new NetworkEntity__c(
+            Name = 'Acme Bakery', EntityTypePk__c = 'Client', StatusPk__c = 'Active', ConnectionStatusPk__c = 'Pending Approval');
+        insert entity;
+        DeliveryAccessService.adminOverride = false;
+        Integer refused = 0;
+        Test.startTest();
+        try {
+            DeliveryHubSetupController.approveConnection(entity.Id);
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        try {
+            DeliveryHubSetupController.rejectConnection(entity.Id);
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        try {
+            DeliveryHubSetupController.prepareLocalEntity();
+        } catch (AuraHandledException e) {
+            refused++;
+        }
+        Test.stopTest();
+        System.assertEquals(3, refused, 'all three');
+        System.assertEquals('Pending Approval',
+            [SELECT ConnectionStatusPk__c FROM NetworkEntity__c WHERE Id = :entity.Id].ConnectionStatusPk__c, 'unchanged');
+    }
 }

@@ -97,7 +97,14 @@ export default class DeliveryHomeVisibilitySettingsCard extends LightningElement
 
     @wire(isSimpleViewOn)
     wiredSimple({ data }) {
+        const was = this.isSimple;
         this.isSimple = data === true;
+        if (was && !this.isSimple) {
+            // The first read is cached with everything hidden. Saving no change answers with what is true now.
+            setHiddenHomeComponents({ hidden: {} }).then((fresh) => {
+                this.hiddenMap = fresh || this.hiddenMap;
+            }).catch(() => {});
+        }
     }
 
     connectedCallback() {

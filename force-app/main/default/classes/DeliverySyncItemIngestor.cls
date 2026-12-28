@@ -32,6 +32,12 @@ public without sharing class DeliverySyncItemIngestor {
         return apiName;
     }
 
+    /** The only records another org may write here. Portal access, settings and money are not among them. */
+    private static final Set<String> CARRIED = new Set<String>{
+        'WorkItem__c', 'WorkItemComment__c', 'WorkItemDependency__c', 'WorkLog__c', 'WorkRequest__c',
+        'NetworkEntity__c', 'BountyClaim__c', 'ContentVersion'
+    };
+
     /**
      * @description Processes an inbound sync payload by resolving the local record via ledger/bridge
      * lookup, mapping fields, auto-parenting upstream clients, and registering echo suppression.
@@ -52,6 +58,9 @@ public without sharing class DeliverySyncItemIngestor {
         Schema.SObjectType targetType = findSObjectType(objectType);
         if (targetType == null) {
             throw new IllegalArgumentException('Invalid Object Type: ' + objectType);
+        }
+        if (!CARRIED.contains(targetType.getDescribe().getLocalName())) {
+            throw new IllegalArgumentException('Sync does not carry ' + objectType);
         }
 
         // Cross-org file-byte transport (2026-04-21 rewrite):

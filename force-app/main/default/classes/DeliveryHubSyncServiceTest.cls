@@ -100,6 +100,27 @@ private class DeliveryHubSyncServiceTest {
         }
     }
 
+    /** @description Another org can't hand out access to this one. */
+    @IsTest
+    static void testPortalAccessIsNotCarried() {
+        System.runAs(testUser) {
+            RestRequest req = new RestRequest();
+            req.addHeader('X-Api-Key', SYNC_KEY);
+            req.requestURI = '/services/apexrest/deliveryhub/v1/sync/PortalAccess__c';
+            req.httpMethod = 'POST';
+            req.requestBody = Blob.valueOf(JSON.serialize(new Map<String, Object>{
+                'SourceId' => '123', 'EmailTxt__c' => 'outsider@example.com', 'RolePk__c' => 'Admin',
+                'NetworkEntityId__c' => [SELECT Id FROM NetworkEntity__c LIMIT 1].Id, 'AccessTokenTxt__c' => 'chosen' }));
+            RestContext.request = req;
+            RestContext.response = new RestResponse();
+            Test.startTest();
+            DeliveryHubSyncService.handleIncomingSync();
+            Test.stopTest();
+            System.assertEquals(500, RestContext.response.statusCode, 'refused');
+            System.assertEquals(0, [SELECT COUNT() FROM PortalAccess__c], 'nothing made');
+        }
+    }
+
     @IsTest
     static void testInboundPushStampsSenderTimestamp() {
         // Regression guard: the push path must stamp LastInboundSyncDateTime__c on

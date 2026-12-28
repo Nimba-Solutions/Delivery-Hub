@@ -774,7 +774,7 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>true</editable>
+        <editable>false</editable>
         <field>NetworkEntity__c.IntegrationEndpointUrlTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -784,7 +784,7 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>true</editable>
+        <editable>false</editable>
         <field>NetworkEntity__c.OrgIdTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -819,7 +819,7 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>true</editable>
+        <editable>false</editable>
         <field>NetworkEntity__c.RemoteExternalIdTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -1159,7 +1159,7 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>true</editable>
+        <editable>false</editable>
         <field>NetworkEntity__c.EnableVendorPushDateTime__c</field>
         <readable>true</readable>
     </fieldPermissions>

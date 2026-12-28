@@ -112,6 +112,7 @@ global without sharing class DeliveryHubSetupController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static NetworkEntity__c prepareLocalEntity() {
+        DeliveryAccessService.requireAdmin('connect to another org');
         String mothershipName = mothershipNamePrefix();
         String mothershipPattern = mothershipName + '%';
         List<NetworkEntity__c> existingEntities = [
@@ -147,6 +148,7 @@ global without sharing class DeliveryHubSetupController {
     @SuppressWarnings('PMD.ApexSuggestUsingNamedCred, PMD.ApexCRUDViolation')
     @AuraEnabled
     global static void performHandshake(Id localEntityId) {
+        DeliveryAccessService.requireAdmin('connect to another org');
         if (localEntityId == null) {
             throw new AuraHandledException('Setup Error: Local Entity ID missing.');
         }
@@ -353,6 +355,7 @@ global without sharing class DeliveryHubSetupController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static void rejectConnection(Id networkEntityId) {
+        DeliveryAccessService.requireAdmin('reject a connection');
         if (networkEntityId == null) {
             throw new AuraHandledException('Network Entity ID is required.');
         }
