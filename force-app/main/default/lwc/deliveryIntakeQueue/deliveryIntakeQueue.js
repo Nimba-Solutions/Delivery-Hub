@@ -140,6 +140,7 @@ export default class DeliveryIntakeQueue extends NavigationMixin(LightningElemen
             stageDisplay: dto.currentStage || "",
             requestedByDisplay: dto.requestedByName || "",
             hasRequestedBy: Boolean(dto.requestedByName),
+            clientName: dto.clientName || "",
             isSelected: this.selectedIds.includes(dto.workItemId)
         }));
     }

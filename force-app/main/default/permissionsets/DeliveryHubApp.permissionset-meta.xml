@@ -25,6 +25,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>DeliveryApprovalCheckController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>DeliveryApprovalSummaryController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -352,7 +356,11 @@
         <apexClass>DeliveryWorkItemProofController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>This permission set provides access to the &quot;Delivery Hub&quot; Lightning App</description>
+
+    <classAccesses>
+        <apexClass>DeliveryOfferPanelController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>    <description>This permission set provides access to the &quot;Delivery Hub&quot; Lightning App</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>ActivityLog__c.ActionTypePk__c</field>
@@ -844,6 +852,11 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkRequest__c.RequestReasonTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>WorkRequest__c.RequestedBudgetIncreaseNumber__c</field>
         <readable>true</readable>
@@ -1270,6 +1283,16 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>WorkItem__c.BuiltByLookup__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.HeldByDeclineDateTime__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>WorkItem__c.RetentionExpiresDate__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -1440,6 +1463,16 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>DraftItem__c.MessageKeyTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>DraftItem__c.NextStepTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>DraftItem__c.RejectReasonTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -1486,6 +1519,21 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>WorkItem__c.ProofSummaryTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.SentBackByTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.SentBackDateTime__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.SentBackReasonTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>

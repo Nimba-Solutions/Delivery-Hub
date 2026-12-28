@@ -68,6 +68,8 @@ export default class DeliveryDraftItems extends LightningElement {
             const hours = d.estimatedHours;
             byKey.get(key).rows.push({
                 ...d,
+                // A message from someone else is not the reader's own words.
+                quoteLead: !d.nextStep ? "You said:" : /^(Email|Slack)/.test(d.sourceLabel || "") ? "They wrote:" : "They said:",
                 hoursInput: hours || hours === 0 ? String(hours) : "",
                 hoursDisplay: hours || hours === 0 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "",
                 waitsOnDisplay: d.waitsOn && d.waitsOn.length ? d.waitsOn.join(", ") : "nothing",

@@ -81,6 +81,38 @@ describe("c-delivery-work-item-waits", () => {
         expect(refreshApex).toHaveBeenCalledTimes(2);
     });
 
+    it("says when the client isn't known, until an offer goes out", async () => {
+        const show = async (client, stage, { approved = null, notStarted = true } = {}) => {
+            const el = createElement("c-delivery-work-item-waits", { is: DeliveryWorkItemWaits });
+            el.recordId = "a00";
+            document.body.appendChild(el);
+            const v = (value) => ({ value });
+            getRecord.emit({ fields: { StageNamePk__c: v(stage), ClientNetworkEntityLookup__c: v(client), ClientPreApprovedHoursNumber__c: v(approved), SentBackReasonTxt__c: v(null) } });
+            getDependencies.emit({ blockedBy: [], blocking: [], notStarted });
+            await Promise.resolve();
+            return el.shadowRoot.textContent;
+        };
+        expect(await show(null, "Backlog")).toContain("Client not known.");
+        expect(await show(null, "Ready for Sizing")).toContain("Client not known.");
+        expect(await show("a11", "Backlog")).toBe("");
+        expect(await show(null, "Ready for Final Approval")).toBe("");
+        expect(await show(null, "Ready for Development", { approved: 6 })).toBe("");
+        expect(await show(null, "In Development", { notStarted: false })).toBe("");
+    });
+
+    it("puts the reason on top when the item was sent back", async () => {
+        const el = createElement("c-delivery-work-item-waits", { is: DeliveryWorkItemWaits });
+        el.recordId = "a00";
+        document.body.appendChild(el);
+        const v = (value) => ({ value });
+        getRecord.emit({ fields: { StageNamePk__c: v("In Development"), SentBackReasonTxt__c: v("The date can be in the past"), SentBackByTxt__c: v("Client Approver"), SentBackDateTime__c: v("2026-12-27T12:00:00Z") } });
+        getDependencies.emit({ blockedBy: [dep(1)], blocking: [], notStarted: false });
+        await Promise.resolve();
+        const out = [...el.shadowRoot.querySelectorAll("p")].map((p) => p.textContent.replace(/\s+/g, " ").trim());
+        expect(out[0]).toMatch(/^Sent back .+ by Client Approver: ?The date can be in the past$/);
+        expect(out[1]).toContain("Waiting on 1 item");
+    });
+
     it("shows nothing without dependencies", async () => {
         expect(await lines({ blockedBy: [], blocking: [], notStarted: true })).toEqual([]);
     });

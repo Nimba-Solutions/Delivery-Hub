@@ -28,7 +28,8 @@ function sampleItems() {
             stageEnteredAt: new Date(Date.now() - 5 * 86400000).toISOString(),
             developerName: "Dana Dev",
             developerId: "005000000000001AAA",
-            approvedHours: 40
+            approvedHours: 40,
+            loggedHours: 42.5
         },
         {
             workItemId: ITEM_TWO,
@@ -43,6 +44,14 @@ function sampleItems() {
         }
     ];
 }
+
+it("marks an item that is over its approved hours, and only that one", async () => {
+    const element = createComponent();
+    getInFlightItems.emit(sampleItems());
+    await flushPromises();
+    const marks = [...element.shadowRoot.querySelectorAll(".queue-over")].map((n) => n.textContent);
+    expect(marks).toEqual(["over by 2.5 hours"]);
+});
 
 function createComponent() {
     const element = createElement("c-delivery-in-flight-queue", {

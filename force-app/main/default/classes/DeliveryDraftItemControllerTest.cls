@@ -306,4 +306,28 @@ private class DeliveryDraftItemControllerTest {
         System.assertEquals(8,
             [SELECT EstimatedHoursNumber__c FROM WorkItem__c WHERE Id = :workItemId].EstimatedHoursNumber__c, 'hours used');
     }
+
+    /**
+     * @description A message arrives once: the same key is refused, whatever
+     *              its case. Its next step is shown, and stays off the work item.
+     */
+    @IsTest
+    static void testMessageArrivesOnceWithANextStep() {
+        DraftItem__c d = draft(1, null);
+        d.MessageKeyTxt__c = 'email-abc#1';
+        d.NextStepTxt__c = 'Ask which phone they used';
+        insert d;
+        DraftItem__c again = draft(1, null);
+        again.MessageKeyTxt__c = 'EMAIL-ABC#1';
+        Test.startTest();
+        Boolean second = Database.insert(again, false).isSuccess();
+        List<DeliveryDraftItemController.DraftDTO> rows = DeliveryDraftItemController.getOpenDrafts();
+        Id itemId = DeliveryDraftItemController.acceptDraft(d.Id);
+        Test.stopTest();
+        System.assertEquals(false, second, 'the same message twice');
+        System.assertEquals(1, rows.size(), 'makes one draft');
+        System.assertEquals('Ask which phone they used', rows[0].nextStep, 'with its next step');
+        System.assert(![SELECT DetailsTxt__c FROM WorkItem__c WHERE Id = :itemId].DetailsTxt__c.contains('which phone'),
+            'which stays private');
+    }
 }

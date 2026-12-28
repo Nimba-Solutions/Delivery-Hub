@@ -31,6 +31,7 @@ function sampleItems() {
             briefDescription: "New client portal request",
             createdDate: new Date(Date.now() - 2 * 86400000).toISOString(),
             requestedByName: "client@example.com",
+            clientName: "Acme Bakery",
             currentStage: "Backlog"
         },
         {
@@ -233,5 +234,13 @@ describe("c-delivery-intake-queue home visibility", () => {
         getHiddenHomeComponents.emit({ deliveryIntakeQueue: true });
         await flushPromises();
         expect(element.shadowRoot.querySelector(".queue-card")).toBeNull();
+    });
+
+    it("names the client, and says so when it isn't known", async () => {
+        const element = createComponent();
+        getIntakeItems.emit(sampleItems());
+        await flushPromises();
+        const clients = [...element.shadowRoot.querySelectorAll(".queue-client")].map((n) => n.textContent);
+        expect(clients).toEqual(["Client: Acme Bakery", "Client not known. Set it on the item before you send an offer."]);
     });
 });
