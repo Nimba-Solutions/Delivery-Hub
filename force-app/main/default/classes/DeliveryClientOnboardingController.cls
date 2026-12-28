@@ -29,6 +29,7 @@ global with sharing class DeliveryClientOnboardingController {
         String clientName, String contactEmail, Decimal hourlyRate,
         String contactPhone, String address
     ) {
+        DeliveryAccessService.requireAdmin('add a client');
         validateRequest(clientName, contactEmail, hourlyRate);
         NetworkEntity__c entity = createEntity(clientName, contactEmail, hourlyRate, contactPhone, address);
         Map<String, Object> result = generateAgreement(entity);

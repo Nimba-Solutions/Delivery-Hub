@@ -3,6 +3,12 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>deliveryFirstSteps</componentName>
+                <identifier>c_deliveryFirstSteps</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentName>deliveryClientDashboard</componentName>
                 <identifier>c_deliveryClientDashboard</identifier>
             </componentInstance>

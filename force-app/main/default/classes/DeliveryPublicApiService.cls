@@ -296,8 +296,8 @@ global without sharing class DeliveryPublicApiService {
     private static void routePost(String resource, String jsonBody, Id entityId) {
         if (resource == 'work-items') { postWorkItem(jsonBody, entityId); }
         else if (resource.contains('/comments')) { postComment(resource, jsonBody, entityId); }
-        else if (resource == 'approve-worklogs') { approveReject(jsonBody, true); }
-        else if (resource == 'reject-worklogs') { approveReject(jsonBody, false); }
+        else if (resource == 'approve-worklogs') { approveReject(jsonBody, true, entityId); }
+        else if (resource == 'reject-worklogs') { approveReject(jsonBody, false, entityId); }
         else if (resource == 'log-hours') { postLogHours(jsonBody, entityId); }
         else if (resource == 'document-approve') { postDocumentApprove(jsonBody); }
         else if (resource == 'document-dispute') { postDocumentDispute(jsonBody); }
@@ -821,11 +821,20 @@ global without sharing class DeliveryPublicApiService {
         sendSuccess(new Map<String, Object>{ 'id' => commentId, 'status' => 'Created' }, 201);
     }
 
-    private static void approveReject(String jsonBody, Boolean approve) {
+    private static void approveReject(String jsonBody, Boolean approve, Id entityId) {
         Map<String, Object> bodyMap = (Map<String, Object>) JSON.deserializeUntyped(jsonBody);
         List<Object> rawIds = (List<Object>) bodyMap.get('workLogIds');
         List<Id> ids = new List<Id>();
         if (rawIds != null) { for (Object r : rawIds) { ids.add(Id.valueOf((String) r)); } }
+        // All or nothing: a list with someone else's hours in it changes nothing.
+        Integer theirs = [
+            SELECT COUNT() FROM WorkLog__c
+            WHERE Id IN :ids AND WorkItemLookup__r.ClientNetworkEntityLookup__c = :entityId WITH SYSTEM_MODE
+        ];
+        if (theirs != new Set<Id>(ids).size()) {
+            sendError(403, 'Some of these hours belong to someone else. Nothing was changed.');
+            return;
+        }
         // API-key authenticated caller running as the site user: use the
         // unguarded core (the approver/admin role check is for LWC callers).
         DeliveryTimeLoggerController.decideWorkLogs(ids, approve);
@@ -1076,7 +1085,7 @@ global without sharing class DeliveryPublicApiService {
     }
 
     private static NetworkEntity__c authenticateRequest() {
-        String apiKey = RestContext.request.headers.get('X-Api-Key');
+        String apiKey = header('X-Api-Key');
         if (String.isBlank(apiKey)) { sendError(401, 'Missing X-Api-Key header.'); return null; }
         List<NetworkEntity__c> entities = [
             SELECT Id, Name, EntityTypePk__c, ConnectionStatusPk__c
@@ -1092,7 +1101,7 @@ global without sharing class DeliveryPublicApiService {
         String email = getPortalEmail();
         DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
         if (String.isBlank(email) || settings == null || settings.RequirePortalCodeDateTime__c == null
-            || DeliveryPortalAccessService.isCodeFor(email, RestContext.request.headers.get('X-Portal-Token'))) {
+            || DeliveryPortalAccessService.isCodeFor(email, header('X-Portal-Token'))) {
             return true;
         }
         sendError(403, 'X-Portal-User needs that person\'s access code in X-Portal-Token.');
@@ -1116,8 +1125,18 @@ global without sharing class DeliveryPublicApiService {
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
+    // Some callers send header names in small letters, and this map minds the difference.
+    private static String header(String name) {
+        for (String sent : RestContext.request.headers.keySet()) {
+            if (name.equalsIgnoreCase(sent)) {
+                return RestContext.request.headers.get(sent);
+            }
+        }
+        return null;
+    }
+
     private static String getPortalEmail() {
-        return RestContext.request.headers.get('X-Portal-User');
+        return header('X-Portal-User');
     }
 
     private static Integer getPageOffset() {

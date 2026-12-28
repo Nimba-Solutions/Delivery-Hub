@@ -318,6 +318,7 @@ global without sharing class DeliveryHubSetupController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static void approveConnection(Id networkEntityId) {
+        DeliveryAccessService.requireAdmin('approve a connection');
         if (networkEntityId == null) {
             throw new AuraHandledException('Network Entity ID is required.');
         }
@@ -337,6 +338,12 @@ global without sharing class DeliveryHubSetupController {
         }
         entity.ConnectionStatusPk__c = 'Connected';
         Database.update(entity, AccessLevel.SYSTEM_MODE);
+        if (DeliverySyncEngine.isOff()) {
+            // Approving another org is the choice to sync with it.
+            DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+            settings.DisableSyncCaptureDateTime__c = null;
+            Database.update(settings, AccessLevel.SYSTEM_MODE);
+        }
     }
 
     /**

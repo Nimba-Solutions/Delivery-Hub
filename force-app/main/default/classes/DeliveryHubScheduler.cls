@@ -19,7 +19,7 @@ global without sharing class DeliveryHubScheduler implements Schedulable {
      */
     global void execute(SchedulableContext sc) {
         // While sync between orgs is off, none of its jobs run. The rest of the tick does.
-        if (!isSyncOff()) {
+        if (!DeliverySyncEngine.isOff()) {
             requeueFailedItems();
             requeueStagedItemsWithEndpoint();
             requeuePendingItems();
@@ -39,15 +39,6 @@ global without sharing class DeliveryHubScheduler implements Schedulable {
         recalcWorkItemETAsIfTopOfHour();
         enqueueActivityLogCleanupIfDue();
         runAutoDiagnoseIfEnabled();
-    }
-
-    /**
-     * @description Whether this org has switched off sync with other orgs.
-     * @return true while DisableSyncCaptureDateTime__c is set.
-     */
-    private static Boolean isSyncOff() {
-        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
-        return settings != null && settings.DisableSyncCaptureDateTime__c != null;
     }
 
     /**

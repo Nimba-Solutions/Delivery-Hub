@@ -12,7 +12,8 @@
  *               (not exposed standalone).
  * @author       Cloud Nimbus LLC
  */
-import { LightningElement, track } from 'lwc';
+import { LightningElement, track, wire } from 'lwc';
+import isSimpleViewOn from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliverySimpleViewController.isOn';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.getHiddenWorkspaceTabs';
 import setHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.setHiddenWorkspaceTabs';
@@ -80,6 +81,12 @@ const TABS = [
 export default class DeliveryTabVisibilitySettingsCard extends LightningElement {
     @track hiddenMap = {};
     isLoading = true;
+    isSimple = false;
+
+    @wire(isSimpleViewOn)
+    wiredSimple({ data }) {
+        this.isSimple = data === true;
+    }
 
     connectedCallback() {
         this.loadVisibility();

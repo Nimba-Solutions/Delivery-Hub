@@ -7,7 +7,7 @@
                 </div>
                 <div class="header-text">
                     <h2 class="card-title">Delivery Tab Visibility</h2>
-                    <p class="card-subtitle">Choose which sub-tabs appear inside the Delivery workspace tab. Turn a tab off to hide it; turn it back on to show it again. Default is shown. While Simple View is on, the extra ones stay hidden whatever you choose here.</p>
+                    <p class="card-subtitle">Choose which sub-tabs appear inside the Delivery workspace tab. Turn a tab off to hide it; turn it back on to show it again. Default is shown. Turn Simple View off to change these.</p>
                 </div>
             </div>
         </div>
@@ -38,6 +38,7 @@
                                     variant="label-hidden"
                                     data-key={toggle.key}
                                     checked={toggle.shown}
+                                    disabled={isSimple}
                                     onchange={handleToggle}>
                                 </lightning-input>
                             </div>

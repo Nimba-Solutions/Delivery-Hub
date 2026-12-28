@@ -142,10 +142,13 @@ private class DeliveryHubSetupControllerTest {
                 ConnectionStatusPk__c = 'Pending Approval'
             );
             insert entity;
+            upsert new DeliveryHubSettings__c(
+                SetupOwnerId = UserInfo.getOrganizationId(), DisableSyncCaptureDateTime__c = Datetime.now());
 
             Test.startTest();
             DeliveryHubSetupController.approveConnection(entity.Id);
             Test.stopTest();
+            System.assertEquals(null, DeliveryHubSettings__c.getOrgDefaults().DisableSyncCaptureDateTime__c, 'approving turns sync on');
 
             NetworkEntity__c updated = [SELECT ConnectionStatusPk__c FROM NetworkEntity__c WHERE Id = :entity.Id];
             System.assertEquals('Connected', updated.ConnectionStatusPk__c, 'Connection should be approved (Connected)');

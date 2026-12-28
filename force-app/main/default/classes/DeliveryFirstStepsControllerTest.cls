@@ -7,6 +7,7 @@
  * @author       Cloud Nimbus LLC
  */
 @IsTest
+@SuppressWarnings('PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 private class DeliveryFirstStepsControllerTest {
 
     private static String refusalFrom(String step, Id clientId) {
@@ -17,6 +18,10 @@ private class DeliveryFirstStepsControllerTest {
                 DeliveryFirstStepsController.saveCompany('');
             } else if (step == 'company') {
                 DeliveryFirstStepsController.saveCompany('Acme Web Studio');
+            } else if (step == 'bad email') {
+                DeliveryFirstStepsController.saveClient(null, 'Acme Bakery', 'not an email', 100);
+            } else if (step == 'not a client') {
+                DeliveryFirstStepsController.saveClient([SELECT Id FROM NetworkEntity__c WHERE EntityTypePk__c = 'Vendor'].Id, 'Acme', null, 100);
             } else if (step == 'no rate') {
                 DeliveryFirstStepsController.saveClient(null, 'Acme Bakery', null, 0);
             } else if (step == 'client') {
@@ -88,8 +93,9 @@ private class DeliveryFirstStepsControllerTest {
     static void testRefusals() {
         NetworkEntity__c c = new NetworkEntity__c(Name = 'Acme Bakery', EntityTypePk__c = 'Client', StatusPk__c = 'Active');
         insert c;
+        DeliveryFirstStepsController.saveCompany('Acme Web Studio');
         Test.startTest();
-        for (String step : new List<String>{ 'no company', 'no name', 'no rate', 'nobody', 'no title', 'no client' }) {
+        for (String step : new List<String>{ 'company', 'bad email', 'not a client', 'no company', 'no name', 'no rate', 'nobody', 'no title', 'no client' }) {
             System.assertEquals('refused', refusalFrom(step, c.Id), step);
         }
         DeliveryAccessService.adminOverride = false;

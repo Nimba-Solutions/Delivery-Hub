@@ -6,7 +6,7 @@
  *               real records, and the card goes away when all are done.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity')
 public with sharing class DeliveryFirstStepsController {
 
     private static final Integer TITLE_MAX = 255;
@@ -90,6 +90,9 @@ public with sharing class DeliveryFirstStepsController {
     public static void saveCompany(String companyName) {
         requireAdmin();
         requireName(companyName, 'Enter your company\'s name first.');
+        if ([SELECT COUNT() FROM NetworkEntity__c WHERE EntityTypePk__c IN ('Vendor', 'Both') WITH SYSTEM_MODE] > 0) {
+            throw refusal('Your company is already here. Refresh the page.');
+        }
         save(new NetworkEntity__c(Name = companyName.trim(), EntityTypePk__c = 'Vendor', StatusPk__c = 'Active'));
     }
 
@@ -106,6 +109,12 @@ public with sharing class DeliveryFirstStepsController {
         requireName(clientName, 'Enter the client\'s name first.');
         if (rate == null || rate <= 0) {
             throw refusal('Enter what an hour costs, above zero.');
+        }
+        if (String.isNotBlank(email) && !Pattern.matches('[^@\\s]+@[^@\\s]+\\.[^@\\s]+', email.trim())) {
+            throw refusal('That email address isn\'t complete.');
+        }
+        if (clientId != null && [SELECT COUNT() FROM NetworkEntity__c WHERE Id = :clientId AND EntityTypePk__c = 'Client' WITH SYSTEM_MODE] == 0) {
+            throw refusal('That is not a client. Refresh the page.');
         }
         NetworkEntity__c client = new NetworkEntity__c(
             Id = clientId, Name = clientName.trim(), DefaultHourlyRateCurrency__c = rate, EntityTypePk__c = 'Client', StatusPk__c = 'Active');

@@ -43,7 +43,7 @@ public without sharing class DeliveryBountyClaimTriggerHandler {
      */
     @SuppressWarnings('PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.NcssMethodCount')
     private static void handleAfterInsert(List<BountyClaim__c> newClaims) {
-        if (DeliverySyncEngine.isSyncContext) { return; }
+        if (DeliverySyncEngine.isSyncContext || DeliverySyncEngine.isOff()) { return; }
 
         // Query parent WorkItem -> ClientNetworkEntity for routing
         Set<Id> workItemIds = new Set<Id>();

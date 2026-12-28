@@ -55,6 +55,7 @@ public with sharing class DeliveryHomeVisibilityController {
      */
     @AuraEnabled
     public static Map<String, Boolean> setHiddenHomeComponents(Map<String, Boolean> hidden) {
+        DeliveryAccessService.requireAdmin('change what everyone sees');
         try {
             Map<String, Boolean> requested = hidden != null ? hidden : new Map<String, Boolean>();
             DeliveryHubSettings__c settings = getOrCreateSettings();
@@ -69,9 +70,7 @@ public with sharing class DeliveryHomeVisibilityController {
                 settings.put(fieldApiName, shouldHide ? (existing != null ? existing : Datetime.now()) : null);
             }
 
-            SObjectAccessDecision decision = Security.stripInaccessible(
-                AccessType.UPSERTABLE, new List<DeliveryHubSettings__c>{ settings });
-            upsert decision.getRecords();
+            Database.upsert(settings, AccessLevel.SYSTEM_MODE);
 
             // Re-read from the org default so the returned map reflects what was persisted.
             return buildHiddenMap(DeliveryHubSettings__c.getOrgDefaults());

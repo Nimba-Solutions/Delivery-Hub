@@ -9,7 +9,8 @@
  *               deliverySettingsContainer (not exposed standalone).
  * @author       Cloud Nimbus LLC
  */
-import { LightningElement, track } from 'lwc';
+import { LightningElement, track, wire } from 'lwc';
+import isSimpleViewOn from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliverySimpleViewController.isOn';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getHiddenHomeComponents from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHomeVisibilityController.getHiddenHomeComponents';
 import setHiddenHomeComponents from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHomeVisibilityController.setHiddenHomeComponents';
@@ -92,6 +93,12 @@ const COMPONENTS = [
 export default class DeliveryHomeVisibilitySettingsCard extends LightningElement {
     @track hiddenMap = {};
     isLoading = true;
+    isSimple = false;
+
+    @wire(isSimpleViewOn)
+    wiredSimple({ data }) {
+        this.isSimple = data === true;
+    }
 
     connectedCallback() {
         this.loadVisibility();
