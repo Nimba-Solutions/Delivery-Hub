@@ -35,4 +35,4 @@ Most people need one of these five.
 
 ## Archive
 
-[`archive/`](archive/) keeps old audits, plans and descriptions for history. Do not use them as instructions. The [sync guide](archive/sync/SYNC_API_GUIDE.md) is there too. Sync between orgs is no longer offered, and the guide is kept for existing connections.
+[`archive/`](archive/) keeps old audits, plans and descriptions for history. Do not use them as instructions. [Feature notes](archive/feature-notes-2026-06.md) covers saved filters, the timeline, replying by email and AI. The [sync guide](archive/sync/SYNC_API_GUIDE.md) is there too. Sync between orgs is no longer offered, and the guide is kept for existing connections.

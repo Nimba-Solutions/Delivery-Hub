@@ -68,7 +68,7 @@ If the approver is a client, give them a Salesforce login and the `DeliveryHubAp
 2. Enter the company name, contact email and hourly rate.
 3. Press **Create Client & Generate Agreement**.
 
-This creates the client and a draft agreement. You do not have to use the agreement. If you send it, note that the email has the PDF attached but no signing link. See [document signing](DOCUMENT_ACTIONING_FEATURE.md).
+This creates the client and a draft agreement. You do not have to use the agreement. If you send it, note that the email has the PDF attached but no way to sign online. See [document signing](DOCUMENT_ACTIONING_FEATURE.md).
 
 ## 6. Try one item from start to finish
 
@@ -77,7 +77,7 @@ Follow the [user guide](flow/confirmed-happy-path.md) with one small item. In sh
 1. Create a work item and **set its client**. An item with no client is left off the invoice, and nothing warns you.
 2. Add a request with hours, and send it.
 3. Approve it as the approver.
-4. Log one hour, move the item to Deployed to Prod, and mark it done.
+4. Log one hour. Set **Stage Name** on the item to Deployed to Prod. Then mark it done under Close Outs.
 5. Generate the invoice.
 
 Check that the invoice shows your company's name, one hour and the right total.
@@ -94,7 +94,7 @@ Repeat the steps in production once you are happy.
 |---|---|
 | `DeliveryHubApp` | Everyone who works with items. Given to all active standard users by the installer |
 | `DeliveryHubAdmin_App` | Administrators. Given to System Administrators by the installer |
-| `DeliveryHubGuestUser` | The guest user of a public Salesforce Site. Only needed for outside signing or public API access |
+| `DeliveryHubGuestUser` | The guest user of a public Salesforce Site. Only needed for public API access, or a signing page you build yourself |
 | `Delivery_Hub_Gantt_Fullscreen` | Optional full-screen timeline |
 
 To give one to someone else, go to **Setup > Permission Sets**, open it, and press **Manage Assignments**.
@@ -108,7 +108,7 @@ Everything here is off until you turn it on.
 | Feature | How to turn it on |
 |---|---|
 | AI drafting | **Delivery Hub Settings** tab, **OpenAI**. Add your own OpenAI key. Work item text is then sent to OpenAI when you use an AI feature. Read [SECURITY.md](../SECURITY.md) first for how the key is stored |
-| Hours need approval before billing | Set `RequireWorkLogApprovalDateTime__c`. New hours start as Draft and stay off invoices until approved |
+| Hours need approval before billing | Set `RequireWorkLogApprovalDateTime__c`. New hours start as Draft and stay off invoices until approved. Approve them on the **Activity Feed** tab, under Hours |
 | Block hours over the approved amount | Set `EnforceApprovalCapDateTime__c`. Without it, extra hours are saved and the request moves to Budget Hold |
 | Show hours logged on unapproved work | Set `EnableUnapprovedHoursFlagDateTime__c`. A card appears on the Delivery Hub Home page |
 | A copy of every document email | **Delivery Hub Settings** tab, **General**, "Document CC Email" |
@@ -136,7 +136,7 @@ The installer runs again. It does not change settings you have already saved. It
 | An invoice for zero, or missing items | The work item has no client, or the hours are outside the dates | Set the client on the item, check the dates, generate again |
 | The wrong company on an invoice | An older Vendor or Both record exists | Correct that record, then generate again |
 | You cannot approve a request | It has not been sent, or you are not the approver | Send the offer first. Check the approver setting |
-| Close Outs is empty | It only lists items in the Deployed to Prod stage | Move the item to that stage |
+| Close Outs is empty | It only lists items in the Deployed to Prod stage | Set **Stage Name** on the item to that stage |
 | No Log Time card | You are in the admin app | Open the item in the Delivery Hub app |
 | A document email could not be sent | Often, Salesforce has not verified your sending domain | Set up DKIM keys, or a verified Org-Wide Email Address in the settings |
 | No scheduled jobs named "Delivery Hub Sync" | The installer could not schedule them | Run `delivery.DeliveryHubScheduler.scheduleAll();` in the Developer Console |

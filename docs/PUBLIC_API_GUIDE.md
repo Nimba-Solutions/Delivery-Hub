@@ -40,7 +40,7 @@ You should see a JSON response with `"success": true` and your dashboard data.
 
 ## Overview
 
-The Public API allows non-Salesforce clients (websites, mobile apps, external platforms) to interact with Delivery Hub data. All requests are authenticated via API key and scoped to a single NetworkEntity.
+The Public API allows non-Salesforce clients (websites, mobile apps, external platforms) to interact with Delivery Hub data. All requests are authenticated via API key. Most are scoped to a single NetworkEntity. The exceptions are the feature routes, the scratch-org routes and `/api/board-summary`, which cover the whole org.
 
 **Endpoint base**: `/services/apexrest/delivery/deliveryhub/v1/api/`
 
@@ -84,7 +84,7 @@ Error responses:
 | GET | `/api/pending-approvals` | Draft work logs awaiting approval |
 | POST | `/api/approve-worklogs` | Batch approve draft work logs |
 | POST | `/api/reject-worklogs` | Batch reject draft work logs |
-| GET | `/api/board-summary` | AI-generated board summary (returns `summary: null` when AI is not configured or no data) |
+| GET | `/api/board-summary` | **Org-wide, not entity-scoped.** AI-generated summary of all active work, for every client (returns `summary: null` when AI is not configured or no data) |
 | GET | `/api/files` | Files attached to the entity's work items |
 
 ### Portal-user (multi-entity) headers
@@ -846,7 +846,7 @@ curl -s -X POST \
 
 ### GET /api/board-summary
 
-Returns an AI-generated summary of the current board state. Uses the `DeliveryAiController.draftBoardSummary()` method internally. If AI generation fails, returns `null` for the summary field instead of an error.
+**This covers every client in the org, whichever key is used.** Returns an AI-generated summary of the current board state. Uses the `DeliveryAiController.draftBoardSummary()` method internally. If AI generation fails, returns `null` for the summary field instead of an error.
 
 **Request**:
 
@@ -1619,7 +1619,7 @@ String newKey = EncodingUtil.convertToHex(Crypto.generateAesKey(256));
 
 ### Data Scoping
 
-All data is scoped to the authenticated NetworkEntity. The API key determines which entity you are. You can only see WorkItems where `ClientNetworkEntityLookup__c` matches your entity. Attempting to access another entity's work items returns 403.
+Work items, comments, hours, files and document lists are scoped to the authenticated NetworkEntity. The feature routes, the scratch-org routes and `/api/board-summary` are not. The API key determines which entity you are. You can only see WorkItems where `ClientNetworkEntityLookup__c` matches your entity. Attempting to access another entity's work items returns 403.
 
 ### Connection Lifecycle
 
@@ -1657,8 +1657,8 @@ The Public API supports opt-in rate limiting to protect org resources. When enab
 Set `PublicApiRateLimitNumber__c` on the `DeliveryHubSettings__c` custom setting to activate rate limiting:
 
 ```apex
-DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
-s.PublicApiRateLimitNumber__c = 100; // 100 requests per hour per entity
+delivery__DeliveryHubSettings__c s = delivery__DeliveryHubSettings__c.getOrgDefaults();
+s.delivery__PublicApiRateLimitNumber__c = 100; // 100 requests per hour per entity
 upsert s;
 ```
 

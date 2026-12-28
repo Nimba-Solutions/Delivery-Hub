@@ -1,19 +1,30 @@
 # Document Actioning + Signatures Feature
 
-**Built and tested. Outside signers need a public Salesforce Site.**
+**People in your org can sign. There is no ready-made way for people outside Salesforce to sign.**
 
 Signing is part of the package. It does not use DocuSign. For each signer it saves the consent, name, time, address and browser.
 
-## How to use it
+## How to use it inside your org
 
-1. Generate a Client Agreement or a Contractor Agreement. A signature slot is made for each signer.
-2. Open the document and press **Copy Signer Link** next to a slot. Send the link yourself. The agreement email has the PDF attached but no signing link.
-3. The link opens a page in your org. People outside Salesforce can open it only through a public Salesforce Site. The package does not include one. Create it in Setup and give its guest user the `DeliveryHubGuestUser` permission set. Then replace the start of the copied link with your Site's address, because the button copies an address inside your org.
+1. Set `EnableAdminSigningDateTime__c` on Delivery Hub Settings.
+2. Generate a Client Agreement or a Contractor Agreement. A signature slot is made for each signer.
+3. Open the document and sign each slot.
 4. When every slot is signed, the document becomes Approved.
 
-To sign inside the org as an administrator, set `EnableAdminSigningDateTime__c` on Delivery Hub Settings.
+## Signing from outside Salesforce
 
-**Limits.** Signing by someone outside Salesforce has not been tested on a fresh install. The check behind `hashChainVerified` can report good records as broken, so do not use it as proof. See [SECURITY.md](../SECURITY.md). We make no claim that this meets a specific law.
+**The Copy Signer Link button does not give a working signing page.** It copies an address of the PDF page, and that page does not read the signer's code. The agreement email has the PDF attached but no signing link.
+
+The parts to build your own page are there:
+
+- `POST /sign/{signerToken}` takes a signature. See the [API guide](PUBLIC_API_GUIDE.md).
+- The `deliveryDocumentSignPortal` component can be placed on an Experience Cloud page. It reads `token` from the address.
+
+Both need a public site, which the package does not include, and the `DeliveryHubGuestUser` permission set for its guest user. Neither was tested on a fresh install.
+
+## Limits
+
+The check behind `hashChainVerified` can report good records as broken, so do not use it as proof. See [SECURITY.md](../SECURITY.md). We make no claim that this meets a specific law.
 
 The rest of this page is the build history. Class and field lists below are from April 2026.
 

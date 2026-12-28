@@ -53,7 +53,7 @@ In the **Delivery Hub Admin** app:
 3. Fill in **Quoted Hours**.
 4. Fill in **Cost Rate** only if this work has its own rate. The invoice then uses it instead of the client's default rate.
 5. Save, and open the request.
-6. Press **Send Offer to Vendor**. It sends the request for approval, whatever the name suggests. The status becomes Offer Sent.
+6. Press **Send Offer to Vendor**. It sends the request for approval, whatever the name suggests. The status becomes Offer Sent. The message says the offer will be pushed to the vendor. You can ignore that.
 
 ## 4. Decide
 
@@ -72,7 +72,7 @@ Delivery Hub saves who decided and when.
 
 Move the item along the board as the work goes on. Use the comments on the item to say what was done.
 
-When the work is live, move the item to **Deployed to Prod**.
+When the work is live, move the item to **Deployed to Prod**. The board only offers the next few stages. To skip ahead, change **Stage Name** on the item page.
 
 ## 6. Log hours
 

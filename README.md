@@ -59,7 +59,7 @@ Two things to know before you start:
 You do not need any of these to run the steps above.
 
 - **Board and timeline.** A Kanban board and a Gantt timeline. The board's stages come from custom metadata. Seven workflow types ship: Software Delivery, Loan Approval, Change Management, Implementation Project, Onboarding Checklist, Operations and Support Triage.
-- **Documents.** Templates for invoices, status reports, client agreements, contractor agreements and a security audit. Signing is built in. To let people outside Salesforce sign, you first set up a public Salesforce Site.
+- **Documents.** Templates for invoices, status reports, client agreements, contractor agreements and a security audit. People in your org can sign documents. Signing by people outside Salesforce needs a page you build yourself.
 - **REST API.** For websites and other systems. See the [API guide](docs/PUBLIC_API_GUIDE.md).
 - **CSV import** of existing work.
 - **Off until you turn them on:** email and bell notifications, Slack comments, AI drafting with your own OpenAI key, scheduled invoices, overdue reminders and the daily digest.

@@ -161,9 +161,9 @@ If Step 1 doesn't deliver to Slack:
 1. **Check `AsyncApexJob`** in Setup → Apex Jobs for a recent `DeliverySlackService.postCommentBatch` entry — if it shows "Failed" with a callout exception, the webhook URL is bad. If it doesn't appear at all, the trigger gate is wrong (see #2).
 2. **Confirm the gate** — run in Execute Anonymous:
    ```apex
-   DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
-   System.debug('EnableSlackCommentSyncDateTime__c=' + s.EnableSlackCommentSyncDateTime__c);
-   System.debug('SlackWebhookUrlTxt__c=' + s.SlackWebhookUrlTxt__c);
+   delivery__DeliveryHubSettings__c s = delivery__DeliveryHubSettings__c.getOrgDefaults();
+   System.debug('EnableSlackCommentSyncDateTime__c=' + s.delivery__EnableSlackCommentSyncDateTime__c);
+   System.debug('SlackWebhookUrlTxt__c=' + s.delivery__SlackWebhookUrlTxt__c);
    ```
    Both must be non-null. If they aren't, re-run the Step 6 anon Apex from the activation runbook.
 3. **Test the webhook URL directly** from the Settings LWC (the existing `DeliverySlackService.testWebhook` AuraEnabled method posts a "connected" message). If that fails with `Failed (404)` or similar, the webhook URL is wrong — re-copy it from Slack app config → Incoming Webhooks.

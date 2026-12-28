@@ -48,9 +48,11 @@ This describes the code on `main`. Some protections are off until you turn them 
 ### API access
 
 - **Public API:** needs an `X-Api-Key` that matches a connected
-  `NetworkEntity__c`. Most routes return only that company's data. The feature
-  and scratch-org routes cover the whole org. See the
-  [API guide](docs/PUBLIC_API_GUIDE.md).
+  `NetworkEntity__c`. Most routes return only that company's data. These cover
+  the whole org: the feature routes, the scratch-org routes, and
+  `GET /api/board-summary`, which summarizes the active work of **every**
+  client. Do not give a client a key that can reach it if you have more than one
+  client and an OpenAI key set. See the [API guide](docs/PUBLIC_API_GUIDE.md).
 - **Rate limits are off by default.** Set `PublicApiRateLimitNumber__c` and
   `SyncApiRateLimitNumber__c` to turn them on.
 - **Sync API:** no longer offered, kept for existing connections. Its key check

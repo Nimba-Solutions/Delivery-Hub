@@ -111,7 +111,7 @@ The sync engine handles bidirectional data replication between connected Salesfo
 | **DeliveryHubPoller** | Schedulable. Polls connected vendor orgs for staged changes on a 15-minute schedule. |
 | **DeliveryHubScheduler** | Scheduled tick. Drains Pending SyncItems via `requeuePendingItems()` every 15 minutes in addition to its existing reconciliation and poller work, so Pending backlog self-heals without admin intervention. |
 
-**Sharing rule:** relay-minting paths MUST be `without sharing` (`DeliverySyncEngine`, `DeliveryWorkLogRelayMinter`) — inbound REST runs as the Site Guest User (forced-Private record access), and `WITH SYSTEM_MODE` bypasses FLS but NOT sharing, so eligibility queries inside a `with sharing` class return empty and silently mint nothing (2026-06 nimba incident: 65 WorkLog rows / 138.5h never relayed to the billing org).
+**Sharing rule:** relay-minting paths MUST be `without sharing` (`DeliverySyncEngine`, `DeliveryWorkLogRelayMinter`) — inbound REST runs as the Site Guest User (forced-Private record access), and `WITH SYSTEM_MODE` bypasses FLS but NOT sharing, so eligibility queries inside a `with sharing` class return empty and silently mint nothing (this once left work logs unsent to the billing org).
 
 ### Push Flow
 
@@ -161,7 +161,7 @@ PR #758 extended the same Pending pattern to `WorkItemDependency__c` cross-org s
 
 ### Cross-Path GlobalSourceId Dedup (PR #757)
 
-When the same record reaches a receiver via **two different paths** (e.g., dh-prod gets a WorkItem from Nimba via the normal sync path AND via a cloudnimbusllc.com webhook ingest at roughly the same time), the receiver could create duplicate WorkItem rows because each path looks up the local record via a different lookup chain (bridge vs. direct-id). PR #757 adds a `GlobalSourceIdTxt__c`-based pre-INSERT check in `DeliverySyncItemIngestor.processInboundItem` that suppresses the second create when an existing local record already carries the same GlobalSourceId. Eliminates the dh-prod CREATE-duplicate gap that was producing ghost rows.
+When the same record reaches a receiver via **two different paths** (e.g., one org gets a WorkItem from another via the normal sync path AND via a cloudnimbusllc.com webhook ingest at roughly the same time), the receiver could create duplicate WorkItem rows because each path looks up the local record via a different lookup chain (bridge vs. direct-id). PR #757 adds a `GlobalSourceIdTxt__c`-based pre-INSERT check in `DeliverySyncItemIngestor.processInboundItem` that suppresses the second create when an existing local record already carries the same GlobalSourceId. Eliminates the duplicate-create gap that was producing ghost rows.
 
 ### Soft-Delete Normalize + isSyncContext Relay (PR #759)
 
