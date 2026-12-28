@@ -5,6 +5,10 @@
         <visible>true</visible>
     </applicationVisibilities>
     <classAccesses>
+        <apexClass>DeliveryDocumentPdfController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>DeliveryActivityDashboardController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -1781,6 +1785,14 @@
         <object>DraftItem__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
+    <pageAccesses>
+        <apexPage>DeliveryDocumentPdf</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
+    <pageAccesses>
+        <apexPage>DeliveryDocumentView</apexPage>
+        <enabled>true</enabled>
+    </pageAccesses>
     <tabSettings>
         <tab>ActivityLog__c</tab>
         <visibility>Visible</visibility>

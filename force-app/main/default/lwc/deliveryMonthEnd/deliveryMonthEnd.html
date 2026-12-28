@@ -1,0 +1,44 @@
+<template>
+    <lightning-card title="Month end: do hours and invoice match?" icon-name="standard:partner_fund_claim">
+        <lightning-button slot="actions" label="Check again" icon-name="utility:refresh" disabled={isLoading} onclick={handleCheck}></lightning-button>
+        <div class="controls">
+            <lightning-combobox label="Month" value={month} options={monthOptions} onchange={handleMonth}></lightning-combobox>
+        </div>
+        <p class="hint" role="status">{summary}</p>
+        <template lwc:if={hasAnything}>
+            <ul class="list">
+                <template for:each={viewClients} for:item="c">
+                    <li key={c.key} class="row">
+                        <div class="info">
+                            <div class="title">{c.clientName}: <span class={c.answerClass}>{c.answer}</span></div>
+                            <p>{c.detail}</p>
+                            <template lwc:if={c.reasonRows.length}>
+                                <ul class="why">
+                                    <template for:each={c.reasonRows} for:item="r">
+                                        <li key={r.key}>{r.text}</li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <template lwc:if={c.noteText}>
+                                <p class="basis">{c.noteText}</p>
+                            </template>
+                        </div>
+                    </li>
+                </template>
+                <template lwc:if={hasNoClient}>
+                    <li class="row">
+                        <div class="info">
+                            <div class="title">Items with no client</div>
+                            <p>{noClientText}</p>
+                            <ul class="why">
+                                <template for:each={noClientRows} for:item="r">
+                                    <li key={r.key}>{r.text}</li>
+                                </template>
+                            </ul>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+        </template>
+    </lightning-card>
+</template>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ApprovedDateTime__c</fullName>
+    <description>When these hours were approved. Who approved them is in Approved By.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set when the hours are approved.</inlineHelpText>
+    <label>Approved On</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

@@ -1,0 +1,75 @@
+<template>
+    <lightning-card title="Suggested hours" icon-name="standard:timesheet_entry">
+        <lightning-button slot="actions" label="Refresh" icon-name="utility:refresh" onclick={handleRefresh}></lightning-button>
+        <p class="hint">{summary}</p>
+        <template lwc:if={resultMessage}>
+            <p class="result" role="status">{resultMessage}</p>
+        </template>
+        <template lwc:if={overNotes.length}>
+            <div class="over" role="alert">
+                <strong>Past the approved hours</strong>
+                <template for:each={overNotes} for:item="note">
+                    <p key={note}>{note}</p>
+                </template>
+            </div>
+        </template>
+        <template lwc:if={errorMessage}>
+            <p class="error" role="alert">{errorMessage}</p>
+        </template>
+        <template lwc:if={hasRows}>
+            <ul class="list">
+                <template for:each={viewRows} for:item="row">
+                    <li key={row.draftId} class="row">
+                        <template lwc:if={row.isEditing}>
+                            <div class="form">
+                                <lightning-record-picker label="Work item" object-api-name={workItemObject} display-info={itemDisplay} matching-info={itemMatching} placeholder="Search by name or number" value={editItemId} onchange={handleItemChange}></lightning-record-picker>
+                                <lightning-input type="date" label="Day" value={row.workDate} data-field="day"></lightning-input>
+                                <lightning-input label="Hours" value={row.hoursInput} data-field="hours"></lightning-input>
+                                <lightning-input label="What was done (clients can read this)" value={row.description} data-field="text"></lightning-input>
+                                <div class="actions">
+                                    <lightning-button variant="brand" label="Save" data-id={row.draftId} disabled={isSaving} onclick={handleSave}></lightning-button>
+                                    <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancel}></lightning-button>
+                                </div>
+                                <template lwc:if={formError}>
+                                    <p class="error" role="alert">{formError}</p>
+                                </template>
+                            </div>
+                        </template>
+                        <template lwc:else>
+                            <div class="info">
+                                <div class="title">{row.title}</div>
+                                <template lwc:if={row.extraText}>
+                                    <p>{row.extraText}</p>
+                                </template>
+                                <template lwc:if={row.basis}>
+                                    <p class="basis">Based on {row.basis}</p>
+                                </template>
+                                <template lwc:if={row.why}>
+                                    <p class="error"><strong>{row.whyLead}</strong> {row.why}</p>
+                                </template>
+                                <template lwc:if={row.warning}>
+                                    <p class="warn"><strong>Check first:</strong> {row.warning}</p>
+                                </template>
+                            </div>
+                            <div class="actions">
+                                <template lwc:if={row.isReady}>
+                                    <lightning-button label="Accept" data-id={row.draftId} disabled={isSaving} onclick={handleAcceptOne}></lightning-button>
+                                </template>
+                                <template lwc:if={row.isHeld}>
+                                    <lightning-button label="Load it anyway" data-id={row.draftId} disabled={isSaving} onclick={handleLoadAnyway}></lightning-button>
+                                </template>
+                                <lightning-button label="Change" data-id={row.draftId} disabled={isSaving} onclick={handleChange}></lightning-button>
+                                <lightning-button variant="destructive-text" label="Reject" data-id={row.draftId} disabled={isSaving} onclick={handleReject}></lightning-button>
+                            </div>
+                        </template>
+                    </li>
+                </template>
+            </ul>
+            <template lwc:if={readyCount}>
+                <div class="foot">
+                    <lightning-button variant="brand" label={acceptAllLabel} disabled={isSaving} onclick={handleAcceptAll}></lightning-button>
+                </div>
+            </template>
+        </template>
+    </lightning-card>
+</template>

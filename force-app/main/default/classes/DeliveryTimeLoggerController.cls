@@ -98,16 +98,37 @@ global with sharing class DeliveryTimeLoggerController {
             return;
         }
         List<WorkLog__c> logs = [
-            SELECT Id, StatusPk__c FROM WorkLog__c
+            SELECT Id, StatusPk__c, ApprovedByTxt__c, WorkDescriptionTxt__c FROM WorkLog__c
             WHERE Id IN :workLogIds AND StatusPk__c = :STATUS_DRAFT
             WITH SYSTEM_MODE
         ];
         String target = approve ? STATUS_APPROVED : STATUS_REJECTED;
+        List<WorkLog__c> decided = new List<WorkLog__c>();
         for (WorkLog__c wl : logs) {
+            // Put off with the first version of "defer": approving it here would bill it by accident.
+            if (DeliveryBillableHoursService.wasDeferredTheOldWay(wl)) {
+                continue;
+            }
+            decided.add(wl);
             wl.StatusPk__c = target;
+            if (approve) {
+                stampApproval(wl);
+            }
         }
-        if (!logs.isEmpty()) {
-            Database.update(logs, AccessLevel.SYSTEM_MODE);
+        if (!decided.isEmpty()) {
+            Database.update(decided, AccessLevel.SYSTEM_MODE);
+        }
+    }
+
+    /**
+     * @description Records who approved a log and when. Approved By holds a
+     *              list, because an approval chain can have several people.
+     * @param wl The log being approved (not saved here).
+     */
+    public static void stampApproval(WorkLog__c wl) {
+        wl.ApprovedDateTime__c = Datetime.now();
+        if (String.isBlank(wl.ApprovedByTxt__c)) {
+            wl.ApprovedByTxt__c = JSON.serialize(new List<Id>{ UserInfo.getUserId() });
         }
     }
 }

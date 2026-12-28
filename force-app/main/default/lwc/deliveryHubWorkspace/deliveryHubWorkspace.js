@@ -12,6 +12,7 @@
  */
 import { LightningElement, track, wire } from 'lwc';
 import isAdminUser from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHubDashboardController.isAdminUser';
+import canSeeBilling from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHoursDraftController.canSeeBilling';
 import getHiddenWorkspaceTabs from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTabVisibilityController.getHiddenWorkspaceTabs';
 
 // The 10 toggleable non-admin tabs, in render order. Used to fall back to the first
@@ -39,6 +40,7 @@ export default class DeliveryHubWorkspace extends LightningElement {
     // for them since the Apex scopes it to triagers.
     @track activeTab = 'intake';
     @track isAdmin = false;
+    canBill = false;
     // tab value → isHidden. Empty until the wire returns → every tab shown by default.
     @track hiddenTabs = {};
     _userPicked = false;
@@ -53,6 +55,12 @@ export default class DeliveryHubWorkspace extends LightningElement {
             this.isAdmin = data;
             this.resolveActiveTab();
         }
+    }
+
+    // No answer or no access means no tab.
+    @wire(canSeeBilling)
+    wiredBilling({ data }) {
+        this.canBill = data === true;
     }
 
     @wire(getHiddenWorkspaceTabs)

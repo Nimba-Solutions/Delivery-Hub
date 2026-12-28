@@ -637,7 +637,7 @@ public without sharing class DeliveryDocumentPdfController {
         if (amount == null) {
             return '$0.00';
         }
-        return '$' + amount.setScale(2).format();
+        return DeliveryBillableHoursService.dollars(amount);
     }
 
     private static String formatAddressForPdf(String addr) {
