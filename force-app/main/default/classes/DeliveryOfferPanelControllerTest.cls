@@ -275,6 +275,8 @@ private class DeliveryOfferPanelControllerTest {
                 AccessLevel.SYSTEM_MODE).isSuccess(), 'an approved quote stays as approved');
             update new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = 7);
             update new WorkRequest__c(Id = req.Id, StatusPk__c = 'Budget Hold');
+            System.assert(!Database.update(new WorkRequest__c(Id = req.Id, QuotedHoursNumber__c = 25), false,
+                AccessLevel.SYSTEM_MODE).isSuccess(), 'nor while it is on Budget Hold');
         }
         System.assertEquals('Budget Hold', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :req.Id].StatusPk__c,
             'approved work can still go over its hours, whoever logs them');
