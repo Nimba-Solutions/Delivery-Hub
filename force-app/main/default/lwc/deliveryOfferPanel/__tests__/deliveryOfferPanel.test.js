@@ -10,6 +10,7 @@ import { createElement } from "lwc";
 import DeliveryOfferPanel from "c/deliveryOfferPanel";
 import getOffer from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.getOffer";
 import askForMore from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.askForMore";
+import sendProject from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.sendProject";
 import sendOffer from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.sendOffer";
 
 const BASE = { state: "not_sent", canSend: true, itemLabel: "Order form", estimatedHours: 6, approverId: "005A", approvers: [{ label: "Client Approver", value: "005A" }] };
@@ -158,5 +159,27 @@ describe("c-delivery-offer-panel", () => {
         await flush();
         expect(send(el)).toBeNull();
         expect(error(el).textContent).toContain("already waiting");
+    });
+
+    it("offers the steps of a project, not the project itself", async () => {
+        const project = { steps: 7, ready: 5, readyHours: 48, waiting: 1, approved: 0, approvedHours: 0, declined: 0, withoutHours: ["Test a whole order"] };
+        sendProject.mockResolvedValue(4);
+        const el = await mount({ project });
+        const toasts = [];
+        el.addEventListener("lightning__showtoast", (e) => toasts.push(e.detail.message));
+        expect(status(el)).toBe("7 open steps: 1 waiting for an answer, 5 ready to send (48 hours), 1 without hours.");
+        expect(el.shadowRoot.textContent).toContain("Add hours before these can be sent: Test a whole order.");
+        expect(el.shadowRoot.querySelector('[data-field="hours"]')).toBeNull();
+        expect(send(el).label).toBe("Send 5 steps for approval");
+        send(el).click();
+        await flush();
+        expect(sendProject).toHaveBeenCalledWith({ projectId: "a01", approverId: "005A", expected: 5 });
+        expect(toasts).toEqual(["4 waiting for an answer, 1 approved by the standing allowance."]);
+    });
+
+    it("shows a client the project without a button", async () => {
+        const el = await mount({ canSend: false, approvers: [], project: { steps: 1, ready: 1, readyHours: 1, waiting: 0, approved: 0, approvedHours: 0, declined: 0, withoutHours: [] } });
+        expect(status(el)).toContain("1 open step: 1 ready to send");
+        expect(send(el)).toBeNull();
     });
 });

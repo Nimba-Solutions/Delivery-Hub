@@ -350,6 +350,63 @@ private class DeliveryOfferPanelControllerTest {
         System.assertEquals('Ready for Development', wi.StageNamePk__c, 'and the item moves');
     }
 
+    /**
+     * @description One press offers every step that has hours and no answer yet,
+     *              each at its own estimate, and leaves the others alone.
+     */
+    @IsTest
+    static void testSendsAWholeProject() {
+        User approver = makeUser('ofrproj');
+        settings(approver.Id, null);
+        WorkItem__c project = item();
+        List<WorkItem__c> steps = new List<WorkItem__c>();
+        for (Decimal hours : new List<Decimal>{ 6, 12, null, 4, 5, 8 }) {
+            steps.add(new WorkItem__c(BriefDescriptionTxt__c = 'Step ' + steps.size(), ParentWorkItemLookup__c = project.Id,
+                StageNamePk__c = 'Ready for Sizing', EstimatedHoursNumber__c = hours, SortOrderNumber__c = steps.size()));
+        }
+        steps[4].StageNamePk__c = 'Done';
+        insert steps;
+        DeliveryOfferPanelController.sendOffer(steps[3].Id, 4, approver.Id);
+        DeliveryOfferPanelController.sendOffer(steps[5].Id, 8, approver.Id);
+        System.runAs(approver) {
+            DeliveryWorkApprovalService.decline(waitingOn(steps[5].Id).Id, 'Too much');
+        }
+
+        DeliveryOfferPanelController.ProjectDTO before = DeliveryOfferPanelController.getOffer(project.Id).project;
+        System.assertEquals(5, before.steps, 'finished work is not counted');
+        System.assertEquals(2, before.ready, 'two can go');
+        System.assertEquals(18, before.readyHours, 'their hours');
+        System.assertEquals(1, before.waiting, 'one already waits');
+        System.assertEquals(1, before.declined, 'one was declined');
+        System.assertEquals(new List<String>{ 'Step 2' }, before.withoutHours, 'and one has no hours');
+        System.assertEquals(null, DeliveryOfferPanelController.getOffer(steps[0].Id).project, 'a step is not a project');
+
+        System.assert(projectRefused(project.Id, null, 2), 'someone has to answer');
+        System.assert(projectRefused(project.Id, approver.Id, 3), 'not what they saw');
+        System.assert(projectRefused(steps[0].Id, approver.Id, 1), 'nothing under it');
+        System.runAs(approver) {
+            System.assert(projectRefused(project.Id, approver.Id, 2), 'not for the client');
+        }
+        Test.startTest();
+        System.assertEquals(2, DeliveryOfferPanelController.sendProject(project.Id, approver.Id, 2), 'both wait');
+        Test.stopTest();
+        System.assertEquals(12, waitingOn(steps[1].Id).QuotedHoursNumber__c, 'at its own estimate');
+        DeliveryOfferPanelController.ProjectDTO after = DeliveryOfferPanelController.getOffer(project.Id).project;
+        System.assertEquals(3, after.waiting, 'three wait now');
+        System.assertEquals(0, after.ready, 'nothing left to send');
+        System.assertEquals(1, after.declined, 'the declined one was not sent again');
+        System.assertEquals(0, [SELECT COUNT() FROM WorkRequest__c WHERE WorkItemId__c = :project.Id], 'no offer on the project itself');
+    }
+
+    private static Boolean projectRefused(Id projectId, Id approverId, Integer expected) {
+        try {
+            DeliveryOfferPanelController.sendProject(projectId, approverId, expected);
+            return false;
+        } catch (AuraHandledException e) {
+            return true;
+        }
+    }
+
     private static Boolean acceptRefused(Id requestId, Id itemId) {
         try {
             DeliveryWorkItemQuotesController.acceptQuote(requestId, itemId);

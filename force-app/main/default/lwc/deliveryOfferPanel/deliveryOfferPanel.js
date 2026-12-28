@@ -15,6 +15,7 @@ import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { HOURS_HELP, hoursText, isBlank, overBy, readHours } from "c/deliveryHoursText";
 import getOffer from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.getOffer";
 import askForMore from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.askForMore";
+import sendProject from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.sendProject";
 import sendOffer from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryOfferPanelController.sendOffer";
 
 const REASON_MAX = 255;
@@ -68,11 +69,11 @@ export default class DeliveryOfferPanel extends LightningElement {
     }
 
     get showForm() {
-        return Boolean(this.offer && this.offer.canSend && (this.offer.state === "not_sent" || this.offer.state === "declined"));
+        return Boolean(this.offer && !this.project && this.offer.canSend && (this.offer.state === "not_sent" || this.offer.state === "declined"));
     }
 
     get canAsk() {
-        return Boolean(this.offer && this.offer.canSend && this.offer.state === "approved");
+        return Boolean(this.offer && !this.project && this.offer.canSend && this.offer.state === "approved");
     }
 
     // Stays until enough hours are approved, also while an ask for more is waiting.
@@ -86,6 +87,61 @@ export default class DeliveryOfferPanel extends LightningElement {
         return this.offer && this.offer.state === "approved" && this.offer.extraDeclinedReason
             ? `Extra hours not approved: ${this.offer.extraDeclinedReason}`
             : "";
+    }
+
+    // With open items under it, this is a project: its steps are offered, each with its own hours.
+    get project() {
+        return this.offer ? this.offer.project : undefined;
+    }
+
+    get projectText() {
+        const p = this.project;
+        const parts = [
+            p.approved ? `${p.approved} approved (${hoursText(p.approvedHours)})` : "",
+            p.waiting ? `${p.waiting} waiting for an answer` : "",
+            p.ready ? `${p.ready} ready to send (${hoursText(p.readyHours)})` : "",
+            p.declined ? `${p.declined} declined or put off` : "",
+            p.withoutHours.length ? `${p.withoutHours.length} without hours` : ""
+        ].filter(Boolean);
+        return `${p.steps} open ${p.steps === 1 ? "step" : "steps"}: ${parts.join(", ")}.`;
+    }
+
+    get missingText() {
+        const titles = this.project.withoutHours;
+        return titles.length ? `Add hours before these can be sent: ${titles.join(", ")}.` : "";
+    }
+
+    get canSendProject() {
+        return this.offer.canSend && this.project.ready > 0;
+    }
+
+    get sendProjectLabel() {
+        const n = this.project.ready;
+        return `Send ${n} ${n === 1 ? "step" : "steps"} for approval`;
+    }
+
+    async handleSendProject() {
+        if (!this.approverId) {
+            this.errorMessage = "Choose who approves this. Nothing was sent.";
+            return;
+        }
+        const total = this.project.ready;
+        this.isSaving = true;
+        this.errorMessage = "";
+        try {
+            const waiting = await sendProject({ projectId: this.recordId, approverId: this.approverId, expected: total });
+            const auto = total - waiting;
+            this.dispatchEvent(new ShowToastEvent({
+                title: "Sent",
+                message: `${waiting} waiting for an answer${auto ? `, ${auto} approved by the standing allowance` : ""}.`,
+                variant: "success"
+            }));
+        } catch (error) {
+            this.errorMessage = (error && error.body && error.body.message) || "That didn't work. Refresh the page and try again.";
+        } finally {
+            this.isSaving = false;
+            await this._refresh();
+        }
     }
 
     get approverOptions() {

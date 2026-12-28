@@ -265,4 +265,22 @@ describe('c-delivery-pro-forma-timeline', () => {
             expect(noticeText(element)).toContain('Stage can\'t be blank.');
         });
     });
+
+    it('shows one project and everything under it, then all work again', async () => {
+        const element = await mount();
+        const picker = element.shadowRoot.querySelector('lightning-combobox[name="project"]') || element.shadowRoot.querySelector('.dh-pick lightning-combobox');
+        expect(picker.options).toEqual([{ label: 'All work', value: '' }, { label: 'Item parent', value: 'parent' }]);
+        const update = jest.spyOn(handle(), 'setData');
+        picker.dispatchEvent(new CustomEvent('change', { detail: { value: 'parent' } }));
+        await flush();
+        expect(update.mock.calls.pop()[0].map((t) => t.id)).toEqual(['parent', 'a']);
+        picker.dispatchEvent(new CustomEvent('change', { detail: { value: '' } }));
+        await flush();
+        expect(update.mock.calls.pop()[0]).toHaveLength(4);
+    });
+
+    it('goes back to all work when the chosen project is gone', async () => {
+        const element = await mount({ projectId: 'finished' });
+        expect(element.projectId).toBe('');
+    });
 });

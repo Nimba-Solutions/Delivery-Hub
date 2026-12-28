@@ -44,7 +44,7 @@
                     <c-delivery-plan-builder onplancreated={handlePlanCreated}></c-delivery-plan-builder>
                 </template>
                 <template lwc:if={showChart}>
-                    <c-delivery-pro-forma-timeline></c-delivery-pro-forma-timeline>
+                    <c-delivery-pro-forma-timeline project-id={plannedId}></c-delivery-pro-forma-timeline>
                 </template>
             </lightning-tab>
         </template>
