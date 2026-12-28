@@ -37,7 +37,15 @@
 
         <template lwc:if={showTimeline}>
             <lightning-tab label="Timeline" value="timeline" icon-name="standard:date_input">
-                <c-delivery-pro-forma-timeline></c-delivery-pro-forma-timeline>
+                <div class="slds-p-horizontal_medium slds-p-top_small">
+                    <lightning-button label={planLabel} icon-name={planIcon} aria-expanded={planOpenText} onclick={handleTogglePlan}></lightning-button>
+                </div>
+                <template lwc:if={isPlanOpen}>
+                    <c-delivery-plan-builder onplancreated={handlePlanCreated}></c-delivery-plan-builder>
+                </template>
+                <template lwc:if={showChart}>
+                    <c-delivery-pro-forma-timeline></c-delivery-pro-forma-timeline>
+                </template>
             </lightning-tab>
         </template>
 

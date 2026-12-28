@@ -43,6 +43,8 @@ export default class DeliveryHubWorkspace extends LightningElement {
     @track isAdmin = false;
     canBill = false;
     isSimple = false;
+    isPlanOpen = false;
+    showChart = true;
     // tab value → isHidden. Empty until the wire returns → every tab shown by default.
     @track hiddenTabs = {};
     _userPicked = false;
@@ -50,6 +52,29 @@ export default class DeliveryHubWorkspace extends LightningElement {
     // rather than fire CloseActionScreenEvent (which only applies in the global
     // action modal). Bound as a property so the boolean reaches the child as true.
     requestEmbedded = true;
+
+    get planLabel() {
+        return this.isPlanOpen ? 'Close the planner' : 'Plan a project';
+    }
+
+    get planIcon() {
+        return this.isPlanOpen ? 'utility:close' : 'utility:add';
+    }
+
+    get planOpenText() {
+        return String(this.isPlanOpen);
+    }
+
+    handleTogglePlan() {
+        this.isPlanOpen = !this.isPlanOpen;
+    }
+
+    // Take the timeline off the page for a moment, so it loads again with the new project on it.
+    async handlePlanCreated() {
+        this.showChart = false;
+        await Promise.resolve();
+        this.showChart = true;
+    }
 
     @wire(isAdminUser)
     wiredAdmin({ data }) {

@@ -1,14 +1,16 @@
+/* Where the page gives no height (a tab inside a page), 100% of it is nothing and the chart was
+   there but 0px high. Pinned to the host, it fills at least the 600px below. */
 :host {
     display: block;
     height: 100%;
     min-height: 600px;
+    position: relative;
 }
 
 .timeline-root {
-    height: 100%;
-    width: 100%;
+    position: absolute;
+    inset: 0;
     overflow: hidden;
-    position: relative;
 }
 
 .timeline-container {

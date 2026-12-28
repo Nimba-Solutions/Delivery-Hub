@@ -169,6 +169,7 @@
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryStaleInvoiceCheckTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySyncDismissalServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryDraftItemControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryPlanControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryFirstStepsControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySimpleViewControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryHoursDraftControllerTest</testClassName>
