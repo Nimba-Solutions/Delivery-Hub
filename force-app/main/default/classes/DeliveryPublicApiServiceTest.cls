@@ -756,6 +756,45 @@ private class DeliveryPublicApiServiceTest {
         }
     }
 
+    /** @description With the rule on, only the person's own access code opens their data; calls that name nobody still work. */
+    @IsTest
+    static void testPortalUserNeedsTheirCode() {
+        System.runAs(testUser) {
+            PortalAccess__c mine = [SELECT Id FROM PortalAccess__c WHERE EmailTxt__c = 'portal@example.com' LIMIT 1];
+            mine.AccessTokenTxt__c = 'code-of-portal';
+            NetworkEntity__c entity = [SELECT Id FROM NetworkEntity__c WHERE ApiKeyTxt__c = :TEST_API_KEY LIMIT 1];
+            PortalAccess__c other = new PortalAccess__c(
+                NetworkEntityId__c = entity.Id, EmailTxt__c = 'other@example.com', RolePk__c = 'Member', AccessTokenTxt__c = 'code-of-other');
+            upsert new List<PortalAccess__c>{ mine, other };
+            DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+            settings.RequirePortalCodeDateTime__c = Datetime.now();
+            upsert settings;
+
+            Test.startTest();
+            System.assertEquals(403, statusFor('my-entities', 'portal@example.com', null), 'the email alone');
+            System.assertEquals(403, statusFor('my-entities', 'portal@example.com', 'code-of-other'), 'someone else\'s code');
+            System.assertEquals(403, statusFor('my-entities', 'portal@example.com', 'CODE-OF-PORTAL'), 'not exactly the code');
+            System.assertEquals(200, statusFor('my-entities', 'portal@example.com', 'code-of-portal'), 'their own code');
+            System.assertEquals(200, statusFor('dashboard', null, null), 'a call that names nobody');
+            Test.stopTest();
+        }
+    }
+
+    private static Integer statusFor(String resource, String email, String code) {
+        RestRequest req = buildGetRequest('/services/apexrest/delivery/deliveryhub/v1/api/' + resource);
+        req.addHeader('X-Api-Key', TEST_API_KEY);
+        if (email != null) {
+            req.addHeader('X-Portal-User', email);
+        }
+        if (code != null) {
+            req.addHeader('X-Portal-Token', code);
+        }
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        DeliveryPublicApiService.handleGet();
+        return RestContext.response.statusCode;
+    }
+
     @IsTest
     static void testGetMyEntitiesMissingHeader() {
         System.runAs(testUser) {

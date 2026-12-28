@@ -89,6 +89,8 @@ Error responses:
 
 ### Portal-user (multi-entity) headers
 
+**Access code.** When `RequirePortalCodeDateTime__c` is set in Delivery Hub settings (it is in new installs), every call that sends `X-Portal-User` must also send that person's access code in `X-Portal-Token`. Without it the answer is 403. Orgs that upgrade keep the old behavior until an admin sets it.
+
 | Header | Description |
 |--------|-------------|
 | `X-Portal-User` | Email of the portal user (validated against `PortalAccess__c`) |

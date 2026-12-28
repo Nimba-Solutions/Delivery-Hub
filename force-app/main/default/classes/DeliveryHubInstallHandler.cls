@@ -95,6 +95,12 @@ global class DeliveryHubInstallHandler implements InstallHandler {
             // Zero-noise wins: purely internal, no external side effect.
             EnableActivityLoggingDateTime__c = now,
             EnableBoardMetricsDateTime__c    = now,
+            // One org is the record. Connecting another org turns sync on (DeliveryHubSetupController).
+            DisableSyncCaptureDateTime__c    = now,
+            // Only the screens the main loop needs. Settings shows the rest.
+            SimpleViewDateTime__c            = now,
+            // The public address trusts an access code, not just an email.
+            RequirePortalCodeDateTime__c     = now,
             // Operational config (not feature toggles).
             FailedSyncAutoDismissDaysNumber__c = 14,
             StagesToAutoShareWithDevTeamTxt__c = 'All'
@@ -165,6 +171,9 @@ global class DeliveryHubInstallHandler implements InstallHandler {
     private static void enqueueInitialReconciliation() {
         if (Test.isRunningTest()) {
             return; // Reconciler enqueues a Queueable that fires real callouts in some scratch orgs.
+        }
+        if (DeliveryHubSettings__c.getOrgDefaults().DisableSyncCaptureDateTime__c != null) {
+            return; // Nothing to reconcile with while sync is off.
         }
         try {
             DeliveryHubScheduler.reconcileNow();

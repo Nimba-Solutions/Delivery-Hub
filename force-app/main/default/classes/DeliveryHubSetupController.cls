@@ -266,6 +266,11 @@ global without sharing class DeliveryHubSetupController {
                 settings.EnableAutoCreateWorkRequestDateTime__c = Datetime.now();
                 needsUpdate = true;
             }
+            // Connecting to another org is the choice to sync with it.
+            if (settings.DisableSyncCaptureDateTime__c != null) {
+                settings.DisableSyncCaptureDateTime__c = null;
+                needsUpdate = true;
+            }
             if (needsUpdate) {
                 update settings;
             }

@@ -23,6 +23,10 @@ private class DeliveryHubInstallHandlerTest {
                 'Activity Logging (internal hash-chained audit trail) should be ON by default');
             System.assertNotEquals(null, settings.EnableBoardMetricsDateTime__c,
                 'Board Metrics (display only) should be ON by default');
+            System.assertNotEquals(null, settings.RequirePortalCodeDateTime__c, 'an email alone is not enough in a new org');
+            System.assertNotEquals(null, settings.SimpleViewDateTime__c, 'a new org starts with the simple view');
+            System.assertNotEquals(null, settings.DisableSyncCaptureDateTime__c,
+                'Sync with other orgs starts off: this org is the record');
             System.assertEquals(14, settings.FailedSyncAutoDismissDaysNumber__c,
                 'FailedSyncAutoDismissDaysNumber__c should default to 14 on fresh install');
 

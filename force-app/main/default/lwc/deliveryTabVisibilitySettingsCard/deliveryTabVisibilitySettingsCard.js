@@ -114,7 +114,7 @@ export default class DeliveryTabVisibilitySettingsCard extends LightningElement 
         const next = { ...this.hiddenMap, [key]: !shown };
         this.hiddenMap = next;
         try {
-            const fresh = await setHiddenWorkspaceTabs({ hidden: next });
+            const fresh = await setHiddenWorkspaceTabs({ hidden: { [key]: !shown } });
             this.hiddenMap = fresh || next;
         } catch (error) {
             // Revert on failure — the bound getter resets the toggle DOM.

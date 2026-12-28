@@ -89,8 +89,8 @@ public with sharing class DeliveryTabVisibilityController {
     private static Map<String, Boolean> buildHiddenMap(DeliveryHubSettings__c settings) {
         Map<String, Boolean> result = new Map<String, Boolean>();
         for (String tabValue : TAB_TO_FIELD.keySet()) {
-            Boolean isHidden = false;
-            if (settings != null) {
+            Boolean isHidden = DeliverySimpleViewController.hides(tabValue);
+            if (!isHidden && settings != null) {
                 isHidden = settings.get(TAB_TO_FIELD.get(tabValue)) != null;
             }
             result.put(tabValue, isHidden);

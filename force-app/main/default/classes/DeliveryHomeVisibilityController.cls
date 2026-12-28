@@ -90,8 +90,8 @@ public with sharing class DeliveryHomeVisibilityController {
     private static Map<String, Boolean> buildHiddenMap(DeliveryHubSettings__c settings) {
         Map<String, Boolean> result = new Map<String, Boolean>();
         for (String componentName : COMPONENT_TO_FIELD.keySet()) {
-            Boolean isHidden = false;
-            if (settings != null) {
+            Boolean isHidden = DeliverySimpleViewController.hides(componentName);
+            if (!isHidden && settings != null) {
                 isHidden = settings.get(COMPONENT_TO_FIELD.get(componentName)) != null;
             }
             result.put(componentName, isHidden);

@@ -64,6 +64,22 @@ private class DeliveryDocumentPdfControllerTest {
         return [SELECT Id FROM NetworkEntity__c WHERE Name = 'PDF Test Corp' LIMIT 1];
     }
 
+    /** @description Without a login an id opens nothing; the secret link does. */
+    @isTest
+    static void testGuestNeedsTheSecretLink() {
+        Id docId = DeliveryDocumentController.generateDocument(
+            getEntity().Id, 'Invoice', Date.newInstance(2026, 3, 1), Date.newInstance(2026, 3, 31), null);
+        String token = [SELECT PublicTokenTxt__c FROM DeliveryDocument__c WHERE Id = :docId].PublicTokenTxt__c;
+        DeliveryDocumentPdfController.guestOverride = true;
+        Test.startTest();
+        Test.setCurrentPage(Page.DeliveryDocumentPdf);
+        ApexPages.currentPage().getParameters().put('id', docId);
+        System.assertEquals(false, new DeliveryDocumentPdfController().getHasDocument(), 'not by id');
+        ApexPages.currentPage().getParameters().put('token', token);
+        System.assertEquals(true, new DeliveryDocumentPdfController().getHasDocument(), 'by the link');
+        Test.stopTest();
+    }
+
     /**
      * @description Verify the PDF controller loads a document and parses snapshot data.
      */

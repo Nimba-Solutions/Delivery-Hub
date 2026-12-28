@@ -66,6 +66,8 @@ private class DeliveryHubSetupControllerTest {
             DeliverySyncEngine.setSyncContext();
 
             NetworkEntity__c entity = DeliveryHubSetupController.prepareLocalEntity();
+            upsert new DeliveryHubSettings__c(
+                SetupOwnerId = UserInfo.getOrganizationId(), DisableSyncCaptureDateTime__c = Datetime.now());
             Test.setMock(HttpCalloutMock.class, new SuccessMock());
 
             Test.startTest();
@@ -97,6 +99,7 @@ private class DeliveryHubSetupControllerTest {
             // Assert settings were initialized
             DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
             System.assertNotEquals(null, settings.Id, 'Settings should be initialized');
+            System.assertEquals(null, settings.DisableSyncCaptureDateTime__c, 'connecting to an org turns sync on');
         }
     }
 

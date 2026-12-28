@@ -105,7 +105,7 @@
             </lightning-tab>
         </template>
 
-        <template lwc:if={isAdmin}>
+        <template lwc:if={showAdminExtras}>
             <lightning-tab label="Templates" value="templates" icon-name="standard:template">
                 <c-delivery-template-manager></c-delivery-template-manager>
             </lightning-tab>
@@ -121,10 +121,16 @@
                 <c-delivery-pacing-forecast></c-delivery-pacing-forecast>
             </lightning-tab>
 
+        </template>
+
+        <template lwc:if={isAdmin}>
             <lightning-tab label="Settings" value="settings" icon-name="standard:settings">
                 <c-delivery-settings-container></c-delivery-settings-container>
             </lightning-tab>
 
+        </template>
+
+        <template lwc:if={showAdminExtras}>
             <lightning-tab label="Workflows" value="workflows" icon-name="standard:flow">
                 <c-delivery-workflow-builder></c-delivery-workflow-builder>
             </lightning-tab>

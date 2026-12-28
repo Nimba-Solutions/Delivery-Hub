@@ -19,7 +19,7 @@ global without sharing class DeliveryPublicApiService {
     global static void handleGet() {
         try {
             NetworkEntity__c entity = authenticateRequest();
-            if (entity == null) { return; }
+            if (entity == null || !isPortalUserProven()) { return; }
 
             // Rate limiting (opt-in — only active when PublicApiRateLimitNumber__c is set)
             if (!enforceRateLimit(entity.Id)) { return; }
@@ -45,7 +45,7 @@ global without sharing class DeliveryPublicApiService {
     global static void handlePatch() {
         try {
             NetworkEntity__c entity = authenticateRequest();
-            if (entity == null) { return; }
+            if (entity == null || !isPortalUserProven()) { return; }
 
             // Rate limiting (opt-in — only active when PublicApiRateLimitNumber__c is set).
             // Mirrors the gate in handleGet / handlePost; the PATCH path was previously
@@ -74,7 +74,7 @@ global without sharing class DeliveryPublicApiService {
     global static void handlePost() {
         try {
             NetworkEntity__c entity = authenticateRequest();
-            if (entity == null) { return; }
+            if (entity == null || !isPortalUserProven()) { return; }
 
             // Rate limiting (opt-in — only active when PublicApiRateLimitNumber__c is set)
             if (!enforceRateLimit(entity.Id)) { return; }
@@ -137,7 +137,7 @@ global without sharing class DeliveryPublicApiService {
         if (resource == 'pending-approvals') { getPendingApprovals(entityId); return true; }
         if (resource == 'work-logs') { getWorkLogs(entityId); return true; }
         if (resource == 'files') { getFiles(entityId); return true; }
-        if (resource == 'board-summary') { getBoardSummary(); return true; }
+        if (resource == 'board-summary') { getBoardSummary(entityId); return true; }
         if (resource == 'documents') { sendSuccess(DeliveryDocumentController.getDocumentsForEntity(entityId)); return true; }
         if (resource.startsWith('documents/')) { getDocumentByToken(resource); return true; }
         // Feature cockpit endpoints (PR 8) — org-wide, not entity-scoped. The
@@ -274,12 +274,12 @@ global without sharing class DeliveryPublicApiService {
         return ids;
     }
 
-    private static void getBoardSummary() {
+    private static void getBoardSummary(Id entityId) {
         // Use the REST-safe variant — draftBoardSummary() throws AuraHandledException
         // on validation failure, which raises an UNCATCHABLE LimitException when
         // called outside an Aura/VF context (this is a REST endpoint).
         try {
-            sendSuccess(new Map<String, Object>{ 'summary' => DeliveryAiController.draftBoardSummaryForRest() });
+            sendSuccess(new Map<String, Object>{ 'summary' => DeliveryAiController.draftBoardSummaryForRest(entityId) });
         } catch (DeliveryHubException e) {
             // Expected: AI not configured, no work items, OpenAI down, etc.
             // Degrade gracefully — the client treats `summary: null` as "no summary available".
@@ -1085,6 +1085,18 @@ global without sharing class DeliveryPublicApiService {
         ];
         if (entities.isEmpty()) { sendError(401, 'Invalid API key or entity not connected.'); return null; }
         return entities[0];
+    }
+
+    // An email is a name, not proof. With the rule on, the caller must also hold that person's access code.
+    private static Boolean isPortalUserProven() {
+        String email = getPortalEmail();
+        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        if (String.isBlank(email) || settings == null || settings.RequirePortalCodeDateTime__c == null
+            || DeliveryPortalAccessService.isCodeFor(email, RestContext.request.headers.get('X-Portal-Token'))) {
+            return true;
+        }
+        sendError(403, 'X-Portal-User needs that person\'s access code in X-Portal-Token.');
+        return false;
     }
 
     private static Id resolveEffectiveEntity(Id authenticatedEntityId) {
