@@ -24,12 +24,17 @@ public with sharing class DeliveryPlanController {
 
     /** @description One step: as typed, plus the dates worked out for it. */
     public class Step {
+        /** @description What has to be done. */
         @AuraEnabled public String title { get; set; }
+        /** @description Estimated hours; null when nobody has said. */
         @AuraEnabled public Decimal hours { get; set; }
-        /** Numbers of the steps that must finish first, counted from 1. */
+        /** @description Numbers of the steps that must finish first, counted from 1. */
         @AuraEnabled public List<Integer> waitsOn { get; set; }
+        /** @description The draft it came from, if any. */
         @AuraEnabled public Id draftId { get; set; }
+        /** @description First working day. */
         @AuraEnabled public Date startDate { get; set; }
+        /** @description Last working day. */
         @AuraEnabled public Date endDate { get; set; }
         private String details;
         private String criteria;
@@ -46,9 +51,11 @@ public with sharing class DeliveryPlanController {
 
     /** @description How the dates are worked out. */
     public class Options {
+        /** @description The day the project starts. */
         @AuraEnabled public Date startDate { get; set; }
+        /** @description Hours of work that fit in one day. */
         @AuraEnabled public Decimal hoursPerDay { get; set; }
-        /** True: steps that don't wait on each other run at the same time. */
+        /** @description True: steps that don't wait on each other run at the same time. */
         @AuraEnabled public Boolean sideBySide { get; set; }
     }
 

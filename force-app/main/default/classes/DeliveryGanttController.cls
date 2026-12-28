@@ -463,7 +463,8 @@ public with sharing class DeliveryGanttController {
      * @param showCompleted Mirrors the same flag on getGanttData.
      * @return List of GanttDependency for the relevant blocked/blocking pairs.
      */
-    @AuraEnabled(cacheable=true)
+    // Not cacheable, like getProFormaTimelineData below: a project made a moment ago would show without its links.
+    @AuraEnabled
     public static List<GanttDependency> getGanttDependencies(Boolean showCompleted) {
         try {
             List<WorkItemDependency__c> rows;
