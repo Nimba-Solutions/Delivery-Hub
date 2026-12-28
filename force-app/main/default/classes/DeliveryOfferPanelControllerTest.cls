@@ -247,12 +247,19 @@ private class DeliveryOfferPanelControllerTest {
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Accepted'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'In Progress'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Completed'),
+                new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Budget Hold'),
+                new WorkRequest__c(Id = draft.Id, ApproverUserLookup__c = UserInfo.getUserId()),
                 new WorkRequest__c(Id = req.Id, HourlyRateCurrency__c = 1)
             }) {
                 System.assert(!Database.update(change, false, AccessLevel.SYSTEM_MODE).isSuccess(), 'refused: ' + change);
             }
             System.assert(!Database.insert(new WorkRequest__c(WorkItemId__c = other.Id, StatusPk__c = 'Offer Sent',
                 QuotedHoursNumber__c = 5), false, AccessLevel.SYSTEM_MODE).isSuccess(), 'no new offer');
+            System.assert(!Database.insert(new WorkRequest__c(WorkItemId__c = other.Id, StatusPk__c = 'Draft',
+                ApproverUserLookup__c = [SELECT Id FROM User WHERE IsActive = TRUE AND Id != :client.Id LIMIT 1].Id),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'no approver of their own choice');
+            System.assertEquals(0, DeliveryTriageController.acknowledgeUnapprovedHours(
+                new List<Id>{ draft.Id }).succeededCount, 'no hours, nothing to approve');
             System.assert(isRefused(other.Id, draft.Id), 'neither server call works');
             DeliveryWorkApprovalService.approve(req.Id, null, null);
         }
@@ -260,6 +267,12 @@ private class DeliveryOfferPanelControllerTest {
         req = [SELECT StatusPk__c, QuotedHoursNumber__c, PreApprovedHoursNumber__c FROM WorkRequest__c WHERE Id = :req.Id];
         System.assertEquals('Accepted', req.StatusPk__c, 'the approver can still answer');
         System.assertEquals(6, req.PreApprovedHoursNumber__c, 'at the hours that were offered');
+        System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :draft.Id].StatusPk__c, 'still a draft');
+        System.runAs(client) {
+            update new WorkRequest__c(Id = req.Id, StatusPk__c = 'Budget Hold');
+        }
+        System.assertEquals('Budget Hold', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :req.Id].StatusPk__c,
+            'approved work can still go over its hours, whoever logs them');
     }
 
     private static Boolean isRefused(Id itemId, Id draftId) {
@@ -328,6 +341,50 @@ private class DeliveryOfferPanelControllerTest {
         wi = [SELECT StageNamePk__c, ClientPreApprovedHoursNumber__c FROM WorkItem__c WHERE Id = :wi.Id];
         System.assertEquals(6, wi.ClientPreApprovedHoursNumber__c, 'hours approved');
         System.assertEquals('Ready for Development', wi.StageNamePk__c, 'and the item moves');
+    }
+
+    private static Boolean acceptRefused(Id requestId, Id itemId) {
+        try {
+            DeliveryWorkItemQuotesController.acceptQuote(requestId, itemId);
+            return false;
+        } catch (AuraHandledException e) {
+            return true;
+        }
+    }
+
+    /**
+     * @description The approver can't accept a quote that was never sent, whatever
+     *              its status, and sees no button for it. A quote from another item
+     *              is refused for everyone and changes nothing. An admin may still
+     *              pick between bids.
+     */
+    @IsTest
+    static void testOnlySentQuotesCanBeAccepted() {
+        User approver = makeUser('ofrdrft');
+        settings(approver.Id, null);
+        WorkItem__c wi = item();
+        WorkItem__c elsewhere = item();
+        List<WorkRequest__c> bids = new List<WorkRequest__c>();
+        for (String status : new List<String>{ 'Draft', 'Open for Bids', 'Inactive' }) {
+            bids.add(new WorkRequest__c(WorkItemId__c = wi.Id, QuotedHoursNumber__c = 5, StatusPk__c = status));
+        }
+        insert bids;
+        Test.startTest();
+        System.runAs(approver) {
+            for (WorkRequest__c bid : bids) {
+                System.assert(acceptRefused(bid.Id, wi.Id), bid.StatusPk__c + ' was never sent');
+            }
+            for (DeliveryWorkItemQuotesController.QuoteRow row : DeliveryWorkItemQuotesController.getQuotes(wi.Id)) {
+                System.assertEquals(false, row.canAccept, 'no button on ' + row.status);
+            }
+        }
+        System.assert(acceptRefused(bids[0].Id, elsewhere.Id), 'wrong item');
+        System.assertEquals(1, [SELECT COUNT() FROM WorkRequest__c
+            WHERE WorkItemId__c = :wi.Id AND StatusPk__c = 'Open for Bids'], 'nothing changed');
+        DeliveryWorkItemQuotesController.acceptQuote(bids[1].Id, wi.Id);
+        Test.stopTest();
+        System.assertEquals('Accepted', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :bids[1].Id].StatusPk__c,
+            'the person running the work can pick a bid');
     }
 
     /**

@@ -20,6 +20,7 @@ global with sharing class DeliveryWorkItemQuotesController {
         @AuraEnabled public String status;
         @AuraEnabled public String workProofUrl;
         @AuraEnabled public Boolean isAccepted;
+        @AuraEnabled public Boolean canAccept;
     }
 
     /**
@@ -30,6 +31,7 @@ global with sharing class DeliveryWorkItemQuotesController {
     @AuraEnabled(cacheable=true)
     global static List<QuoteRow> getQuotes(Id workItemId) {
         List<QuoteRow> rows = new List<QuoteRow>();
+        Boolean admin = DeliveryAccessService.isAdmin();
         for (WorkRequest__c req : [
             SELECT Id, DeliveryEntityLookup__r.Name, DeliveryEntityLookup__c,
                    QuotedHoursNumber__c, HourlyRateCurrency__c,
@@ -52,6 +54,8 @@ global with sharing class DeliveryWorkItemQuotesController {
             row.status         = req.StatusPk__c;
             row.workProofUrl   = req.WorkProofUrl__c;
             row.isAccepted     = req.StatusPk__c == 'Accepted' || req.StatusPk__c == 'In Progress' || req.StatusPk__c == 'Completed';
+            row.canAccept      = !row.isAccepted
+                && (admin || req.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT);
             rows.add(row);
         }
         return rows;
@@ -59,7 +63,8 @@ global with sharing class DeliveryWorkItemQuotesController {
 
     /**
      * @description Accepts a vendor quote: sets the chosen Request to Accepted,
-     *              sets all others on the same work item to Inactive.
+     *              sets all others on the same work item to Inactive. Only a Delivery
+     *              Hub admin may pick a quote that was never sent for approval.
      * @param requestId The WorkRequest__c record to accept.
      * @param workItemId  The parent WorkItem__c for context (used to deactivate other bids).
      */
@@ -72,16 +77,25 @@ global with sharing class DeliveryWorkItemQuotesController {
             WHERE WorkItemId__c = :workItemId
             WITH SYSTEM_MODE
         ];
-        Boolean isOffer = false;
+        WorkRequest__c chosen;
         for (WorkRequest__c req : allRequests) {
-            isOffer = isOffer || (req.Id == requestId
-                && req.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT);
+            chosen = req.Id == requestId ? req : chosen;
+        }
+        if (chosen == null) {
+            throw refusal('This quote is not on this work item. Refresh the page and try again.');
         }
         // An offer waiting for approval is answered the same way as in the approval list:
         // same checks, hours and stage. Work approved earlier is not stood down by it.
-        if (isOffer) {
+        if (chosen.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT) {
             DeliveryWorkApprovalService.approve(requestId, null, null);
             return;
+        }
+        if (new Set<String>{ 'Accepted', 'In Progress', 'Completed' }.contains(chosen.StatusPk__c)
+            && !DeliveryAccessService.isAdmin()) {
+            throw refusal('This quote is already accepted.');
+        }
+        if (!DeliveryAccessService.isAdmin()) {
+            throw refusal('This quote has not been sent for approval yet, so it can\'t be accepted.');
         }
         List<WorkRequest__c> toUpdate = new List<WorkRequest__c>();
         for (WorkRequest__c req : allRequests) {
@@ -99,5 +113,11 @@ global with sharing class DeliveryWorkItemQuotesController {
                 DeliveryTriggerControl.approvalServiceContext = false;
             }
         }
+    }
+
+    private static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
     }
 }

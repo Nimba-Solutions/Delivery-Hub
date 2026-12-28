@@ -27,7 +27,7 @@
                                     <span>Quote accepted</span>
                                 </div>
                             </template>
-                            <template lwc:else>
+                            <template lwc:elseif={quote.canAccept}>
                                 <div class="q-accept-row">
                                     <lightning-button
                                         label="Accept This Quote"
