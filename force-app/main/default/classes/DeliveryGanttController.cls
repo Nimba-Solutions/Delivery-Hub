@@ -456,11 +456,15 @@ public with sharing class DeliveryGanttController {
      * @description Returns work item dependencies for rendering arrows on the
      *              Gantt chart. When showCompleted is true, dependencies that
      *              touch inactive items are also returned so the dependency
-     *              graph stays consistent with the visible task set.
+     *              graph stays consistent with the visible task set. Only
+     *              'Blocks' (blank means Blocks) is sent: the timeline schedules
+     *              from every link it gets, and 'Relates To' and 'Clones' are
+     *              information, not an order of work.
      * @param showCompleted Mirrors the same flag on getGanttData.
      * @return List of GanttDependency for the relevant blocked/blocking pairs.
      */
-    @AuraEnabled(cacheable=true)
+    // Not cacheable, like getProFormaTimelineData below: a project made a moment ago would show without its links.
+    @AuraEnabled
     public static List<GanttDependency> getGanttDependencies(Boolean showCompleted) {
         try {
             List<WorkItemDependency__c> rows;
@@ -468,6 +472,7 @@ public with sharing class DeliveryGanttController {
                 rows = [
                     SELECT Id, BlockedWorkItemLookup__c, BlockingWorkItemLookup__c, TypePk__c
                     FROM WorkItemDependency__c
+                    WHERE TypePk__c IN ('Blocks', NULL)
                     WITH SYSTEM_MODE
                     LIMIT 500
                 ];
@@ -477,6 +482,7 @@ public with sharing class DeliveryGanttController {
                     FROM WorkItemDependency__c
                     WHERE BlockedWorkItemLookup__r.ActivatedDateTime__c != null
                       AND BlockingWorkItemLookup__r.ActivatedDateTime__c != null
+                      AND TypePk__c IN ('Blocks', NULL)
                     WITH SYSTEM_MODE
                     LIMIT 500
                 ];
@@ -987,6 +993,8 @@ public with sharing class DeliveryGanttController {
         @AuraEnabled public String entityName { get; set; }
         /** @description True when the item has no ActivatedDateTime__c (completed/archived) */
         @AuraEnabled public Boolean isInactive { get; set; }
+        /** @description True when the start or end shown was made up because the record has none */
+        @AuraEnabled public Boolean hasGuessedDates { get; set; }
         /** @description User-defined sort position within a priority group — set by
          *  drag-to-reorder in the timeline. Lower values appear first. Null when
          *  the item has never been reordered; LWC maps null → 0. */
@@ -1206,8 +1214,10 @@ public with sharing class DeliveryGanttController {
         Date earliestStart = null;
         Date latestEnd = null;
         Integer doneCount = 0;
+        parent.hasGuessedDates = false;
 
         for (ProFormaTimelineRow c : children) {
+            parent.hasGuessedDates = parent.hasGuessedDates || c.hasGuessedDates == true;
             if (c.estimatedHours != null) {
                 totalEst += c.estimatedHours;
                 hasEstimate = true;
@@ -1316,6 +1326,7 @@ public with sharing class DeliveryGanttController {
             endDt = startDt.addDays(1);
         }
         row.endDate = String.valueOf(endDt);
+        row.hasGuessedDates = !isTerminal && (item.EstimatedStartDevDate__c == null || !hasEngineeredEnd);
 
         // Schedule progress + variance — pairs with `progress` (hours-based) so
         // the gantt can render two overlay shades on each bar (output progress
@@ -1428,148 +1439,138 @@ public with sharing class DeliveryGanttController {
     }
 
     /**
-     * @description Bulk-commit handler for nimbus-gantt audit-pass. Accepts
-     *              the JSON-serialized pendingBuffer array from the bundle's
-     *              getPendingEdits() and applies every patch atomically:
-     *              all `edit` patches first (date changes), then all
-     *              `reorder` patches (parent / priorityGroup / sortOrder).
-     *              This ordering matches the bundle's commitEdits() flush
-     *              order — sortOrder reads neighbor state, so date writes
-     *              must land first to avoid neighbor races.
-     *
-     *              Atomicity: wrapped in Database.setSavepoint —
-     *              any patch failure rolls every prior write back, leaving
-     *              the org in its pre-submit state. The exception thrown
-     *              to the LWC carries the failing patch index + reason so
-     *              the audit panel can highlight which row to fix.
+     * @description Saves the changes a person reviewed on the timeline. Rows
+     *              stand alone: one that is refused doesn't undo the others,
+     *              and says why. Edits go first (see DeliveryGanttEditService),
+     *              then reorders, because sort order reads neighbor state.
      * @param patchesJson JSON array of pending patches from getPendingEdits().
      *                    Each entry: { taskId, kind: "edit"|"reorder",
-     *                    changes?: { startDate, endDate },
-     *                    reorderPayload?: { parentId, priorityGroup,
-     *                    sortOrder, position, beforeTaskId, afterTaskId } }.
-     * @param commitNote Optional operator note captured in the audit panel
-     *                   commit-note input. Currently logged for forensics;
-     *                   future PR will persist as an ActivityLog entry.
-     * @return Map with: ok (Boolean), committed (Integer count),
-     *         message (Strring summary). On failure, throws AuraHandledException
-     *         carrying the failing patch index + the underlying error.
+     *                    changes?: { title, stage, priority, estimatedHours,
+     *                    startDate, endDate }, reorderPayload?: { parentId,
+     *                    priorityGroup, sortOrder, position, beforeTaskId,
+     *                    afterTaskId } }.
+     * @param commitNote Optional operator note. Logged only.
+     * @return ok (every row saved), committed (rows saved), message, and results:
+     *         one { taskId, kind, ok, error } per patch, in the order sent.
      */
     @AuraEnabled
-    @SuppressWarnings('PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity, PMD.NcssMethodCount')
+    @SuppressWarnings('PMD.StdCyclomaticComplexity')
     public static Map<String, Object> commitGanttPatches(String patchesJson, String commitNote) {
-        if (String.isBlank(patchesJson)) {
-            throw new AuraHandledException('commitGanttPatches called with empty patchesJson');
-        }
-        List<Object> rawPatches;
+        List<Object> patches;
         try {
-            rawPatches = (List<Object>) JSON.deserializeUntyped(patchesJson);
+            patches = (List<Object>) JSON.deserializeUntyped(patchesJson);
         } catch (Exception parseEx) {
             AuraHandledException ahe = new AuraHandledException('Invalid patchesJson: ' + parseEx.getMessage());
             ahe.setMessage('Invalid patchesJson: ' + parseEx.getMessage());
             throw ahe;
         }
-        if (rawPatches == null || rawPatches.isEmpty()) {
-            return new Map<String, Object>{ 'ok' => true, 'committed' => 0, 'message' => 'no patches' };
-        }
 
-        // Partition by kind: edits first, reorders second. Indices preserved
-        // (relative to the input array) so a failing patch reports its
-        // original position to the operator.
-        List<Map<String, Object>> edits = new List<Map<String, Object>>();
-        List<Map<String, Object>> reorders = new List<Map<String, Object>>();
-        for (Integer i = 0; i < rawPatches.size(); i++) {
-            Map<String, Object> p = (Map<String, Object>) rawPatches[i];
-            p.put('_index', i);
-            String kind = (String) p.get('kind');
-            if ('edit'.equalsIgnoreCase(kind)) {
-                edits.add(p);
-            } else if ('reorder'.equalsIgnoreCase(kind)) {
-                reorders.add(p);
-            } else {
-                throw new AuraHandledException('Patch ' + i + ' has unknown kind: ' + kind);
+        Map<String, Map<String, Object>> edits = new Map<String, Map<String, Object>>();
+        for (Object entry : patches) {
+            Map<String, Object> patch = (Map<String, Object>) entry;
+            Map<String, Object> changes = (Map<String, Object>) patch.get('changes');
+            if (patch.get('kind') == 'edit' && changes != null && !changes.isEmpty()) {
+                String taskId = String.valueOf(patch.get('taskId'));
+                if (!edits.containsKey(taskId)) {
+                    edits.put(taskId, new Map<String, Object>());
+                }
+                edits.get(taskId).putAll(changes);
             }
         }
+        Map<String, String> editProblems = edits.isEmpty()
+            ? new Map<String, String>() : DeliveryGanttEditService.save(edits);
 
-        Savepoint sp = Database.setSavepoint();
-        Integer committedCount = 0;
-        Integer failingIndex = -1;
-        try {
-            for (Map<String, Object> p : edits) {
-                failingIndex = (Integer) p.get('_index');
-                applyEditPatch(p);
-                committedCount++;
-            }
-            for (Map<String, Object> p : reorders) {
-                failingIndex = (Integer) p.get('_index');
-                applyReorderPatch(p);
-                committedCount++;
-            }
-        } catch (Exception runEx) {
-            Database.rollback(sp);
-            String msg = 'Audit-pass commit failed at patch ' + failingIndex
-                + ' (committed ' + committedCount + ' before rollback): ' + runEx.getMessage();
-            System.debug(LoggingLevel.WARN, '[commitGanttPatches] ' + msg);
-            AuraHandledException ahe = new AuraHandledException(msg);
-            ahe.setMessage(msg);
-            throw ahe;
+        List<Object> results = new List<Object>();
+        Integer committed = 0;
+        for (Object entry : patches) {
+            Map<String, Object> patch = (Map<String, Object>) entry;
+            String problem = patch.get('kind') == 'edit'
+                ? editProblems.get(String.valueOf(patch.get('taskId')))
+                : tryReorder(patch);
+            committed += problem == null ? 1 : 0;
+            results.add(new Map<String, Object>{
+                'taskId' => patch.get('taskId'), 'kind' => patch.get('kind'), 'ok' => problem == null, 'error' => problem
+            });
         }
-
         if (String.isNotBlank(commitNote)) {
-            System.debug(LoggingLevel.INFO,
-                '[commitGanttPatches] commit note: ' + commitNote
-                + ' (' + committedCount + ' patches)');
+            System.debug(LoggingLevel.INFO, '[commitGanttPatches] commit note: ' + commitNote);
         }
         return new Map<String, Object>{
-            'ok' => true,
-            'committed' => committedCount,
-            'message' => committedCount + ' patches committed'
+            'ok' => committed == patches.size(),
+            'committed' => committed,
+            'message' => committed + ' of ' + patches.size() + ' saved',
+            'results' => results
         };
     }
 
+    private static String tryReorder(Map<String, Object> patch) {
+        if (patch.get('kind') != 'reorder') {
+            return 'Unknown kind of change: ' + patch.get('kind');
+        }
+        Savepoint before = Database.setSavepoint();
+        try {
+            applyReorderPatch(patch);
+            return null;
+        } catch (DmlException e) {
+            Database.rollback(before);
+            return e.getDmlMessage(0);
+        } catch (Exception e) {
+            Database.rollback(before);
+            return e.getMessage();
+        }
+    }
+
     /**
-     * @description Applies a single `edit` patch (date changes) by direct DML.
-     *              Inlined rather than calling updateWorkItemDates so the
-     *              outer savepoint can roll back cleanly — the public method
-     *              wraps in its own try/catch + AuraHandledException, which
-     *              would short-circuit our atomicity guarantee.
-     *
-     *              ETA write-back (item 8, NG dispatch-dh-0611-gate2): a patch
-     *              that lands here is COMMITTED (the operator reviewed the
-     *              pendingBuffer and clicked Submit — previews never reach
-     *              this method). Auto-schedule batches (`onAutoSchedule
-     *              {changes}` → _handleAutoSchedule) and manual drag-edits
-     *              both drain through this path, so any committed end-date
-     *              move also stamps WorkItem__c.CalculatedETADate__c in the
-     *              SAME update statement (same transaction, no extra
-     *              round-trip). Start-only moves do not touch the ETA.
-     * @param patch The pending-buffer entry of kind="edit".
+     * @description Adds a work item at the spot someone right-clicked on the
+     *              timeline. Built here rather than by prefilling Salesforce's
+     *              New page: that page needs namespaced field names and refuses
+     *              to open when a date-time is prefilled.
+     * @param title What the work is.
+     * @param startDate Start (YYYY-MM-DD).
+     * @param endDate End (YYYY-MM-DD).
+     * @param hours Estimated hours, or null.
+     * @param placement Where: priorityGroup and parentId, both optional.
+     * @return The new work item's Id.
      */
-    private static void applyEditPatch(Map<String, Object> patch) {
-        String taskId = (String) patch.get('taskId');
-        if (String.isBlank(taskId)) {
-            throw new IllegalArgumentException('edit patch missing taskId at index ' + patch.get('_index'));
+    @AuraEnabled
+    @SuppressWarnings('PMD.ExcessiveParameterList')
+    public static String createTimelineItem(String title, String startDate, String endDate, Decimal hours, Map<String, String> placement) {
+        try {
+            if (String.isBlank(title) || String.isBlank(startDate) || String.isBlank(endDate)) {
+                throw new IllegalArgumentException('Fill in the title and both dates.');
+            }
+            if (Date.valueOf(endDate) < Date.valueOf(startDate)) {
+                throw new IllegalArgumentException('The end date is before the start date.');
+            }
+            if (!Schema.sObjectType.WorkItem__c.isCreateable()) {
+                throw new IllegalArgumentException('You don\'t have access to add work items.');
+            }
+            WorkItem__c item = new WorkItem__c(
+                BriefDescriptionTxt__c = title.trim(),
+                StageNamePk__c = 'Backlog',
+                StatusPk__c = 'New',
+                PriorityPk__c = 'Medium',
+                WorkflowTypeTxt__c = 'Software_Delivery',
+                ActivatedDateTime__c = Datetime.now(),
+                EstimatedHoursNumber__c = hours,
+                EstimatedStartDevDate__c = Date.valueOf(startDate),
+                EstimatedEndDevDate__c = Date.valueOf(endDate),
+                CalculatedETADate__c = Date.valueOf(endDate)
+            );
+            if (placement != null && String.isNotBlank(placement.get('priorityGroup'))) {
+                item.PriorityGroupPk__c = placement.get('priorityGroup');
+            }
+            if (placement != null && String.isNotBlank(placement.get('parentId'))) {
+                item.ParentWorkItemLookup__c = placement.get('parentId');
+            }
+            insert item; //NOPMD - with sharing class handles CRUD; isCreateable checked above
+            return item.Id;
+        } catch (Exception e) {
+            String reason = e instanceof DmlException ? ((DmlException) e).getDmlMessage(0) : e.getMessage();
+            AuraHandledException ahe = new AuraHandledException(reason);
+            ahe.setMessage(reason);
+            throw ahe;
         }
-        Map<String, Object> changes = (Map<String, Object>) patch.get('changes');
-        if (changes == null || changes.isEmpty()) {
-            // Empty edit patches are harmless no-ops (nimbus-gantt sometimes
-            // emits an edit immediately followed by a reorder on the same
-            // taskId; the reorder carries the substantive change). Don't
-            // error — just skip so the operator's batch isn't poisoned.
-            return;
-        }
-        WorkItem__c item = new WorkItem__c(Id = taskId);
-        Object sd = changes.get('startDate');
-        if (sd != null && String.isNotBlank(String.valueOf(sd))) {
-            item.EstimatedStartDevDate__c = Date.valueOf(String.valueOf(sd));
-        }
-        Object ed = changes.get('endDate');
-        if (ed != null && String.isNotBlank(String.valueOf(ed))) {
-            Date committedEnd = Date.valueOf(String.valueOf(ed));
-            item.EstimatedEndDevDate__c = committedEnd;
-            // Committed end-date move → the leveled/applied end IS the new ETA.
-            item.CalculatedETADate__c = committedEnd;
-        }
-        update item; //NOPMD - with sharing class handles CRUD
     }
 
     /**
@@ -1585,7 +1586,7 @@ public with sharing class DeliveryGanttController {
     private static void applyReorderPatch(Map<String, Object> patch) {
         String taskId = (String) patch.get('taskId');
         if (String.isBlank(taskId)) {
-            throw new IllegalArgumentException('reorder patch missing taskId at index ' + patch.get('_index'));
+            throw new IllegalArgumentException('This move has no work item.');
         }
         Map<String, Object> rp = (Map<String, Object>) patch.get('reorderPayload');
         if (rp == null) {
@@ -1602,14 +1603,12 @@ public with sharing class DeliveryGanttController {
             update item; //NOPMD - with sharing class handles CRUD
         }
 
-        // Priority-group change: write directly when no positional info is
-        // present. When position/beforeTaskId/afterTaskId is also set, the
-        // reorder branch below handles bucket re-anchoring AND priority-group
-        // assignment via the dense reorder, so we skip the standalone write.
+        // Priority-group change. Written before any positional renumbering: that
+        // only writes sort orders, and needs the item in its new bucket already.
         Boolean hasPositional = rp.get('position') != null
             || rp.get('beforeTaskId') != null
             || rp.get('afterTaskId') != null;
-        if (rp.containsKey('priorityGroup') && !hasPositional) {
+        if (rp.containsKey('priorityGroup') && (rp.get('priorityGroup') != null || !hasPositional)) {
             Object pg = rp.get('priorityGroup');
             WorkItem__c item = new WorkItem__c(Id = taskId);
             item.PriorityGroupPk__c = pg == null ? null : String.valueOf(pg);
@@ -1640,7 +1639,7 @@ public with sharing class DeliveryGanttController {
             // Still blank means we genuinely can't determine the bucket — fail
             // loud rather than renumber the wrong lane.
             if (String.isBlank(priorityGroup)) {
-                throw new IllegalArgumentException('reorder patch with position needs priorityGroup at index ' + patch.get('_index'));
+                throw new IllegalArgumentException('Its group on the timeline can\'t be worked out.');
             }
             List<WorkItem__c> bucket = loadBucketItems(priorityGroup);
             List<WorkItem__c> finalOrder = spliceForReorder(bucket, taskId, position, beforeTaskId, afterTaskId);

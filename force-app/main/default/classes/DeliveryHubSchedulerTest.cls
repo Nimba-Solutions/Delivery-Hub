@@ -150,6 +150,33 @@ private class DeliveryHubSchedulerTest {
         }
     }
 
+    /** @description With sync off no sync job runs or queues anything, and the rest of the tick still does. */
+    @IsTest
+    static void testSyncOffSkipsSyncJobsOnly() {
+        System.runAs(testUser) {
+            DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+            settings.DisableSyncCaptureDateTime__c = Datetime.now();
+            settings.ReconciliationHourNumber__c = Datetime.now().hourGmt();
+            settings.WatcherDigestRunHourGmtNumber__c = Datetime.now().hourGmt();
+            settings.EnableWatcherDigestDateTime__c = Datetime.now();
+            update settings;
+            SyncItem__c failed = new SyncItem__c(ObjectTypePk__c = 'WorkItem__c', DirectionPk__c = 'Outbound',
+                StatusPk__c = 'Failed', RetryCountNumber__c = 0, PayloadTxt__c = '{}');
+            insert failed;
+
+            Test.startTest();
+            new DeliveryHubScheduler().execute(null);
+            Integer syncJobs = [SELECT COUNT() FROM AsyncApexJob
+                WHERE MethodName = 'runSyncAsync' OR ApexClass.Name = 'DeliverySyncReconciler'];
+            Integer otherJobs = [SELECT COUNT() FROM AsyncApexJob WHERE ApexClass.Name = 'WatcherDigestRunQueueable'];
+            Test.stopTest();
+
+            System.assertEquals(0, syncJobs, 'no sync job was started');
+            System.assertEquals('Failed', [SELECT StatusPk__c FROM SyncItem__c WHERE Id = :failed.Id].StatusPk__c, 'nothing requeued');
+            System.assertEquals(1, otherJobs, 'the daily digest still runs');
+        }
+    }
+
     /**
      * @description Verifies that ReconciliationHourNumber__c controls when reconciliation runs.
      *              Sets reconciliation hour to a non-matching hour and verifies that

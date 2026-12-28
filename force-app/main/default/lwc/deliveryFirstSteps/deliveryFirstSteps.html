@@ -1,0 +1,52 @@
+<template>
+    <template lwc:if={isShown}>
+        <lightning-card title="First steps" icon-name="standard:task">
+            <p class="hint">{summary}</p>
+            <ol class="list">
+                <template for:each={rows} for:item="row">
+                    <li key={row.name} class="row">
+                        <div class="info">
+                            <template lwc:if={row.isDone}>
+                                <p class="done">Done: {row.doneText}</p>
+                            </template>
+                            <template lwc:elseif={row.isNow}>
+                                <div class="title">{row.title}</div>
+                                <p>{row.help}</p>
+                                <template lwc:if={row.isCompany}>
+                                    <div class="form">
+                                        <lightning-input label="Company name" data-field="company"></lightning-input>
+                                    </div>
+                                </template>
+                                <template lwc:if={row.isClient}>
+                                    <div class="form">
+                                        <lightning-input label="Client name" value={steps.clientName} data-field="name"></lightning-input>
+                                        <lightning-input label="Their contact's email (optional)" type="email" data-field="email"></lightning-input>
+                                        <lightning-input label="Dollars an hour" data-field="rate"></lightning-input>
+                                    </div>
+                                </template>
+                                <template lwc:if={row.isApprover}>
+                                    <div class="form">
+                                        <lightning-combobox label="Who approves the hours?" placeholder="Choose a person" options={steps.approvers} value={approverId} onchange={handleApprover}></lightning-combobox>
+                                    </div>
+                                </template>
+                                <template lwc:if={row.isItem}>
+                                    <div class="form">
+                                        <lightning-input label="What is the work?" data-field="title"></lightning-input>
+                                        <lightning-textarea label="Details (optional)" data-field="details"></lightning-textarea>
+                                    </div>
+                                </template>
+                                <template lwc:if={error}>
+                                    <p class="error" role="alert">{error}</p>
+                                </template>
+                                <lightning-button variant="brand" label={row.button} disabled={isSaving} onclick={handlePress}></lightning-button>
+                            </template>
+                            <template lwc:else>
+                                <p class="later">{row.title}</p>
+                            </template>
+                        </div>
+                    </li>
+                </template>
+            </ol>
+        </lightning-card>
+    </template>
+</template>

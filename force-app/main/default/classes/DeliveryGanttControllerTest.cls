@@ -1440,4 +1440,93 @@ private class DeliveryGanttControllerTest {
             'gantt pool total equals the resolver total');
     }
 
+    /** @description Dragging a row into another group saves the group, not just the order. */
+    @IsTest
+    static void testCommitReorderIntoAnotherGroupSavesTheGroup() {
+        System.runAs(testUser) {
+            List<Id> ids = seedBucketItems();
+            update new WorkItem__c(Id = ids[3], PriorityGroupPk__c = 'proposed');
+            Test.startTest();
+            DeliveryGanttController.commitGanttPatches(JSON.serialize(new List<Object>{ new Map<String, Object>{
+                'taskId' => ids[3], 'kind' => 'reorder',
+                'reorderPayload' => new Map<String, Object>{ 'position' => 'above-all', 'priorityGroup' => 'active' }
+            } }), null);
+            Test.stopTest();
+            WorkItem__c moved = [SELECT PriorityGroupPk__c, SortOrderNumber__c FROM WorkItem__c WHERE Id = :ids[3]];
+            System.assertEquals('active', moved.PriorityGroupPk__c, 'the new group');
+            System.assertEquals(1, moved.SortOrderNumber__c, 'at the top of it');
+        }
+    }
+
+    // ── What the timeline is told ────────────────────────────────────
+
+    /** @description 'Relates To' and 'Clones' never reach the chart; 'Blocks' and blank do. */
+    @IsTest
+    static void testOnlyBlockingLinksAreSent() {
+        System.runAs(testUser) {
+            List<WorkItem__c> items = [SELECT Id FROM WorkItem__c WHERE ActivatedDateTime__c != null ORDER BY Name];
+            List<WorkItemDependency__c> links = new List<WorkItemDependency__c>();
+            for (String kind : new List<String>{ 'Blocks', null, 'Relates To', 'Clones' }) {
+                links.add(new WorkItemDependency__c(BlockingWorkItemLookup__c = items[0].Id, BlockedWorkItemLookup__c = items[1].Id, TypePk__c = kind));
+            }
+            insert links;
+            Test.startTest();
+            for (Boolean withCompleted : new List<Boolean>{ true, false }) {
+                Set<String> sent = new Set<String>();
+                for (DeliveryGanttController.GanttDependency dep : DeliveryGanttController.getGanttDependencies(withCompleted)) {
+                    sent.add(dep.id);
+                }
+                System.assertEquals(new Set<String>{ links[0].Id, links[1].Id }, sent, 'blocking links only');
+            }
+            Test.stopTest();
+        }
+    }
+
+    /** @description Made-up dates are flagged, real ones aren't. */
+    @IsTest
+    static void testGuessedDatesAreFlagged() {
+        System.runAs(testUser) {
+            Test.startTest();
+            Map<String, Boolean> guessed = new Map<String, Boolean>();
+            for (DeliveryGanttController.ProFormaTimelineRow row : DeliveryGanttController.getProFormaTimelineData(false)) {
+                guessed.put(row.title, row.hasGuessedDates);
+            }
+            Test.stopTest();
+            System.assertEquals(false, guessed.get('Build login page'), 'has both dates');
+            System.assertEquals(true, guessed.get('Fix export bug'), 'has no start');
+            System.assertEquals(true, guessed.get('No UAT date work item'), 'has neither');
+        }
+    }
+
+    /** @description An item added on the timeline is active, dated and placed where it was asked for. */
+    @IsTest
+    static void testCreateTimelineItem() {
+        System.runAs(testUser) {
+            WorkItem__c parent = [SELECT Id FROM WorkItem__c WHERE BriefDescriptionTxt__c = 'Build login page'];
+            Date start = Date.today().addDays(2);
+            Test.startTest();
+            String newId = DeliveryGanttController.createTimelineItem('  Added here ', String.valueOf(start), String.valueOf(start.addDays(3)), 5,
+                new Map<String, String>{ 'priorityGroup' => 'active', 'parentId' => parent.Id });
+            List<String> refusals = new List<String>();
+            for (String title : new List<String>{ '', 'Backwards' }) {
+                try {
+                    DeliveryGanttController.createTimelineItem(title, String.valueOf(start), String.valueOf(start.addDays(-1)), null, null);
+                } catch (AuraHandledException e) {
+                    refusals.add(title);
+                }
+            }
+            Test.stopTest();
+            WorkItem__c added = [SELECT BriefDescriptionTxt__c, StageNamePk__c, ActivatedDateTime__c, EstimatedStartDevDate__c, EstimatedEndDevDate__c,
+                EstimatedHoursNumber__c, PriorityGroupPk__c, ParentWorkItemLookup__c FROM WorkItem__c WHERE Id = :newId];
+            System.assertEquals('Added here', added.BriefDescriptionTxt__c, 'title');
+            System.assertEquals('Backlog', added.StageNamePk__c, 'starts in Backlog');
+            System.assertNotEquals(null, added.ActivatedDateTime__c, 'active, or it would not show');
+            System.assertEquals(start, added.EstimatedStartDevDate__c, 'start');
+            System.assertEquals(start.addDays(3), added.EstimatedEndDevDate__c, 'end');
+            System.assertEquals(5, added.EstimatedHoursNumber__c, 'hours');
+            System.assertEquals('active', added.PriorityGroupPk__c, 'group');
+            System.assertEquals(parent.Id, added.ParentWorkItemLookup__c, 'parent');
+            System.assertEquals(2, refusals.size(), 'no title and backwards dates are refused');
+        }
+    }
 }

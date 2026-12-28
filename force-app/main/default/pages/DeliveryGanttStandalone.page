@@ -30,11 +30,15 @@
             font-size: 0.875rem;
             color: #64748b;
         }
+        #gantt-retry {
+            display: none;
+            margin-left: 1rem;
+        }
     </style>
     <apex:includeLightning />
 </head>
 <body>
-    <div id="gantt-loading">Loading timeline&hellip;</div>
+    <div id="gantt-loading" role="status"><span id="gantt-message">Loading timeline&hellip;</span><button id="gantt-retry" type="button" onclick="window.location.reload()">Try again</button></div>
     <div id="gantt-root"></div>
     <script>
         // CCI's %%%NAMESPACE_OR_C%%% token is NOT reliably substituted inside
@@ -49,23 +53,44 @@
         // Hostname-first detection is reliable for both — pathname fallback
         // covers the unlikely case of a subscriber load without the `--<ns>`
         // subdomain.
+        // A sandbox host has two parts (`mydomain--sandbox--delivery.sandbox...`):
+        // the namespace is the last one, so the match may not cross a dash.
         var NG_NS = 'c';
-        var hostMatch = window.location.hostname.match(/--([^.]+)\./);
+        var hostMatch = window.location.hostname.match(/--([^.-]+)\./);
         if (hostMatch && hostMatch[1]) {
             NG_NS = hostMatch[1];
         } else {
             var pathMatch = window.location.pathname.match(/\/apex\/([^_\/]+)__/);
             if (pathMatch) NG_NS = pathMatch[1];
         }
-        $Lightning.use(NG_NS + ':DeliveryTimelineOut', function() {
-            document.getElementById('gantt-loading').style.display = 'none';
-            $Lightning.createComponent(
-                NG_NS + ':deliveryProFormaTimeline',
-                { mode: 'fullscreen' },
-                'gantt-root',
-                function(cmp) { /* mounted */ }
-            );
-        });
+        function fail(reason) {
+            document.getElementById('gantt-message').textContent = 'The timeline didn\'t load. ' + reason;
+            document.getElementById('gantt-retry').style.display = 'inline-block';
+        }
+        // $Lightning.use reports nothing when it fails, so time is the only sign.
+        var tooLong = setTimeout(function() {
+            fail('Salesforce took too long to answer, or you don\'t have access to it.');
+        }, 30000);
+        if (window.$Lightning) {
+            $Lightning.use(NG_NS + ':DeliveryTimelineOut', function() {
+                $Lightning.createComponent(
+                    NG_NS + ':deliveryProFormaTimeline',
+                    { mode: 'fullscreen' },
+                    'gantt-root',
+                    function(cmp, status, message) {
+                        clearTimeout(tooLong);
+                        if (status && status !== 'SUCCESS') {
+                            fail(message || status);
+                            return;
+                        }
+                        document.getElementById('gantt-loading').style.display = 'none';
+                    }
+                );
+            });
+        } else {
+            clearTimeout(tooLong);
+            fail('Salesforce\'s page scripts are missing.');
+        }
     </script>
 </body>
 </html>

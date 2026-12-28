@@ -112,6 +112,7 @@ global without sharing class DeliveryHubSetupController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static NetworkEntity__c prepareLocalEntity() {
+        DeliveryAccessService.requireAdmin('connect to another org');
         String mothershipName = mothershipNamePrefix();
         String mothershipPattern = mothershipName + '%';
         List<NetworkEntity__c> existingEntities = [
@@ -147,6 +148,7 @@ global without sharing class DeliveryHubSetupController {
     @SuppressWarnings('PMD.ApexSuggestUsingNamedCred, PMD.ApexCRUDViolation')
     @AuraEnabled
     global static void performHandshake(Id localEntityId) {
+        DeliveryAccessService.requireAdmin('connect to another org');
         if (localEntityId == null) {
             throw new AuraHandledException('Setup Error: Local Entity ID missing.');
         }
@@ -266,6 +268,11 @@ global without sharing class DeliveryHubSetupController {
                 settings.EnableAutoCreateWorkRequestDateTime__c = Datetime.now();
                 needsUpdate = true;
             }
+            // Connecting to another org is the choice to sync with it.
+            if (settings.DisableSyncCaptureDateTime__c != null) {
+                settings.DisableSyncCaptureDateTime__c = null;
+                needsUpdate = true;
+            }
             if (needsUpdate) {
                 update settings;
             }
@@ -313,6 +320,7 @@ global without sharing class DeliveryHubSetupController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static void approveConnection(Id networkEntityId) {
+        DeliveryAccessService.requireAdmin('approve a connection');
         if (networkEntityId == null) {
             throw new AuraHandledException('Network Entity ID is required.');
         }
@@ -332,6 +340,12 @@ global without sharing class DeliveryHubSetupController {
         }
         entity.ConnectionStatusPk__c = 'Connected';
         Database.update(entity, AccessLevel.SYSTEM_MODE);
+        if (DeliverySyncEngine.isOff()) {
+            // Approving another org is the choice to sync with it.
+            DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+            settings.DisableSyncCaptureDateTime__c = null;
+            Database.update(settings, AccessLevel.SYSTEM_MODE);
+        }
     }
 
     /**
@@ -341,6 +355,7 @@ global without sharing class DeliveryHubSetupController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static void rejectConnection(Id networkEntityId) {
+        DeliveryAccessService.requireAdmin('reject a connection');
         if (networkEntityId == null) {
             throw new AuraHandledException('Network Entity ID is required.');
         }

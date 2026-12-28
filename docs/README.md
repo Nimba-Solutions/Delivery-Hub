@@ -1,63 +1,38 @@
-# Delivery Hub — Documentation Index
+# Documentation
 
-This folder holds the durable reference documentation for Delivery Hub. Point-in-time
-artifacts (dated audits, completed plans, consumed handoffs) live under
-[`archive/`](archive/) once they are superseded — they are kept for history, not as
-current guidance.
+Most people need one of these five.
 
-## Getting started & contributing
+| You want to | Read |
+|---|---|
+| Install Delivery Hub and set it up | [Install guide](GETTING_STARTED.md) |
+| Use it, from a request to a paid invoice | [User guide](flow/confirmed-happy-path.md) |
+| Understand how it is built | [Architecture](ARCHITECTURE.md) |
+| Connect a website or another system | [REST API guide](PUBLIC_API_GUIDE.md) |
+| Change the package | [Contributing](../CONTRIBUTING.md) |
 
-| Doc | What it covers |
-|-----|----------------|
-| [GETTING_STARTED.md](GETTING_STARTED.md) | First-run setup and orientation for new developers. |
-| [SETUP.md](SETUP.md) | Environment / org setup steps. |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Branch/PR workflow, conventions, and review expectations. |
-| [EXAMPLE_GITHUB_ACTIONS.md](EXAMPLE_GITHUB_ACTIONS.md) | Reference CI/CD workflow examples. |
+---
 
-## Architecture & design
+## One feature in detail
 
-| Doc | What it covers |
-|-----|----------------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture overview. |
-| [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) | Product/engineering design principles. |
-| [COCKPIT.md](COCKPIT.md) | Operator cockpit / admin surface overview. |
-| [FLOW_REFERENCE.md](FLOW_REFERENCE.md) | Flow reference. |
-| [depth-charge-architecture.md](depth-charge-architecture.md) | Audit-chain ("depth-charge") feature architecture (scaffold + recursive cross-org probe BOTH shipped — #760, #769, #772). |
+| Document | What it covers |
+|---|---|
+| [Document signing](DOCUMENT_ACTIONING_FEATURE.md) | Signature slots, signing links, what is saved |
+| [Invoice disputes](INVOICE_DISPUTE_PATTERNS.md) | Ways to correct an invoice |
+| [Slack comments](SLACK_INTEGRATION.md) | Comments between a work item and a Slack channel |
+| [Field tracking](FIELD_TRACKING.md) | A history of field changes, also on your own objects |
+| [Bounty API](BOUNTY_API_GUIDE.md) | Fixed-price work that developers can claim |
 
-## Conventions & integrity
+## For contributors
 
-| Doc | What it covers |
-|-----|----------------|
-| [FIELD_NAMING.md](FIELD_NAMING.md) | Canonical field-naming conventions. **Read before specifying any field name.** |
-| [PICKLIST_INTEGRITY.md](PICKLIST_INTEGRITY.md) | Picklist / GlobalValueSet integrity rules. |
-
-## Feature & integration guides
-
-| Doc | What it covers |
-|-----|----------------|
-| [PUBLIC_API_GUIDE.md](PUBLIC_API_GUIDE.md) | Public REST API surface and usage. |
-| [SYNC_API_GUIDE.md](SYNC_API_GUIDE.md) | Cross-org sync API. |
-| [BOUNTY_API_GUIDE.md](BOUNTY_API_GUIDE.md) | Bounty API. |
-| [SLACK_INTEGRATION.md](SLACK_INTEGRATION.md) | Slack integration. |
-| [DOCUMENT_ACTIONING_FEATURE.md](DOCUMENT_ACTIONING_FEATURE.md) | Document-actioning (invoice/doc email) feature. |
-| [INVOICE_DISPUTE_PATTERNS.md](INVOICE_DISPUTE_PATTERNS.md) | Invoice dispute handling patterns. |
-
-## Release history
-
-| Doc | What it covers |
-|-----|----------------|
-| [CHANGELOG.md](CHANGELOG.md) | Versioned release changelog. |
-
-## Active plans
-
-| Doc | What it covers |
-|-----|----------------|
-| [plans/phase-2-watcher-design.md](plans/phase-2-watcher-design.md) | Original design recon for the Watcher v1 aggregation layer (now SHIPPED at 0.246 — #807/#809/#810; kept for design history). |
+| Document | What it covers |
+|---|---|
+| [Test org playbook](DELIVERY-HUB-PLAYBOOK.md) | Building and seeding a test org |
+| [Design principles](DESIGN_PRINCIPLES.md) | Patterns to follow |
+| [Field naming](FIELD_NAMING.md) | Read this before naming a field |
+| [Picklists](PICKLIST_INTEGRITY.md) | Global value sets and why |
+| [Example GitHub Actions](EXAMPLE_GITHUB_ACTIONS.md) | Recording scratch orgs from a build |
+| [Changelog](CHANGELOG.md) | Older versions. For later ones see [GitHub Releases](https://github.com/Nimba-Solutions/Delivery-Hub/releases) |
 
 ## Archive
 
-[`archive/`](archive/) holds superseded, point-in-time documents preserved for history:
-
-- `archive/audits/` — dated audit snapshots (dead-code, namespace, PMD baselines, page/field, security, etc., May–Jun 2026).
-- `archive/handoffs/` — consumed handoff requests (e.g. nimbus-gantt upgrade asks since adopted).
-- `archive/plans/` — completed/shipped plans (e.g. Checkout Cart procurement, shipped in the Checkout Cart release).
+[`archive/`](archive/) keeps old audits, plans and descriptions for history. Do not use them as instructions. [Feature notes](archive/feature-notes-2026-06.md) covers saved filters, the timeline, replying by email and AI. The [sync guide](archive/sync/SYNC_API_GUIDE.md) is there too. Sync between orgs is no longer offered, and the guide is kept for existing connections.

@@ -20,10 +20,7 @@
                 </div>
                 <div class="toolbar-right">
                     <c-delivery-info-popover component-name="deliveryHubBoard"></c-delivery-info-popover>
-                    <div class="active-devs-wrapper">
-                        <span>Active Devs:</span>
-                        <input type="number" min="1" class="dev-count-input" value={numDevs} onchange={handleNumDevsChange} />
-                    </div>
+                    <button class="toolbar-button my-work-btn" onclick={handleRecalculate} disabled={isRecalculating}>Recalculate dates</button>
                     <button class="new-work-item-button" onclick={openCreateModal}>
                         <lightning-icon icon-name="utility:add" size="x-small" class="slds-m-right_x-small"></lightning-icon>
                         New Work Item

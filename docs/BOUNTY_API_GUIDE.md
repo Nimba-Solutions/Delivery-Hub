@@ -246,16 +246,16 @@ When a `BountyClaim__c` is created or updated, the `DeliveryBountyClaimTrigger` 
 ### Via Apex
 
 ```apex
-WorkItem__c bounty = new WorkItem__c(
-    BriefDescriptionTxt__c = 'Build Custom Report Generator',
-    DetailsTxt__c = 'Create an Apex service that generates...',
-    AcceptanceCriteriaTxt__c = '1. Supports 3 output formats\n2. Handles 10k+ rows',
-    BountyEnabledDateTime__c = Datetime.now(),
-    BountyAmountCurrency__c = 750.00,
-    BountyDeadlineDate__c = Date.today().addDays(30),
-    BountyDifficultyPk__c = 'Advanced',
-    BountySkillsTxt__c = 'Apex;SOQL;REST',
-    BountyMaxClaimsNumber__c = 3
+delivery__WorkItem__c bounty = new delivery__WorkItem__c(
+    delivery__BriefDescriptionTxt__c = 'Build Custom Report Generator',
+    delivery__DetailsTxt__c = 'Create an Apex service that generates...',
+    delivery__AcceptanceCriteriaTxt__c = '1. Supports 3 output formats\n2. Handles 10k+ rows',
+    delivery__BountyEnabledDateTime__c = Datetime.now(),
+    delivery__BountyAmountCurrency__c = 750.00,
+    delivery__BountyDeadlineDate__c = Date.today().addDays(30),
+    delivery__BountyDifficultyPk__c = 'Advanced',
+    delivery__BountySkillsTxt__c = 'Apex;SOQL;REST',
+    delivery__BountyMaxClaimsNumber__c = 3
 );
 insert bounty;
 // Token is auto-generated in the before-insert trigger
@@ -268,13 +268,13 @@ insert bounty;
 The public marketplace at [cloudnimbusllc.com/bounties](https://cloudnimbusllc.com/bounties) can receive bounty data from any Delivery Hub org. Configure a NetworkEntity with your website's webhook endpoint:
 
 ```apex
-NetworkEntity__c website = new NetworkEntity__c(
+delivery__NetworkEntity__c website = new delivery__NetworkEntity__c(
     Name = 'Cloud Nimbus Website',
-    EntityTypePk__c = 'Client',
-    StatusPk__c = 'Active',
-    ConnectionStatusPk__c = 'Connected',
-    EnableVendorPushDateTime__c = Datetime.now(),
-    IntegrationEndpointUrlTxt__c = 'https://cloudnimbusllc.com/api/bounties/sync'
+    delivery__EntityTypePk__c = 'Client',
+    delivery__StatusPk__c = 'Active',
+    delivery__ConnectionStatusPk__c = 'Connected',
+    delivery__EnableVendorPushDateTime__c = Datetime.now(),
+    delivery__IntegrationEndpointUrlTxt__c = 'https://cloudnimbusllc.com/api/bounties/sync'
 );
 insert website;
 ```

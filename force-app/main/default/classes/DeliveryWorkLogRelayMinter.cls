@@ -31,6 +31,9 @@ public without sharing class DeliveryWorkLogRelayMinter {
      * @param logs The WorkLog__c records to evaluate and relay outbound.
      */
     public static void mintForLogs(List<WorkLog__c> logs) {
+        if (DeliverySyncEngine.isOff()) {
+            return;
+        }
         Set<Id> workItemIds = new Set<Id>();
         for (WorkLog__c wl : logs) {
             if (wl.WorkItemLookup__c != null) {

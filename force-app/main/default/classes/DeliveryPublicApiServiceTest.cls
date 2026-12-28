@@ -756,6 +756,45 @@ private class DeliveryPublicApiServiceTest {
         }
     }
 
+    /** @description With the rule on, only the person's own access code opens their data; calls that name nobody still work. */
+    @IsTest
+    static void testPortalUserNeedsTheirCode() {
+        System.runAs(testUser) {
+            PortalAccess__c mine = [SELECT Id FROM PortalAccess__c WHERE EmailTxt__c = 'portal@example.com' LIMIT 1];
+            mine.AccessTokenTxt__c = 'code-of-portal';
+            NetworkEntity__c entity = [SELECT Id FROM NetworkEntity__c WHERE ApiKeyTxt__c = :TEST_API_KEY LIMIT 1];
+            PortalAccess__c other = new PortalAccess__c(
+                NetworkEntityId__c = entity.Id, EmailTxt__c = 'other@example.com', RolePk__c = 'Member', AccessTokenTxt__c = 'code-of-other');
+            upsert new List<PortalAccess__c>{ mine, other };
+            DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+            settings.RequirePortalCodeDateTime__c = Datetime.now();
+            upsert settings;
+
+            Test.startTest();
+            System.assertEquals(403, statusFor('my-entities', 'portal@example.com', null), 'the email alone');
+            System.assertEquals(403, statusFor('my-entities', 'portal@example.com', 'code-of-other'), 'someone else\'s code');
+            System.assertEquals(403, statusFor('my-entities', 'portal@example.com', 'CODE-OF-PORTAL'), 'not exactly the code');
+            System.assertEquals(200, statusFor('my-entities', 'portal@example.com', 'code-of-portal'), 'their own code');
+            System.assertEquals(200, statusFor('dashboard', null, null), 'a call that names nobody');
+            Test.stopTest();
+        }
+    }
+
+    private static Integer statusFor(String resource, String email, String code) {
+        RestRequest req = buildGetRequest('/services/apexrest/delivery/deliveryhub/v1/api/' + resource);
+        req.addHeader('X-Api-Key', TEST_API_KEY);
+        if (email != null) {
+            req.addHeader('X-Portal-User', email);
+        }
+        if (code != null) {
+            req.addHeader('X-Portal-Token', code);
+        }
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        DeliveryPublicApiService.handleGet();
+        return RestContext.response.statusCode;
+    }
+
     @IsTest
     static void testGetMyEntitiesMissingHeader() {
         System.runAs(testUser) {
@@ -2067,6 +2106,27 @@ private class DeliveryPublicApiServiceTest {
 
             List<Object> data = (List<Object>) envelope.get('data');
             System.assert(data.size() >= 1, 'Seeded request returned in envelope.data');
+        }
+    }
+
+    /** @description A key approves its own client's hours only, and header names may come in small letters. */
+    @IsTest
+    static void testHoursOfAnotherClientAreRefused() {
+        System.runAs(testUser) {
+            WorkLog__c wl = [SELECT Id, WorkItemLookup__c FROM WorkLog__c WHERE StatusPk__c = 'Draft' LIMIT 1];
+            NetworkEntity__c other = new NetworkEntity__c(Name = 'Acme Florist', EntityTypePk__c = 'Client', StatusPk__c = 'Active');
+            insert other;
+            update new WorkItem__c(Id = wl.WorkItemLookup__c, ClientNetworkEntityLookup__c = other.Id);
+            RestRequest req = buildPostRequest('/services/apexrest/delivery/deliveryhub/v1/api/approve-worklogs',
+                new Map<String, Object>{ 'workLogIds' => new List<String>{ wl.Id } });
+            req.addHeader('x-api-key', TEST_API_KEY);
+            RestContext.request = req;
+            RestContext.response = new RestResponse();
+            Test.startTest();
+            DeliveryPublicApiService.handlePost();
+            Test.stopTest();
+            System.assertEquals(403, RestContext.response.statusCode, 'the key was read, and the hours are not theirs');
+            System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkLog__c WHERE Id = :wl.Id].StatusPk__c, 'unchanged');
         }
     }
 }

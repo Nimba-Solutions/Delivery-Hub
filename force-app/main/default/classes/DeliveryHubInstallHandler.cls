@@ -1,7 +1,8 @@
 /**
  * @name         Delivery Hub
  * @license      BSL 1.1 — See LICENSE.md
- * @description Runs automatically when the Delivery Hub package is installed or upgraded.
+ * @description Sets up an org for Delivery Hub. Salesforce runs onInstall only for managed
+ *              packages. This one is unlocked, so First steps calls setUpOrg() instead.
  *              Initialises org-level default settings, schedules the four sync cron jobs,
  *              kicks an initial reconciliation pass, and backfills auto-assigned
  *              PermissionSets to existing active users — so administrators do not need
@@ -23,6 +24,18 @@ global class DeliveryHubInstallHandler implements InstallHandler {
         backfillUserPermissionSets();
         backfillWorkItemStatusDefaults();
         enqueueInitialReconciliation();
+    }
+
+    /**
+     * @description The same defaults, started by an admin from First steps. Gives
+     *              access to that admin only: who else gets in is their choice.
+     *              Safe to run again; settings that exist are never changed.
+     */
+    public static void setUpOrg() {
+        initializeDefaultSettings();
+        enqueueInstallSeed();
+        scheduleSyncJobs();
+        DeliveryUserTriggerHandler.assignOne(UserInfo.getUserId());
     }
 
     /**
@@ -95,6 +108,12 @@ global class DeliveryHubInstallHandler implements InstallHandler {
             // Zero-noise wins: purely internal, no external side effect.
             EnableActivityLoggingDateTime__c = now,
             EnableBoardMetricsDateTime__c    = now,
+            // One org is the record. Connecting another org turns sync on (DeliveryHubSetupController).
+            DisableSyncCaptureDateTime__c    = now,
+            // Only the screens the main loop needs. Settings shows the rest.
+            SimpleViewDateTime__c            = now,
+            // The public address trusts an access code, not just an email.
+            RequirePortalCodeDateTime__c     = now,
             // Operational config (not feature toggles).
             FailedSyncAutoDismissDaysNumber__c = 14,
             StagesToAutoShareWithDevTeamTxt__c = 'All'
@@ -165,6 +184,9 @@ global class DeliveryHubInstallHandler implements InstallHandler {
     private static void enqueueInitialReconciliation() {
         if (Test.isRunningTest()) {
             return; // Reconciler enqueues a Queueable that fires real callouts in some scratch orgs.
+        }
+        if (DeliveryHubSettings__c.getOrgDefaults().DisableSyncCaptureDateTime__c != null) {
+            return; // Nothing to reconcile with while sync is off.
         }
         try {
             DeliveryHubScheduler.reconcileNow();

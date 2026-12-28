@@ -240,7 +240,8 @@ global without sharing class DeliveryActivityLogCleanup implements Schedulable, 
         if (!toUpdate.isEmpty()) {
             update toUpdate;
         }
-        if (!syncItems.isEmpty()) {
+        // The summary stays here while sync is off.
+        if (!syncItems.isEmpty() && !DeliverySyncEngine.isOff()) {
             insert syncItems;
         }
     }
