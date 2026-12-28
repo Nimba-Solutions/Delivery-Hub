@@ -36,9 +36,30 @@ public with sharing class DeliveryOfferPanelController {
         /** True when the approver said "not now" (Backlog) instead of declining. */
         @AuraEnabled public Boolean deferred = false;
         @AuraEnabled public String itemLabel;
+        /** Set when open items sit under this one: then those are offered, not this. */
+        @AuraEnabled public ProjectDTO project;
         @AuraEnabled public Id approverId;
         @AuraEnabled public Boolean canSend;
         @AuraEnabled public List<ApproverDTO> approvers;
+    }
+
+    /**
+     * @description Where the open steps of a project stand.
+     */
+    public class ProjectDTO {
+        /** @description Open steps. */
+        @AuraEnabled public Integer steps = 0;
+        /** @description Steps that can be sent now, and their hours. */
+        @AuraEnabled public Integer ready = 0;
+        @AuraEnabled public Decimal readyHours = 0;
+        @AuraEnabled public Integer waiting = 0;
+        @AuraEnabled public Integer approved = 0;
+        @AuraEnabled public Decimal approvedHours = 0;
+        /** @description Declined or put off. These go out again one by one, never by accident. */
+        @AuraEnabled public Integer declined = 0;
+        /** @description Titles of steps nobody has put hours on. */
+        @AuraEnabled public List<String> withoutHours = new List<String>();
+        private Set<Id> readyIds = new Set<Id>();
     }
 
     /**
@@ -66,6 +87,7 @@ public with sharing class DeliveryOfferPanelController {
         dto.estimatedHours = wi.EstimatedHoursNumber__c;
         dto.approvedHours = wi.ClientPreApprovedHoursNumber__c;
         dto.loggedHours = wi.TotalLoggedHoursSum__c;
+        dto.project = loadProject(workItemId, false);
         dto.approverId = DeliveryApproverService.resolveDefaultApproverId();
         dto.canSend = maySend();
         dto.approvers = dto.canSend ? approverOptions() : new List<ApproverDTO>();
@@ -167,7 +189,89 @@ public with sharing class DeliveryOfferPanelController {
         }
     }
 
+    /**
+     * @description Offers every step of a project that has hours and no answer
+     *              yet, each at its own estimate. Steps without hours, waiting,
+     *              approved or declined are left alone. All or nothing.
+     * @param projectId The item the steps are under.
+     * @param approverId Who decides. Required.
+     * @param expected How many steps the person saw on the button. If that has
+     *        changed, nothing is sent.
+     * @return How many steps now wait for the approver. The rest were approved
+     *         by the approver's standing allowance.
+     */
+    @AuraEnabled
+    public static Integer sendProject(Id projectId, Id approverId, Integer expected) {
+        if (!maySend()) {
+            throw refusal('Only the person running the work can send an offer. Nothing was sent.');
+        }
+        requireApprover(approverId);
+        ProjectDTO project = loadProject(projectId, true);
+        if (project == null || project.ready == 0) {
+            throw refusal('No step is ready to send. Nothing was sent.');
+        }
+        if (project.ready != expected) {
+            throw refusal('The steps changed while this page was open. Look again, then send. Nothing was sent.');
+        }
+        Savepoint sp = Database.setSavepoint();
+        try {
+            Integer waiting = 0;
+            for (DeliveryWorkApprovalService.SubmitResultDTO sent :
+                DeliveryWorkApprovalService.submitForApproval(project.readyIds, null, approverId)) {
+                waiting += sent.autoApproved ? 0 : 1;
+            }
+            return waiting;
+        } catch (Exception e) {
+            Database.rollback(sp);
+            throw refusal('The project could not be sent, and nothing was changed. ' + e.getMessage());
+        }
+    }
+
     // ── Internals ───────────────────────────────────────────────────────
+
+    // Null when nothing open is under the item. Finished work is not offered, so it is not counted.
+    private static ProjectDTO loadProject(Id projectId, Boolean toSend) {
+        if (toSend) {
+            // Two people can't both send it.
+            List<WorkItem__c> locked = [
+                SELECT Id FROM WorkItem__c WHERE ParentWorkItemLookup__c = :projectId WITH SYSTEM_MODE FOR UPDATE];
+            if (locked.isEmpty()) {
+                return null;
+            }
+        }
+        Set<String> finished = DeliveryWorkflowConfigService.getAllEffortTerminalStageValues();
+        ProjectDTO project = new ProjectDTO();
+        for (WorkItem__c step : [
+            SELECT Name, BriefDescriptionTxt__c, EstimatedHoursNumber__c, ClientPreApprovedHoursNumber__c,
+                   (SELECT StatusPk__c FROM Requests__r ORDER BY CreatedDate DESC, Id DESC LIMIT 1)
+            FROM WorkItem__c
+            WHERE ParentWorkItemLookup__c = :projectId AND ArchivedDateTime__c = NULL
+              AND TemplateMarkedDateTime__c = NULL AND StageNamePk__c NOT IN :finished
+            WITH SYSTEM_MODE ORDER BY SortOrderNumber__c NULLS LAST, CreatedDate LIMIT 200
+        ]) {
+            project.steps++;
+            countStep(project, step);
+        }
+        return project.steps == 0 ? null : project;
+    }
+
+    private static void countStep(ProjectDTO project, WorkItem__c step) {
+        String last = step.Requests__r.isEmpty() ? null : step.Requests__r[0].StatusPk__c;
+        if (last == DeliveryWorkApprovalService.REQUEST_OFFER_SENT) {
+            project.waiting++;
+        } else if (hasHours(step.ClientPreApprovedHoursNumber__c)) {
+            project.approved++;
+            project.approvedHours += step.ClientPreApprovedHoursNumber__c;
+        } else if (last == DeliveryWorkApprovalService.REQUEST_INACTIVE) {
+            project.declined++;
+        } else if (hasHours(step.EstimatedHoursNumber__c)) {
+            project.ready++;
+            project.readyHours += step.EstimatedHoursNumber__c;
+            project.readyIds.add(step.Id);
+        } else {
+            project.withoutHours.add(String.isBlank(step.BriefDescriptionTxt__c) ? step.Name : step.BriefDescriptionTxt__c);
+        }
+    }
 
     private static List<WorkItem__c> loadItem(Id workItemId) {
         return [

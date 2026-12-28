@@ -13,6 +13,22 @@
     overflow: hidden;
 }
 
+.timeline-fill {
+    position: absolute;
+    inset: 0;
+}
+
+.timeline-fill_under {
+    top: 3rem;
+}
+
+.dh-pick {
+    position: relative;
+    max-width: 28rem;
+    padding: 0.375rem 1rem;
+    z-index: 2;
+}
+
 .timeline-container {
     height: 100%;
     width: 100%;
