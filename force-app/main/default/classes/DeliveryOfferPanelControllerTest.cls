@@ -369,8 +369,20 @@ private class DeliveryOfferPanelControllerTest {
             bids.add(new WorkRequest__c(WorkItemId__c = wi.Id, QuotedHoursNumber__c = 5, StatusPk__c = status));
         }
         insert bids;
+        DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
+        s.EnableUnapprovedHoursFlagDateTime__c = Datetime.now().addDays(-1);
+        update s;
+        insert new WorkLog__c(RequestId__c = bids[0].Id, WorkItemLookup__c = wi.Id, HoursLoggedNumber__c = 0.25,
+            WorkDateDate__c = Date.today());
         Test.startTest();
         System.runAs(approver) {
+            System.assertEquals(0, DeliveryTriageController.acknowledgeUnapprovedHours(
+                new List<Id>{ bids[0].Id }).succeededCount, 'a few hours do not accept the whole quote');
+            System.assert(!Database.update(new WorkItem__c(Id = wi.Id, ClientPreApprovedHoursNumber__c = 40),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'approved hours are not typed in');
+            System.assert(!Database.insert(new WorkItem__c(BriefDescriptionTxt__c = 'New', ClientPreApprovedHoursNumber__c = 40),
+                false, AccessLevel.SYSTEM_MODE).isSuccess(), 'nor on a new item');
+            update new WorkItem__c(Id = wi.Id, BriefDescriptionTxt__c = 'Other edits still work');
             for (WorkRequest__c bid : bids) {
                 System.assert(acceptRefused(bid.Id, wi.Id), bid.StatusPk__c + ' was never sent');
             }

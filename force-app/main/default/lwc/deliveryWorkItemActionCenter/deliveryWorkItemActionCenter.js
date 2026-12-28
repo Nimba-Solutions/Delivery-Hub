@@ -248,7 +248,7 @@ export default class DeliveryWorkItemActionCenter extends LightningElement {
     }
 
     async handleMove(event) {
-        const targetStage = event.target.dataset.stage;
+        const targetStage = event.currentTarget.dataset.stage;
         this.processing = true;
 
         try {
