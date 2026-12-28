@@ -29,6 +29,7 @@
                         <span class="ac-missing-title">Action Required to Advance</span>
                     </div>
                     <lightning-record-edit-form record-id={recordId} object-api-name={workItemObjectApiName} onsuccess={handleFixSuccess}>
+                        <lightning-messages></lightning-messages>
                         <div class="ac-fields-grid">
                             <template for:each={missingFields} for:item="field">
                                 <div key={field.apiName} class="ac-field-item">
