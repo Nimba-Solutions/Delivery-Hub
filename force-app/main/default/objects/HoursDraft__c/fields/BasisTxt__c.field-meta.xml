@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>BasisTxt__c</fullName>
+    <description>What in the work the suggestion is based on. Never copied to the logged hours.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Why this many hours were suggested. Stays private.</inlineHelpText>
+    <label>Based On</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

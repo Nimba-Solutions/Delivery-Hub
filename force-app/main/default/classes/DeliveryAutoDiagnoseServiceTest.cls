@@ -23,6 +23,7 @@ private class DeliveryAutoDiagnoseServiceTest {
         DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
         s.EnableAutoDiagnoseDateTime__c = isEnabled ? Datetime.now() : null;
         s.LastAutoDiagnoseScanDateTime__c = null;
+        s.ApproverUserIdTxt__c = UserInfo.getUserId();
         // Threshold low so an 8h auto-draft lands Offer-Sent, not auto-accepted.
         s.DiscretionaryThresholdHoursNumber__c = 1;
         upsert s;
@@ -65,6 +66,25 @@ private class DeliveryAutoDiagnoseServiceTest {
             FROM WorkItem__c
             WHERE BriefDescriptionTxt__c LIKE '[auto-diagnose:%'
         ];
+    }
+
+    /**
+     * @description With nobody to approve it, the item is still filed, nothing
+     *              is sent, and the job does not fail.
+     */
+    @IsTest
+    static void testNoApproverFilesTheItemUnsent() {
+        enable(true);
+        DeliveryHubSettings__c s = DeliveryHubSettings__c.getOrgDefaults();
+        s.ApproverUserIdTxt__c = null;
+        update s;
+        seedAnomalies(BAD, 5);
+        DeliveryAutoDiagnoseService.testRuleOverride = new List<DiagnoseRule__mdt>{ rule(3, 48, BAD) };
+        Test.startTest();
+        DeliveryAutoDiagnoseService.runSweep();
+        Test.stopTest();
+        System.assertEquals(1, draftedCount(), 'the item is filed');
+        System.assertEquals(0, [SELECT COUNT() FROM WorkRequest__c WHERE StatusPk__c = 'Offer Sent'], 'nothing sent');
     }
 
     @IsTest

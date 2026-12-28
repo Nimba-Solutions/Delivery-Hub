@@ -129,6 +129,16 @@ public with sharing class DeliveryWorkCapEnforcementService {
         notifyOverCap(flags.values());
     }
 
+    /**
+     * @description Hours logged so far on each item, summed live, counted the
+     *              same way the cap is. For telling a person before the cap does.
+     * @param itemIds WorkItem__c ids.
+     * @return Total by item id; an item with no hours is absent.
+     */
+    public static Map<Id, Decimal> loggedHours(Set<Id> itemIds) {
+        return sumExistingLoggedHours(itemIds, new Set<Id>());
+    }
+
     // ────────────────────────────────────────────────────────────────────
     // EVALUATION CORE
     // ────────────────────────────────────────────────────────────────────

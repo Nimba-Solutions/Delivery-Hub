@@ -49,7 +49,22 @@
 
         <template lwc:if={showDocuments}>
             <lightning-tab label="Documents" value="documents" icon-name="standard:document">
+                <!-- Takes no room unless an automatic invoice failed and this person may know. -->
+                <c-delivery-invoice-problems></c-delivery-invoice-problems>
                 <c-delivery-document-viewer></c-delivery-document-viewer>
+            </lightning-tab>
+        </template>
+
+        <!-- Hours and money for the person running the work. Shown on the same check
+             the Apex behind it makes (DeliveryAccessService.isAdmin), which is wider
+             than the permission set group the other admin tabs look for. Clients
+             never see it. -->
+        <template lwc:if={canBill}>
+            <lightning-tab label="Billing" value="billing" icon-name="standard:billing">
+                <c-delivery-month-end></c-delivery-month-end>
+                <c-delivery-hours-drafts></c-delivery-hours-drafts>
+                <c-delivery-hours-approval></c-delivery-hours-approval>
+                <c-delivery-owed-later></c-delivery-owed-later>
             </lightning-tab>
         </template>
 

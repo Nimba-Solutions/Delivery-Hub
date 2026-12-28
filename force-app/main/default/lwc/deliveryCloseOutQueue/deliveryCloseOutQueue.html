@@ -95,8 +95,27 @@
                                 disabled={isSaving}
                                 onclick={handleRowDone}>
                             </lightning-button>
+                            <lightning-button
+                                variant="neutral"
+                                label="Not right, send it back"
+                                data-work-item-id={row.key}
+                                disabled={isSaving}
+                                onclick={handleOpenSendBack}>
+                            </lightning-button>
                         </div>
                     </div>
+                    <template lwc:if={row.isSendingBack}>
+                        <div class="queue-send-back">
+                            <lightning-textarea label="What isn't right?" value={sendBackReason} data-field="reason" onchange={handleReason}></lightning-textarea>
+                            <div class="queue-send-back-actions">
+                                <lightning-button variant="destructive" label="Send it back" data-work-item-id={row.key} disabled={isSaving} onclick={handleSendBack}></lightning-button>
+                                <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancelSendBack}></lightning-button>
+                            </div>
+                            <template lwc:if={sendBackError}>
+                                <p class="queue-send-back-error" role="alert">{sendBackError}</p>
+                            </template>
+                        </div>
+                    </template>
                 </li>
                 </template>
             </ul>

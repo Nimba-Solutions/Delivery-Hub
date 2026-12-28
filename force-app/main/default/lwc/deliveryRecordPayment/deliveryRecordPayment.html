@@ -1,0 +1,23 @@
+<template>
+    <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open" aria-labelledby="payment-title" aria-modal="true">
+        <div class="slds-modal__container">
+            <header class="slds-modal__header">
+                <h2 id="payment-title" class="slds-text-heading_medium">Record a payment on {name}</h2>
+            </header>
+            <div class="slds-modal__content slds-p-around_medium">
+                <p>{standing}</p>
+                <lightning-input label="Amount" placeholder="400.00" data-field="amount" required></lightning-input>
+                <lightning-input type="date" label="Received on" value={today} max={today} data-field="day" required></lightning-input>
+                <lightning-input label="Note" placeholder="Check number, for example" data-field="note"></lightning-input>
+                <template lwc:if={formError}>
+                    <p class="error" role="alert">{formError}</p>
+                </template>
+            </div>
+            <footer class="slds-modal__footer">
+                <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancel}></lightning-button>
+                <lightning-button variant="brand" label="Record payment" disabled={isSaving} onclick={handleRecord} class="slds-m-left_x-small"></lightning-button>
+            </footer>
+        </div>
+    </section>
+    <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+</template>

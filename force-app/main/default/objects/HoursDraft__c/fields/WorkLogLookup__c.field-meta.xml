@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WorkLogLookup__c</fullName>
+    <description>The logged hours created when the suggestion was accepted</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Filled in on accept.</inlineHelpText>
+    <label>Work Log</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WorkLog__c</referenceTo>
+    <relationshipLabel>Hours Drafts</relationshipLabel>
+    <relationshipName>HoursDrafts</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

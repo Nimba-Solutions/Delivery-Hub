@@ -8,6 +8,72 @@
 @SuppressWarnings('PMD.ApexCRUDViolation')
 public with sharing class DeliveryWorkRequestTriggerHandler {
 
+    /** What an offer promises. None of it may change by hand while the offer waits for an answer. */
+    private static final List<SObjectField> OFFER_TERMS = new List<SObjectField>{
+        WorkRequest__c.StatusPk__c, WorkRequest__c.QuotedHoursNumber__c, WorkRequest__c.ApproverUserLookup__c,
+        WorkRequest__c.RequestedBudgetIncreaseNumber__c, WorkRequest__c.PreApprovedHoursNumber__c,
+        WorkRequest__c.RequestReasonTxt__c, WorkRequest__c.HourlyRateCurrency__c, WorkRequest__c.WorkItemId__c
+    };
+
+    /** A request in one of these counts as approved: hours on it are billable work. */
+    private static final Set<String> APPROVED_STATUSES = new Set<String>{ 'Accepted', 'In Progress', 'Completed' };
+
+    /**
+     * @description Everyone with the app can edit work requests, clients
+     *              included. So outside the approval service, only a Delivery
+     *              Hub admin may send an offer, change one that is waiting, or
+     *              mark a request approved. And nobody sends an offer that has
+     *              no one to answer it.
+     * @param newRecords Trigger.new.
+     * @param oldMap Trigger.oldMap; null on insert.
+     */
+    public static void guardOffers(List<WorkRequest__c> newRecords, Map<Id, WorkRequest__c> oldMap) {
+        if (DeliveryTriggerControl.inboundSyncContext) {
+            return;
+        }
+        for (WorkRequest__c req : newRecords) {
+            WorkRequest__c old = oldMap == null ? null : oldMap.get(req.Id);
+            String problem = DeliveryTriggerControl.approvalServiceContext ? null : offerProblem(req, old);
+            if (problem != null && !DeliveryAccessService.isAdmin()) {
+                req.addError(problem);
+            } else if (losesItsApprover(req, old)) {
+                req.ApproverUserLookup__c = DeliveryApproverService.resolveDefaultApproverId();
+                if (req.ApproverUserLookup__c == null) {
+                    req.addError(DeliveryWorkApprovalService.NO_APPROVER);
+                }
+            }
+        }
+    }
+
+    // Being sent, or already waiting and having its approver removed. Older offers that never had one are left alone.
+    private static Boolean losesItsApprover(WorkRequest__c req, WorkRequest__c old) {
+        return req.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT
+            && req.ApproverUserLookup__c == null
+            && (old == null || old.StatusPk__c != req.StatusPk__c || old.ApproverUserLookup__c != null);
+    }
+
+    private static String offerProblem(WorkRequest__c req, WorkRequest__c old) {
+        String was = old == null ? null : old.StatusPk__c;
+        if (was == DeliveryWorkApprovalService.REQUEST_OFFER_SENT) {
+            for (SObjectField term : OFFER_TERMS) {
+                if (req.get(term) != old.get(term)) {
+                    return 'This offer is waiting for an answer. Answer it in Pending Work Approvals, '
+                        + 'or ask the person running the work to change it.';
+                }
+            }
+            return null;
+        }
+        if (req.StatusPk__c == was) {
+            return null;
+        }
+        if (req.StatusPk__c == DeliveryWorkApprovalService.REQUEST_OFFER_SENT) {
+            return 'Only the person running the work can send an offer.';
+        }
+        // Approved work may move on to In Progress or Completed; nothing else becomes approved by hand.
+        return APPROVED_STATUSES.contains(req.StatusPk__c) && !APPROVED_STATUSES.contains(was)
+            ? 'Hours are approved in Pending Work Approvals, not by changing the status.' : null;
+    }
+
     /**
      * @description Handles after-insert: tracks creation of work request records.
      * @param newRecords List of newly inserted WorkRequest__c records.

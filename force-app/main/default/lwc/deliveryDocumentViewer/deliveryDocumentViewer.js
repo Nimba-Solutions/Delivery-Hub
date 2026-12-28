@@ -12,11 +12,10 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import generateDocument from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.generateDocument';
 import getAvailableClients from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getAvailableClients';
 import getDefaultBillingEntityId from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getDefaultBillingEntityId';
-import getDocumentById from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getDocumentById';
+import getDocumentNow from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getDocumentNow';
+import canSeeBilling from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHoursDraftController.canSeeBilling';
 import getDocumentTemplates from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getDocumentTemplates';
-import getDocumentTransactions from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getDocumentTransactions';
 import getDocumentsForEntity from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.getDocumentsForEntity';
-import recordPayment from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.recordPayment';
 import sendDocumentEmail from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.sendDocumentEmail';
 import previewDocumentEmail from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.previewDocumentEmail';
 import scheduleDocumentSend from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocumentController.scheduleDocumentSend';
@@ -26,6 +25,7 @@ import signActionAdmin from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocActi
 import isAdminSigningEnabled from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocActionController.isAdminSigningEnabled';
 import getActionsForDocument from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocActionController.getActionsForDocument';
 import getCertificateOfCompletion from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryDocActionController.getCertificateOfCompletion';
+import { dayText } from 'c/deliveryHoursText';
 import DOC_OBJECT from '@salesforce/schema/DeliveryDocument__c';
 
 const CURRENCY_FMT = new Intl.NumberFormat('en-US', { currency: 'USD', style: 'currency' });
@@ -105,10 +105,8 @@ export default class DeliveryDocumentViewer extends NavigationMixin(LightningEle
 
     // Record payment state
     @track showPaymentModal = false;
-    @track paymentAmount = null;
-    @track paymentDate = '';
-    @track paymentNote = '';
-    @track isRecordingPayment = false;
+    // Only the person running the work records payments; the server checks it too.
+    mayRecordPayments = false;
 
     // Document actioning / signatures (Phase 2)
     @track actions = [];
@@ -518,23 +516,54 @@ export default class DeliveryDocumentViewer extends NavigationMixin(LightningEle
     }
 
     get canMarkPaid() {
-        return this.previewDoc?.status === 'Sent' || this.previewDoc?.status === 'Viewed';
+        return this.mayRecordPayments && (this.previewDoc?.status === 'Sent' || this.previewDoc?.status === 'Viewed');
     }
 
     get canRecordPayment() {
         const docStatus = this.previewDoc?.status;
-        return docStatus === 'Sent' || docStatus === 'Viewed' || docStatus === 'Overdue';
+        return this.mayRecordPayments && this.isInvoiceTemplate && (docStatus === 'Sent' || docStatus === 'Viewed' || docStatus === 'Overdue');
     }
 
-    get isRecordPaymentDisabled() {
-        return this.isRecordingPayment || !this.paymentAmount || this.paymentAmount <= 0 || !this.paymentDate;
+    @wire(canSeeBilling)
+    wiredBilling({ data }) {
+        this.mayRecordPayments = data === true;
     }
 
-    get recordPaymentButtonLabel() {
-        if (this.isRecordingPayment) {
-            return 'Recording...';
-        }
-        return 'Record Payment';
+    get stillOwed() {
+        return Math.max(0, Math.round(((this.previewDoc?.totalCost || 0) - this.totalPaid) * 100) / 100);
+    }
+
+    get hasPayments() {
+        return this.isInvoiceTemplate && this.totalPaid > 0;
+    }
+
+    get formattedPaid() {
+        return CURRENCY_FMT.format(this.totalPaid);
+    }
+
+    get formattedStillOwed() {
+        return CURRENCY_FMT.format(this.stillOwed);
+    }
+
+    // The same two numbers the PDF prints: metadata, corrected when an earlier invoice is paid.
+    get priorBalance() {
+        return Number(this.metadata?.priorBalance) || 0;
+    }
+
+    get hasPriorBalance() {
+        return this.priorBalance !== 0;
+    }
+
+    get formattedPriorBalance() {
+        return CURRENCY_FMT.format(this.priorBalance);
+    }
+
+    get formattedAmountDue() {
+        return CURRENCY_FMT.format((this.previewDoc?.totalCost || 0) + this.priorBalance);
+    }
+
+    get balanceCorrectedText() {
+        return this.metadata?.balanceCorrectedOn ? `Corrected ${dayText(this.metadata.balanceCorrectedOn)}, after an earlier invoice changed.` : '';
     }
 
     get templateDisplayName() {
@@ -766,67 +795,20 @@ export default class DeliveryDocumentViewer extends NavigationMixin(LightningEle
     }
 
     handleOpenPaymentModal() {
-        this.paymentAmount = null;
-        this.paymentDate = new Date().toISOString().split('T')[0];
-        this.paymentNote = '';
         this.showPaymentModal = true;
     }
 
     handleClosePaymentModal() {
         this.showPaymentModal = false;
-        this.paymentAmount = null;
-        this.paymentDate = '';
-        this.paymentNote = '';
     }
 
-    handlePaymentAmountChange(event) {
-        this.paymentAmount = event.detail.value ? Number(event.detail.value) : null;
-    }
-
-    handlePaymentDateChange(event) {
-        this.paymentDate = event.detail.value;
-    }
-
-    handlePaymentNoteChange(event) {
-        this.paymentNote = event.detail.value;
-    }
-
-    async handleRecordPayment() {
-        if (!this.previewDoc?.id || !this.paymentAmount || this.paymentAmount <= 0) {
-            return;
-        }
-        this.isRecordingPayment = true;
-        try {
-            await recordPayment({
-                documentId: this.previewDoc.id,
-                amount: this.paymentAmount,
-                paymentDate: this.paymentDate,
-                note: this.paymentNote
-            });
-            // Optimistically add transaction to local array and recalculate
-            const newTxn = {
-                amount: this.paymentAmount,
-                date: this.paymentDate,
-                id: `pending-${Date.now()}`,
-                note: this.paymentNote,
-                type: 'Payment'
-            };
-            this.transactions = [...this.transactions, newTxn];
-            this.totalPaid = this.totalPaid + this.paymentAmount;
-            // Determine new status: if payments cover total, it's Paid
-            const docTotal = this.previewDoc.totalCost || 0;
-            const newStatus = this.totalPaid >= docTotal ? 'Paid' : this.previewDoc.status;
-            this.previewDoc = { ...this.previewDoc, status: newStatus };
-            this.showPaymentModal = false;
-            this.showToast('Payment Recorded', `Payment of ${CURRENCY_FMT.format(this.paymentAmount)} recorded.`, 'success');
-            refreshApex(this.wiredDocsResult);
-            // Refresh real transaction list from server
-            this.refreshTransactions();
-        } catch (err) {
-            this.showToast('Error', this.extractError(err), 'error');
-        } finally {
-            this.isRecordingPayment = false;
-        }
+    handlePaymentRecorded(event) {
+        const { owed } = event.detail;
+        this.showPaymentModal = false;
+        this.showToast('Payment recorded', owed > 0 ? `${CURRENCY_FMT.format(owed)} is still owed on this invoice.` : 'This invoice is paid.', 'success');
+        refreshApex(this.wiredDocsResult);
+        // Read it again rather than guess what the server did.
+        return this.loadDocumentById(this.previewDoc.id);
     }
 
     get vfPrefix() {
@@ -932,7 +914,7 @@ export default class DeliveryDocumentViewer extends NavigationMixin(LightningEle
         this.certificate = null;
 
         try {
-            const result = await getDocumentById({ documentId: docId });
+            const result = await getDocumentNow({ documentId: docId });
             this.previewDoc = {
                 aiNarrative: result.aiNarrative,
                 entityName: result.entityName,
@@ -1061,20 +1043,6 @@ export default class DeliveryDocumentViewer extends NavigationMixin(LightningEle
         }
     }
 
-    async refreshTransactions() {
-        if (!this.previewDoc?.id) {
-            return;
-        }
-        try {
-            const txns = await getDocumentTransactions({ documentId: this.previewDoc.id });
-            this.transactions = txns || [];
-            // Recalculate totalPaid from real data
-            this.totalPaid = this.transactions.reduce((sum, txn) => sum + (txn.amount || 0), 0);
-        } catch (err) { // eslint-disable-line no-unused-vars
-            // Silently fail — optimistic data is still in place
-        }
-    }
-
     enrichDocument(doc) {
         const statusCfg = STATUS_CONFIG[doc.status] || STATUS_CONFIG.Draft;
         const invoiceType = doc.template === 'Invoice';
@@ -1106,7 +1074,9 @@ export default class DeliveryDocumentViewer extends NavigationMixin(LightningEle
             return '--';
         }
         try {
-            const dateObj = new Date(val);
+            // A plain day read as a moment is midnight in London, which is the day before in America.
+            const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+            const dateObj = plain ? new Date(plain[1], plain[2] - 1, plain[3]) : new Date(val);
             return dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
         } catch (err) { // eslint-disable-line no-unused-vars
             return String(val);

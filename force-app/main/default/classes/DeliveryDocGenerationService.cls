@@ -21,7 +21,7 @@ public with sharing class DeliveryDocGenerationService {
      */
     public static Id generateDocument(Id entityId, String templateType, Date periodStart, Date periodEnd, String metadata) {
         if (entityId == null && templateType != 'Security_Audit') {
-            throw new AuraHandledException('Please select a client before generating a document.');
+            throw refusal('Please select a client before generating a document.');
         }
 
         Map<String, Object> snapshot;
@@ -37,23 +37,16 @@ public with sharing class DeliveryDocGenerationService {
         String publicToken = generateToken();
         Decimal currentCharges = calculateTotalCost(snapshot);
 
-        // Auto-calculate prior balance for invoices: sum of all unpaid invoices for this entity
-        Decimal priorBalance = 0;
-        if (templateType == 'Invoice' && entityId != null) {
-            priorBalance = DeliveryDocPaymentService.calculatePriorBalance(entityId, periodStart);
-        }
-
         // Merge A/R data into metadata
         Map<String, Object> metaMap = new Map<String, Object>();
         if (String.isNotBlank(metadata)) {
             metaMap = (Map<String, Object>) JSON.deserializeUntyped(metadata);
         }
-        metaMap.put('priorBalance', priorBalance);
-        metaMap.put('amountDue', currentCharges + priorBalance);
-
-        // Build unpaid invoices summary for the snapshot
         if (templateType == 'Invoice' && entityId != null) {
-            metaMap.put('unpaidInvoices', DeliveryDocPaymentService.buildUnpaidInvoicesSummary(entityId));
+            DeliveryDocPaymentService.putBalance(metaMap, entityId, periodStart, currentCharges);
+        } else {
+            metaMap.put('priorBalance', 0);
+            metaMap.put('amountDue', currentCharges);
         }
 
         // Inject default agreement clauses if none provided. The clause set
@@ -69,7 +62,7 @@ public with sharing class DeliveryDocGenerationService {
         // ── Versioning: supersede existing document for same entity+period+template ──
         Integer nextVersion = 1;
         Id previousVersionId = null;
-        String versionQuery = 'SELECT Id, VersionNumber__c FROM DeliveryDocument__c'
+        String versionQuery = 'SELECT Id, VersionNumber__c, StatusPk__c FROM DeliveryDocument__c'
             + ' WHERE TemplatePk__c = :templateType'
             + ' AND PeriodStartDate__c = :periodStart'
             + ' AND PeriodEndDate__c = :periodEnd'
@@ -83,10 +76,16 @@ public with sharing class DeliveryDocGenerationService {
         );
         if (!existing.isEmpty()) {
             DeliveryDocument__c prev = existing[0];
+            // Replacing an invoice that went out changes what is owed.
+            if (templateType == 'Invoice' && prev.StatusPk__c != 'Draft' && prev.StatusPk__c != 'Ready' && !DeliveryAccessService.isAdmin()) {
+                throw refusal('This invoice was already sent. Only a Delivery Hub admin can make it again.');
+            }
             Decimal prevVer = prev.VersionNumber__c != null ? prev.VersionNumber__c : 1;
             nextVersion = prevVer.intValue() + 1;
             previousVersionId = prev.Id;
             prev.StatusPk__c = 'Superseded';
+            prev.ScheduledSendDateTime__c = null;
+            prev.ScheduledRecipientEmailTxt__c = null;
             Database.update(prev, AccessLevel.SYSTEM_MODE);
         }
 
@@ -138,7 +137,7 @@ public with sharing class DeliveryDocGenerationService {
             LIMIT 1
         ];
         if (String.isBlank(persisted.SnapshotTxt__c)) {
-            throw new AuraHandledException(
+            throw refusal(
                 'Document generated but snapshot did not persist (likely FLS write-strip). ' +
                 'Generation aborted to prevent corruption. Contact Admin to verify SnapshotTxt__c FLS for the running user.'
             );
@@ -204,18 +203,8 @@ public with sharing class DeliveryDocGenerationService {
         Set<Id> itemIds = new Map<Id, WorkItem__c>(items).keySet();
         List<WorkLog__c> logs;
         if (templateType == 'Invoice' || templateType == 'Daily_Hours_Summary') {
-            logs = [
-                SELECT Id, Name, WorkItemLookup__c, WorkItemLookup__r.Name,
-                       HoursLoggedNumber__c, WorkDateDate__c, WorkDescriptionTxt__c,
-                       ResourceTitleTxt__c
-                FROM WorkLog__c
-                WHERE WorkItemLookup__c IN :itemIds
-                AND WorkDateDate__c >= :periodStart
-                AND WorkDateDate__c <= :periodEnd
-                AND (StatusPk__c = 'Approved' OR StatusPk__c = null)
-                WITH SYSTEM_MODE
-                ORDER BY WorkDateDate__c ASC
-            ];
+            // Which hours are billable is decided in one place.
+            logs = DeliveryBillableHoursService.billable(entityId, periodStart, periodEnd);
         } else {
             logs = [
                 SELECT Id, Name, WorkItemLookup__c, WorkItemLookup__r.Name,
@@ -296,7 +285,7 @@ public with sharing class DeliveryDocGenerationService {
             WHERE WorkItemId__c IN :requestScopeIds
             AND StatusPk__c != 'Inactive'
             WITH SYSTEM_MODE
-            ORDER BY WorkItemId__r.Name
+            ORDER BY WorkItemId__r.Name, CreatedDate
         ];
         snapshot.put('workRequests', serializeWorkRequests(requests));
 
@@ -476,7 +465,7 @@ public with sharing class DeliveryDocGenerationService {
 
         // Step 2 — still over the hard cap. Fail loud + diagnostic rather than
         // ship a silently corrupt document or throw an opaque STRING_TOO_LONG.
-        throw new AuraHandledException(
+        throw refusal(
             'Document data snapshot exceeds the ' + SNAPSHOT_FIELD_CAP + '-char storage limit even after '
             + 'trimming display text (workItems=' + sectionSize(snapshot, 'workItems')
             + ', workLogs=' + sectionSize(snapshot, 'workLogs')
@@ -864,5 +853,12 @@ public with sharing class DeliveryDocGenerationService {
             return false;
         }
         return String.isNotBlank(String.valueOf(metaMap.get(key)).trim());
+    }
+
+    // With setMessage, so the reason also reaches code that catches it (automatic invoicing), not only the screen.
+    private static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
     }
 }

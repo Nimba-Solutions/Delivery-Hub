@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SourceLabelTxt__c</fullName>
+    <description>Plain name of where the list came from</description>
+    <externalId>false</externalId>
+    <inlineHelpText>For example: Saved changes, 22 to 27 Dec.</inlineHelpText>
+    <label>Source</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
