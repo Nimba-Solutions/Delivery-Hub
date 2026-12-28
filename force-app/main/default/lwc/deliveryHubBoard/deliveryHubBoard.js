@@ -942,7 +942,7 @@ export default class DeliveryHubBoard extends NavigationMixin(LightningElement) 
         const isSure = await LightningConfirm.open({
             label: "Recalculate dates",
             message: "This works out new start and end dates for open work from its hours, order and developer. "
-                + "It replaces dates set by hand on the timeline, and clears dates it can't work out.",
+                + "It replaces dates set by hand on the timeline. Items it can't work out, such as blocked ones, keep the dates they have.",
             theme: "warning"
         });
         if (!isSure) return;

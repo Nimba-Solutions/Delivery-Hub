@@ -56,6 +56,7 @@ import updateWorkItemFields from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGa
 import isBypassAuditPassEnabled from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.isBypassAuditPassEnabled';
 import commitGanttPatches from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.commitGanttPatches';
 import createTimelineItem from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.createTimelineItem';
+import getWorkflowConfig from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkflowConfigService.getWorkflowConfig';
 // NG 0.197.0+ Pacing subtab — DH is the forecast brain, NG renders. getPacing
 // serializes DeliveryHoursAnalyticsController.getPortfolioPacing into NG's
 // render-ready PacingData JSON; fed at mount via config.pacing.data so the
@@ -236,7 +237,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         if (this.mode === 'fullscreen') {
             // These pages give the component no height to fill, so ask for the
             // window's (less Salesforce's own header on a Lightning tab).
-            this.template.host.style.minHeight = this._isInLightning ? 'calc(100vh - 110px)' : '100vh';
+            this.template.host.style.height = this._isInLightning ? 'calc(100vh - 110px)' : '100vh';
         }
         this._start();
     }
@@ -605,6 +606,21 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
         return this._teamPool;
     }
 
+    // Every stage of the workflow, so a move the rules allow is never missing
+    // from the panel. If the read fails the panel offers what is on the chart.
+    async _fetchStages() {
+        try {
+            const config = await getWorkflowConfig({ workflowTypeName: 'Software_Delivery' });
+            this._workflowStages = config.stages.map(s => s.apiValue);
+        } catch (e) {
+            this._workflowStages = [];
+        }
+    }
+
+    get _stages() {
+        return [...new Set([...this._workflowStages, ...this._tasks.map(t => t.stage).filter(Boolean)])];
+    }
+
     async _fetchPacingData() {
         try {
             const json = await getPacing({
@@ -698,6 +714,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             isBypassAuditPassEnabled(),
             this._fetchPacingData(),
             this._fetchTeamPool(),
+            this._fetchStages(),
         ]);
         this._tasks = data || [];
         this._dependencies = this._mapDependenciesForNg(deps);
@@ -826,16 +843,7 @@ export default class DeliveryProFormaTimeline extends NavigationMixin(LightningE
             // which this plain box would flatten: they are edited on the record.
             fieldSchema: [
                 { key: 'Title', label: 'Title', type: 'text', placeholder: 'Short task description' },
-                { key: 'stage', label: 'Stage', type: 'picklist', options: [
-                    'Backlog','Scoping In Progress','Clarification Requested (Pre-Dev)',
-                    'Ready for Sizing','Sizing Underway','Ready for Prioritization',
-                    'Proposal Requested','Drafting Proposal','Ready for Tech Review',
-                    'Ready for Final Approval','Ready for Development','In Development',
-                    'Dev Blocked','Ready for QA','QA In Progress','Ready for Internal UAT',
-                    'Ready for Client UAT','In Client UAT','Ready for UAT Sign-off',
-                    'Ready for Merge','Ready for Deployment','Deployed to Prod',
-                    'Done','Cancelled'
-                ] },
+                { key: 'stage', label: 'Stage', type: 'picklist', options: this._stages },
                 { key: 'priority', label: 'Priority', type: 'picklist', options: ['Low','Medium','High'] },
                 { key: 'estimatedHours', label: 'Estimated Hours', type: 'number', min: 0 },
                 { key: 'startDate', label: 'Start Date', type: 'date' },

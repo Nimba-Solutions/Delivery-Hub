@@ -15,7 +15,10 @@ import getGanttDependencies from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGa
 import isBypassAuditPassEnabled from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.isBypassAuditPassEnabled';
 import commitGanttPatches from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.commitGanttPatches';
 import createTimelineItem from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryGanttController.createTimelineItem';
+import getWorkflowConfig from '@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkflowConfigService.getWorkflowConfig';
 import DeliveryProFormaTimeline from 'c/deliveryProFormaTimeline';
+
+jest.mock('@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkflowConfigService.getWorkflowConfig', () => ({ __esModule: true, default: jest.fn() }));
 
 const SHELL = fs.readFileSync(path.resolve(__dirname, '../../../staticresources/nimbusganttapp.resource'), 'utf8');
 
@@ -80,6 +83,7 @@ describe('c-delivery-pro-forma-timeline', () => {
         getProFormaTimelineData.mockImplementation(() => Promise.resolve(rows()));
         getGanttDependencies.mockResolvedValue([{ id: 'd1', source: 'a', target: 'b', dependencyType: 'Blocks' }]);
         isBypassAuditPassEnabled.mockResolvedValue(false);
+        getWorkflowConfig.mockResolvedValue({ stages: [{ apiValue: 'Backlog' }, { apiValue: 'Deploying' }] });
         answer();
     });
 
@@ -241,6 +245,13 @@ describe('c-delivery-pro-forma-timeline', () => {
             expect(pushed.find((t) => t.id === 'b').startDate).toBe('2027-03-01');
             expect(pushed.find((t) => t.id === 'a').startDate).toBe('2027-01-04');
         });
+    });
+
+    it('offers every stage of the workflow, and the ones already on the chart', async () => {
+        const mountShell = jest.spyOn(window.NimbusGanttApp, 'mount');
+        await mount();
+        const { fieldSchema } = mountShell.mock.calls[0][1];
+        expect(fieldSchema.find((f) => f.key === 'stage').options).toEqual(['Backlog', 'Deploying', 'In Development']);
     });
 
     describe('with review switched off', () => {
