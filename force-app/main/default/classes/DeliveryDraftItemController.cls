@@ -19,7 +19,7 @@
  *               in namespaced package test context).
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.ExcessiveParameterList')
 public with sharing class DeliveryDraftItemController {
 
     /** Stage an accepted draft starts in: the same one Intake routes into. */

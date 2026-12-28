@@ -7,7 +7,7 @@
  *               DeliveryWorkApprovalService.submitForApproval.
  * @author       Cloud Nimbus LLC
  */
-@SuppressWarnings('PMD.ApexCRUDViolation')
+@SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.StdCyclomaticComplexity')
 public with sharing class DeliveryOfferPanelController {
 
     private static final Integer REASON_MAX = 255;

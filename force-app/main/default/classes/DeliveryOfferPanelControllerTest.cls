@@ -7,6 +7,7 @@
  * @author       Cloud Nimbus LLC
  */
 @IsTest
+@SuppressWarnings('PMD.OperationWithLimitsInLoop') // each change must be refused on its own
 private class DeliveryOfferPanelControllerTest {
 
     private static void settings(Id approverId, Decimal threshold) {
