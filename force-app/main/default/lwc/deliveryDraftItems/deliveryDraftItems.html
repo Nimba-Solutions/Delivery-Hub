@@ -1,0 +1,88 @@
+<template>
+    <template lwc:if={errorMessage}>
+        <p class="draft-error" role="alert">{errorMessage}</p>
+    </template>
+    <template lwc:if={hasDrafts}>
+        <template for:each={groups} for:item="group">
+            <section key={group.key} class="draft-group">
+                <div class="draft-group-header">
+                    <h3 class="draft-group-title">{group.title}</h3>
+                    <p class="draft-group-hint">Private to you and your Salesforce administrator. Nothing is offered to a client until you accept it. Accepting puts everything except the quoted words and the suggested next step on a work item others can read.</p>
+                </div>
+                <ul class="draft-list">
+                    <template for:each={group.rows} for:item="row">
+                        <li key={row.draftId} class="draft-row">
+                            <template lwc:if={row.isEditing}>
+                                <div class="draft-form">
+                                    <template lwc:if={row.sourceQuote}>
+                                        <p class="draft-quote">{row.quoteLead} "{row.sourceQuote}"</p>
+                                    </template>
+                                    <template lwc:if={row.nextStep}>
+                                        <p class="draft-next"><strong>Suggested next step:</strong> {row.nextStep}</p>
+                                    </template>
+                                    <lightning-input label="Title" value={row.briefDescription} required data-field="title"></lightning-input>
+                                    <lightning-textarea label="Details" value={row.details} data-field="details"></lightning-textarea>
+                                    <lightning-textarea label="Finished when" value={row.acceptanceCriteria} data-field="criteria"></lightning-textarea>
+                                    <lightning-input label="Estimated hours" value={row.hoursInput} data-field="hours"></lightning-input>
+                                    <div class="draft-actions">
+                                        <lightning-button variant="brand" label="Save" data-id={row.draftId} disabled={isSaving} onclick={handleSave}></lightning-button>
+                                        <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancel}></lightning-button>
+                                    </div>
+                                    <template lwc:if={formError}>
+                                        <p class="draft-form-error" role="alert">{formError}</p>
+                                    </template>
+                                </div>
+                            </template>
+                            <template lwc:else>
+                                <div class="draft-info">
+                                    <div class="draft-title">{row.briefDescription}</div>
+                                    <template lwc:if={row.sourceQuote}>
+                                        <p class="draft-quote">{row.quoteLead} "{row.sourceQuote}"</p>
+                                    </template>
+                                    <template lwc:if={row.details}>
+                                        <p class="draft-text">{row.details}</p>
+                                    </template>
+                                    <template lwc:if={row.acceptanceCriteria}>
+                                        <p class="draft-text"><strong>Finished when:</strong> {row.acceptanceCriteria}</p>
+                                    </template>
+                                    <template lwc:if={row.hoursDisplay}>
+                                        <p class="draft-text"><strong>Estimate:</strong> {row.hoursDisplay}</p>
+                                    </template>
+                                    <template lwc:if={row.nextStep}>
+                                        <p class="draft-next"><strong>Suggested next step:</strong> {row.nextStep}</p>
+                                    </template>
+                                    <p class="draft-waits">Waits on: {row.waitsOnDisplay}</p>
+                                </div>
+                                <div class="draft-actions">
+                                    <lightning-button variant="brand" label="Accept" data-id={row.draftId} disabled={isSaving} onclick={handleAccept}></lightning-button>
+                                    <lightning-button label="Edit" data-id={row.draftId} disabled={isSaving} onclick={handleEdit}></lightning-button>
+                                    <lightning-button variant="destructive-text" label="Reject" data-id={row.draftId} disabled={isSaving} onclick={handleReject}></lightning-button>
+                                </div>
+                                <template lwc:if={row.isRejecting}>
+                                    <div class="draft-form">
+                                        <lightning-input label="Why reject it?" data-field="reason"></lightning-input>
+                                        <div class="draft-actions">
+                                            <lightning-button variant="destructive" label="Confirm reject" data-id={row.draftId} disabled={isSaving} onclick={handleConfirmReject}></lightning-button>
+                                            <lightning-button label="Cancel" disabled={isSaving} onclick={handleCancel}></lightning-button>
+                                        </div>
+                                        <template lwc:if={formError}>
+                                            <p class="draft-form-error" role="alert">{formError}</p>
+                                        </template>
+                                    </div>
+                                </template>
+                            </template>
+                        </li>
+                    </template>
+                </ul>
+                <template lwc:if={group.noteId}>
+                <div class="draft-note">
+                    <lightning-button variant="base" label={group.noteLabel} data-key={group.key} data-id={group.noteId} onclick={handleToggleNote}></lightning-button>
+                    <template lwc:if={group.isNoteOpen}>
+                        <p class="draft-note-text">{noteText}</p>
+                    </template>
+                </div>
+                </template>
+            </section>
+        </template>
+    </template>
+</template>

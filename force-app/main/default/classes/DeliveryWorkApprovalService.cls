@@ -107,6 +107,9 @@ global with sharing class DeliveryWorkApprovalService {
     public static final String REQUEST_ACCEPTED = 'Accepted';
     public static final String REQUEST_INACTIVE = 'Inactive';
 
+    public static final String NO_APPROVER =
+        'Nobody is set to approve this. Choose an approver first. Nothing was sent.';
+
     /** WorkItem__c stage values driven by the approval lifecycle. */
     public static final String STAGE_READY_FOR_FINAL_APPROVAL = 'Ready for Final Approval';
     public static final String STAGE_READY_FOR_DEVELOPMENT = 'Ready for Development';
@@ -176,6 +179,11 @@ global with sharing class DeliveryWorkApprovalService {
          * comment exists.
          */
         @AuraEnabled public String latestProposalNote;
+        /** Why the hours are asked for; set on requests for extra hours. */
+        @AuraEnabled public String requestReason;
+        /** The item's approved and used hours, so extra hours can be judged. */
+        @AuraEnabled public Decimal approvedHours;
+        @AuraEnabled public Decimal loggedHours;
     }
 
     /**
@@ -296,6 +304,20 @@ global with sharing class DeliveryWorkApprovalService {
     global static List<SubmitResultDTO> submitForApproval(
         Set<Id> workItemIds, Map<Id, Decimal> quotedHoursByItem
     ) {
+        return submitForApproval(workItemIds, quotedHoursByItem, null);
+    }
+
+    /**
+     * @description Same as above, sent to a named approver instead of the
+     *              default one.
+     * @param workItemIds The WorkItem__c ids to submit.
+     * @param quotedHoursByItem Optional explicit quoted hours per item.
+     * @param chosenApproverId Who decides; null = the default approver.
+     * @return One SubmitResultDTO per submitted item.
+     */
+    public static List<SubmitResultDTO> submitForApproval(
+        Set<Id> workItemIds, Map<Id, Decimal> quotedHoursByItem, Id chosenApproverId
+    ) {
         if (workItemIds == null || workItemIds.isEmpty()) {
             throw new AuraHandledException('workItemIds is required.');
         }
@@ -306,7 +328,9 @@ global with sharing class DeliveryWorkApprovalService {
         DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
         Decimal threshold = settings == null ? null : settings.DiscretionaryThresholdHoursNumber__c;
         Decimal monthlyCap = settings == null ? null : settings.DiscretionaryMonthlyCapHoursNumber__c;
-        Id approverId = resolveDefaultApproverId(settings);
+        Id approverId = chosenApproverId == null ? resolveDefaultApproverId(settings) : chosenApproverId;
+        // The standing allowance is the default approver's; an offer to anyone else waits for them.
+        Boolean allowanceApplies = approverId == resolveDefaultApproverId(settings);
         // Running sum so several under-threshold items in ONE submit call
         // can't collectively blow past the monthly cap unnoticed.
         Decimal autoSumThisMonth = sumAutoApprovedHoursThisMonth();
@@ -321,21 +345,23 @@ global with sharing class DeliveryWorkApprovalService {
             WorkRequest__c req = ensureRequest(wi);
             req.QuotedHoursNumber__c = quoted;
 
-            Boolean auto = isAutoApprovable(quoted, threshold, monthlyCap, autoSumThisMonth);
+            Boolean auto = allowanceApplies && isAutoApprovable(quoted, threshold, monthlyCap, autoSumThisMonth);
             if (auto) {
                 autoSumThisMonth += quoted;
                 req.StatusPk__c = REQUEST_ACCEPTED;
                 req.AutoApprovedDateTime__c = nowTs;
                 req.DecisionDateTime__c = nowTs;
                 req.PreApprovedHoursNumber__c = quoted;
-                itemUpdates.add(new WorkItem__c(
+                WorkItem__c approved = new WorkItem__c(
                     Id = wi.Id,
                     ClientPreApprovedHoursNumber__c = quoted,
                     StageNamePk__c = STAGE_READY_FOR_DEVELOPMENT
-                ));
+                );
+                clearDeclineHold(approved, wi);
+                itemUpdates.add(approved);
             } else {
                 req.StatusPk__c = REQUEST_OFFER_SENT;
-                req.ApproverUserLookup__c = approverId;
+                req.ApproverUserLookup__c = requireSomeone(approverId);
                 itemUpdates.add(new WorkItem__c(
                     Id = wi.Id,
                     StageNamePk__c = STAGE_READY_FOR_FINAL_APPROVAL
@@ -354,10 +380,41 @@ global with sharing class DeliveryWorkApprovalService {
         return results;
     }
 
+    // The constructor's text is what the browser gets; setMessage is what Apex callers read.
+    private static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
+    }
+
+    // Two asks in the list at once can both be approved, and the hours would add up.
+    private static void refuseSecondAsk(Id workItemId) {
+        for (WorkRequest__c waiting : [
+            SELECT QuotedHoursNumber__c FROM WorkRequest__c
+            WHERE WorkItemId__c = :workItemId AND StatusPk__c = :REQUEST_OFFER_SENT
+            WITH SYSTEM_MODE LIMIT 1
+        ]) {
+            throw refusal('An ask for ' + waiting.QuotedHoursNumber__c.stripTrailingZeros().toPlainString()
+                + ' hours is already waiting for an answer. Nothing was sent.');
+        }
+    }
+
+    /**
+     * @description An offer nobody is asked to answer just sits there.
+     * @param approverId Who would decide.
+     * @return The same id, when there is one.
+     */
+    public static Id requireSomeone(Id approverId) {
+        if (approverId == null) {
+            throw refusal(NO_APPROVER);
+        }
+        return approverId;
+    }
+
     private static List<WorkItem__c> loadWorkItemsForSubmit(Set<Id> workItemIds) {
         return [
             SELECT Id, EstimatedHoursNumber__c, StageNamePk__c,
-                   ClientPreApprovedHoursNumber__c,
+                   ClientPreApprovedHoursNumber__c, ClientIntentionPk__c, HeldByDeclineDateTime__c,
                    (SELECT Id, StatusPk__c, QuotedHoursNumber__c
                     FROM Requests__r
                     WHERE StatusPk__c = :REQUEST_DRAFT
@@ -468,6 +525,7 @@ global with sharing class DeliveryWorkApprovalService {
         List<WorkItem__c> itemUpdates,
         List<SubmitResultDTO> results
     ) {
+        DeliveryTriggerControl.approvalServiceContext = true;
         try {
             upsert requests;
             update itemUpdates;
@@ -476,6 +534,8 @@ global with sharing class DeliveryWorkApprovalService {
                 '[DeliveryWorkApprovalService.persistSubmit] DML failed: '
                 + e.getMessage());
             throw new AuraHandledException('Unable to submit for approval.');
+        } finally {
+            DeliveryTriggerControl.approvalServiceContext = false;
         }
         List<Id> pendingRequestIds = new List<Id>();
         for (Integer i = 0; i < results.size(); i++) {
@@ -528,16 +588,26 @@ global with sharing class DeliveryWorkApprovalService {
         req.PreApprovedHoursNumber__c = granted;
         WorkItem__c wi = new WorkItem__c(
             Id = req.WorkItemId__c,
-            ClientPreApprovedHoursNumber__c = newCap,
-            StageNamePk__c = STAGE_READY_FOR_DEVELOPMENT
+            ClientPreApprovedHoursNumber__c = newCap
         );
+        // Extra hours are for work already under way: it stays where it is.
+        if (!isIncrease) {
+            wi.StageNamePk__c = STAGE_READY_FOR_DEVELOPMENT;
+        }
+        clearDeclineHold(wi, req.WorkItemId__r);
+        DeliveryTriggerControl.approvalServiceContext = true;
         try {
             update req;
             update wi;
+            if (isIncrease) {
+                releaseBudgetHold(req.WorkItemId__c, newCap);
+            }
         } catch (Exception e) {
             System.debug(LoggingLevel.WARN,
                 '[DeliveryWorkApprovalService.approve] update failed: ' + e.getMessage());
             throw new AuraHandledException('Unable to approve the request.');
+        } finally {
+            DeliveryTriggerControl.approvalServiceContext = false;
         }
         writeAuditRow(req.WorkItemId__c, isIncrease ? 'Approve_Increase' : 'Approve', req.Id, note);
         // Fire-and-forget dev ping — null-safe, never throws back here.
@@ -618,6 +688,38 @@ global with sharing class DeliveryWorkApprovalService {
         standDown(workRequestId, reason, 'Backlog', new WorkItem__c(StageNamePk__c = STAGE_BACKLOG));
     }
 
+    // Going over the hours put the original request on Budget Hold. Once the hours cover the work again, it is
+    // an approved request like before. Summed live: the item's own total can lag inside a transaction.
+    private static void releaseBudgetHold(Id workItemId, Decimal approvedHours) {
+        Decimal used = (Decimal) [
+            SELECT SUM(HoursLoggedNumber__c) hrs FROM WorkLog__c WHERE WorkItemLookup__c = :workItemId WITH SYSTEM_MODE
+        ][0].get('hrs');
+        if (used != null && used > approvedHours) {
+            return;
+        }
+        List<WorkRequest__c> held = [
+            SELECT Id FROM WorkRequest__c
+            WHERE WorkItemId__c = :workItemId
+              AND StatusPk__c = :DeliveryWorkCapEnforcementService.REQUEST_BUDGET_HOLD
+            WITH SYSTEM_MODE
+        ];
+        for (WorkRequest__c request : held) {
+            request.StatusPk__c = REQUEST_ACCEPTED;
+        }
+        update held;
+    }
+
+    // Approved after all: lift the hold the decline put on, never one set by hand.
+    private static void clearDeclineHold(WorkItem__c change, WorkItem__c current) {
+        if (current.HeldByDeclineDateTime__c == null) {
+            return;
+        }
+        change.HeldByDeclineDateTime__c = null;
+        if (current.ClientIntentionPk__c == INTENT_ON_HOLD) {
+            change.ClientIntentionPk__c = null;
+        }
+    }
+
     // Shared by decline and sendToBacklog: request goes Inactive with the
     // reason; the item takes itemUpdate only when nothing was approved yet.
     private static void standDown(Id workRequestId, String reason, String action, WorkItem__c itemUpdate) {
@@ -628,10 +730,16 @@ global with sharing class DeliveryWorkApprovalService {
 
         stampDecision(req, REQUEST_INACTIVE, null);
         req.StandDownReasonTxt__c = String.isBlank(reason) ? null : reason.left(255);
+        DeliveryTriggerControl.approvalServiceContext = true;
         try {
             update req;
             if (parkItem) {
                 itemUpdate.Id = req.WorkItemId__c;
+                // Only a hold this decline creates is ours to clear later.
+                if (itemUpdate.ClientIntentionPk__c == INTENT_ON_HOLD
+                    && req.WorkItemId__r.ClientIntentionPk__c != INTENT_ON_HOLD) {
+                    itemUpdate.HeldByDeclineDateTime__c = Datetime.now();
+                }
                 if (AWAITING_APPROVAL_STAGES.contains(req.WorkItemId__r.StageNamePk__c)) {
                     itemUpdate.StageNamePk__c = STAGE_BACKLOG;
                 }
@@ -641,6 +749,8 @@ global with sharing class DeliveryWorkApprovalService {
             System.debug(LoggingLevel.WARN,
                 '[DeliveryWorkApprovalService.' + action + '] update failed: ' + e.getMessage());
             throw new AuraHandledException('Unable to update the request.');
+        } finally {
+            DeliveryTriggerControl.approvalServiceContext = false;
         }
         writeAuditRow(req.WorkItemId__c, action, req.Id, reason);
         // Fire-and-forget dev ping — null-safe, never throws back here.
@@ -671,13 +781,16 @@ global with sharing class DeliveryWorkApprovalService {
         if (extraHours == null || extraHours <= 0) {
             throw new AuraHandledException('extraHours must be greater than zero.');
         }
-        DeliveryHubSettings__c settings = DeliveryHubSettings__c.getOrgDefaults();
+        DeliveryAccessService.requireAdmin('ask for more hours');
+        Id approverId = requireSomeone(resolveDefaultApproverId(DeliveryHubSettings__c.getOrgDefaults()));
+        refuseSecondAsk(workItemId);
         WorkRequest__c req = new WorkRequest__c(
             WorkItemId__c = workItemId,
             StatusPk__c = REQUEST_OFFER_SENT,
             QuotedHoursNumber__c = extraHours,
             RequestedBudgetIncreaseNumber__c = extraHours,
-            ApproverUserLookup__c = resolveDefaultApproverId(settings)
+            ApproverUserLookup__c = approverId,
+            RequestReasonTxt__c = String.isBlank(reason) ? null : reason.trim().left(255)
         );
         try {
             insert req;
@@ -717,7 +830,8 @@ global with sharing class DeliveryWorkApprovalService {
                 SELECT Id, StatusPk__c, QuotedHoursNumber__c,
                        RequestedBudgetIncreaseNumber__c, ApproverUserLookup__c,
                        CreatedDate, WorkItemId__c, WorkItemId__r.Name,
-                       WorkItemId__r.BriefDescriptionTxt__c,
+                       WorkItemId__r.BriefDescriptionTxt__c, RequestReasonTxt__c,
+                       WorkItemId__r.ClientPreApprovedHoursNumber__c, WorkItemId__r.TotalLoggedHoursSum__c,
                        WorkItemId__r.ParentWorkItemLookup__c,
                        WorkItemId__r.ParentWorkItemLookup__r.Name,
                        WorkItemId__r.ParentWorkItemLookup__r.BriefDescriptionTxt__c
@@ -795,11 +909,14 @@ global with sharing class DeliveryWorkApprovalService {
         dto.requestStatus = req.StatusPk__c;
         dto.quotedHours = req.QuotedHoursNumber__c;
         dto.requestedIncrease = req.RequestedBudgetIncreaseNumber__c;
+        dto.requestReason = req.RequestReasonTxt__c;
         dto.submittedAt = req.CreatedDate;
         dto.approverUserId = req.ApproverUserLookup__c;
         dto.workItemId = req.WorkItemId__c;
         if (req.WorkItemId__r != null) {
             dto.workItemName = req.WorkItemId__r.Name;
+            dto.approvedHours = req.WorkItemId__r.ClientPreApprovedHoursNumber__c;
+            dto.loggedHours = req.WorkItemId__r.TotalLoggedHoursSum__c;
             String brief = req.WorkItemId__r.BriefDescriptionTxt__c;
             dto.workItemLabel = String.isNotBlank(brief)
                 ? brief
@@ -834,7 +951,8 @@ global with sharing class DeliveryWorkApprovalService {
             SELECT Id, StatusPk__c, QuotedHoursNumber__c, WorkItemId__c,
                    RequestedBudgetIncreaseNumber__c, ApproverUserLookup__c,
                    WorkItemId__r.ClientPreApprovedHoursNumber__c,
-                   WorkItemId__r.StageNamePk__c
+                   WorkItemId__r.StageNamePk__c, WorkItemId__r.ClientIntentionPk__c,
+                   WorkItemId__r.HeldByDeclineDateTime__c
             FROM WorkRequest__c
             WHERE Id = :workRequestId
             WITH SYSTEM_MODE

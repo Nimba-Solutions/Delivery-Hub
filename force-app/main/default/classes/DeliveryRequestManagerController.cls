@@ -19,9 +19,10 @@ global without sharing class DeliveryRequestManagerController {
     @AuraEnabled
     @SuppressWarnings('PMD.ApexCRUDViolation')
     global static void sendRequestToVendor(Id requestId) {
+        DeliveryAccessService.requireAdmin('send an offer');
         // 1. Fetch the Request using SYSTEM_MODE to ensure availability
         WorkRequest__c req = [
-            SELECT Id, WorkItemId__c, StatusPk__c 
+            SELECT Id, WorkItemId__c, StatusPk__c, ApproverUserLookup__c
             FROM WorkRequest__c 
             WHERE Id = :requestId 
             WITH SYSTEM_MODE 
@@ -30,6 +31,10 @@ global without sharing class DeliveryRequestManagerController {
 
         // 2. Update status to 'Offer Sent'
         req.StatusPk__c = 'Offer Sent';
+        if (req.ApproverUserLookup__c == null) {
+            req.ApproverUserLookup__c = DeliveryWorkApprovalService.requireSomeone(
+                DeliveryApproverService.resolveDefaultApproverId());
+        }
         
         // Execute DML in System Mode to bypass FLS restrictions for this specific app action
         Database.update(req, AccessLevel.SYSTEM_MODE);

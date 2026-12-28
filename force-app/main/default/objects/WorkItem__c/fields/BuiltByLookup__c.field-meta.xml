@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>BuiltByLookup__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Who the item was assigned to when it shipped. Shipping reassigns it to the person who verifies it; sending it back returns it to this one.</description>
+    <inlineHelpText>Set by the app when the item ships.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>Built By</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>BuiltWorkItems</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>

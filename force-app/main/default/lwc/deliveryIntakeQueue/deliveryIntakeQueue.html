@@ -21,6 +21,8 @@
             </div>
         </div>
 
+        <c-delivery-draft-items ondraftcount={handleDraftCount}></c-delivery-draft-items>
+
         <template lwc:if={isLoading}>
             <div class="queue-loading">
                 <lightning-spinner alternative-text="Loading intake queue..." size="small"></lightning-spinner>
@@ -93,6 +95,12 @@
                                 </template>
                                 <span class="queue-age">{row.arrivedDisplay}</span>
                             </div>
+                            <template lwc:if={row.clientName}>
+                                <div class="queue-client">Client: {row.clientName}</div>
+                            </template>
+                            <template lwc:else>
+                                <div class="queue-client queue-client_unknown"><strong>Client not known.</strong> Set it on the item before you send an offer.</div>
+                            </template>
                         </div>
                         <div class="queue-row-actions">
                             <lightning-button

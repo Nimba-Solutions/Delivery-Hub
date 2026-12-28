@@ -188,3 +188,19 @@
     color: #a7f3d0;
     margin-bottom: 0.75rem;
 }
+
+.queue-send-back {
+    margin-top: 0.75rem;
+    max-width: 40rem;
+}
+
+.queue-send-back-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.queue-send-back-error {
+    color: #991b1b;
+    margin: 0.5rem 0 0;
+}

@@ -28,9 +28,11 @@ import WORK_ITEM_OBJECT from "@salesforce/schema/WorkItem__c";
 import getCloseOutItems from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.getCloseOutItems";
 import getCloseOutReportId from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.getCloseOutReportId";
 import markDoneApex from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.markDone";
+import sendBackApex from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryTriageController.sendBack";
 import getHiddenHomeComponents from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryHomeVisibilityController.getHiddenHomeComponents";
 
 const MS_PER_DAY = 86400000;
+const REASON_MAX = 255;
 const HOME_COMPONENT_KEY = "deliveryCloseOutQueue";
 
 export default class DeliveryCloseOutQueue extends NavigationMixin(LightningElement) {
@@ -42,6 +44,11 @@ export default class DeliveryCloseOutQueue extends NavigationMixin(LightningElem
 
     // Work item ids ticked for "Mark Done".
     selectedIds = [];
+
+    // The row whose "send it back" form is open.
+    sendingBackId = null;
+    sendBackReason = "";
+    sendBackError = "";
 
     wiredResult;
 
@@ -109,7 +116,8 @@ export default class DeliveryCloseOutQueue extends NavigationMixin(LightningElem
             hasBrief: Boolean(dto.briefDescription),
             waitingDisplay: this._ageDisplay(dto.stageEnteredAt),
             developerDisplay: dto.developerName || "Unassigned",
-            isSelected: this.selectedIds.includes(dto.workItemId)
+            isSelected: this.selectedIds.includes(dto.workItemId),
+            isSendingBack: this.sendingBackId === dto.workItemId
         }));
     }
 
@@ -222,6 +230,54 @@ export default class DeliveryCloseOutQueue extends NavigationMixin(LightningElem
             return;
         }
         this._markDoneIds([workItemId]);
+    }
+
+    // ── Send it back ─────────────────────────────────────────────
+
+    handleOpenSendBack(event) {
+        this.handleCancelSendBack();
+        this.sendingBackId = event.currentTarget.dataset.workItemId;
+    }
+
+    handleCancelSendBack() {
+        this.sendingBackId = null;
+        this.sendBackReason = "";
+        this.sendBackError = "";
+    }
+
+    handleReason(event) {
+        this.sendBackReason = event.detail.value;
+        this.sendBackError = "";
+    }
+
+    handleSendBack(event) {
+        const workItemId = event.currentTarget.dataset.workItemId;
+        const reason = (this.sendBackReason || "").trim();
+        if (!reason) {
+            this.sendBackError = "Say what isn't right, so it can be fixed. Nothing was changed.";
+            return;
+        }
+        if (reason.length > REASON_MAX) {
+            this.sendBackError = `The reason can hold ${REASON_MAX} characters. This is ${reason.length - REASON_MAX} too many. Nothing was changed.`;
+            return;
+        }
+        const row = this.itemsRaw.find((dto) => dto.workItemId === workItemId);
+        this.isSaving = true;
+        sendBackApex({ workItemId, reason })
+            .then((stage) => {
+                this.handleCancelSendBack();
+                this._toast("Sent back", `${(row && (row.briefDescription || row.name)) || "The item"}: moved to ${stage}, with your reason on it.`, "success");
+                window.dispatchEvent(new CustomEvent("deliveryhubdecided"));
+            })
+            .catch((err) => {
+                // Also as a message: when the item has moved on, the refresh takes its row away.
+                this.sendBackError = this._errorText(err, "It could not be sent back. Nothing was changed.");
+                this._toast("Not sent back", this.sendBackError, "error");
+            })
+            .finally(() => {
+                this.isSaving = false;
+                return refreshApex(this.wiredResult);
+            });
     }
 
     handleRefresh() {

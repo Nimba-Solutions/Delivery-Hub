@@ -212,3 +212,13 @@
     color: #a7f3d0;
     margin-bottom: 0.75rem;
 }
+
+.queue-client {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: #374151;
+}
+
+.queue-client_unknown {
+    color: #991b1b;
+}

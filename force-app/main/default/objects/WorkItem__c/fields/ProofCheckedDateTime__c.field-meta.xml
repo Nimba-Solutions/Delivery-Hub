@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ProofCheckedDateTime__c</fullName>
+    <description>When the work was last checked by someone other than the person who built it</description>
+    <inlineHelpText>Blank until checked.</inlineHelpText>
+    <externalId>false</externalId>
+    <label>Proof Checked</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>
