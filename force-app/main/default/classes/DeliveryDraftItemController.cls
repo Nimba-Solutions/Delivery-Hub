@@ -11,8 +11,9 @@
  *               runs "with sharing" and also filters on the owner, so even an
  *               administrator only sees their own drafts here.
  *
- *               The source quote and note stay on the draft. They can hold
- *               private remarks, so accept never copies them.
+ *               The source quote, the note and the suggested next step stay
+ *               on the draft. They can hold private remarks, so accept never
+ *               copies them.
  *
  *               SOQL is WITH SYSTEM_MODE per CLAUDE.md (WITH USER_MODE breaks
  *               in namespaced package test context).
@@ -38,6 +39,8 @@ public with sharing class DeliveryDraftItemController {
         @AuraEnabled public String briefDescription;
         @AuraEnabled public String details;
         @AuraEnabled public String acceptanceCriteria;
+        /** One suggestion for what to do about the message. Nothing does it by itself. */
+        @AuraEnabled public String nextStep;
         @AuraEnabled public String sourceQuote;
         @AuraEnabled public Boolean hasNote;
         @AuraEnabled public Decimal estimatedHours;
@@ -56,7 +59,7 @@ public with sharing class DeliveryDraftItemController {
         List<DraftItem__c> open = [
             SELECT Id, BatchKeyTxt__c, SourceLabelTxt__c, BriefDescriptionTxt__c, DetailsTxt__c,
                    AcceptanceCriteriaTxt__c, SourceQuoteTxt__c, SourceNoteTxt__c, EstimatedHoursNumber__c,
-                   SortOrderNumber__c, WaitsOnTxt__c
+                   SortOrderNumber__c, WaitsOnTxt__c, NextStepTxt__c
             FROM DraftItem__c
             WHERE OwnerId = :UserInfo.getUserId()
               AND AcceptedDateTime__c = NULL
@@ -75,6 +78,7 @@ public with sharing class DeliveryDraftItemController {
             dto.briefDescription = d.BriefDescriptionTxt__c;
             dto.details = d.DetailsTxt__c;
             dto.acceptanceCriteria = d.AcceptanceCriteriaTxt__c;
+            dto.nextStep = d.NextStepTxt__c;
             dto.sourceQuote = d.SourceQuoteTxt__c;
             dto.hasNote = String.isNotBlank(d.SourceNoteTxt__c);
             dto.estimatedHours = d.EstimatedHoursNumber__c;

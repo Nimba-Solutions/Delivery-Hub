@@ -16,3 +16,4 @@
 .draft-note-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.5rem; color: #374151; }
 .draft-form-error { color: #991b1b; margin: 0; }
 .draft-error { margin: 1rem 1.5rem; color: #991b1b; }
+.draft-next { background: #eef4ff; border-radius: 0.375rem; padding: 0.375rem 0.625rem; margin: 0.375rem 0; overflow-wrap: anywhere; }

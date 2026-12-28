@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MessageKeyTxt__c</fullName>
+    <description>Identifies the message a draft came from, so the same message twice makes one draft</description>
+    <inlineHelpText>Set when a call note, email or Slack message arrives.</inlineHelpText>
+    <externalId>false</externalId>
+    <caseSensitive>false</caseSensitive>
+    <label>Message Key</label>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

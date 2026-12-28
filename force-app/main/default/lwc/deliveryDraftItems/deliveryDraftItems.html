@@ -7,7 +7,7 @@
             <section key={group.key} class="draft-group">
                 <div class="draft-group-header">
                     <h3 class="draft-group-title">{group.title}</h3>
-                    <p class="draft-group-hint">Private to you and your Salesforce administrator. Nothing is offered to a client until you accept it. Accepting puts everything except your own words on a work item others can read.</p>
+                    <p class="draft-group-hint">Private to you and your Salesforce administrator. Nothing is offered to a client until you accept it. Accepting puts everything except the quoted words and the suggested next step on a work item others can read.</p>
                 </div>
                 <ul class="draft-list">
                     <template for:each={group.rows} for:item="row">
@@ -15,7 +15,10 @@
                             <template lwc:if={row.isEditing}>
                                 <div class="draft-form">
                                     <template lwc:if={row.sourceQuote}>
-                                        <p class="draft-quote">You said: "{row.sourceQuote}"</p>
+                                        <p class="draft-quote">{row.quoteLead} "{row.sourceQuote}"</p>
+                                    </template>
+                                    <template lwc:if={row.nextStep}>
+                                        <p class="draft-next"><strong>Suggested next step:</strong> {row.nextStep}</p>
                                     </template>
                                     <lightning-input label="Title" value={row.briefDescription} required data-field="title"></lightning-input>
                                     <lightning-textarea label="Details" value={row.details} data-field="details"></lightning-textarea>
@@ -34,7 +37,7 @@
                                 <div class="draft-info">
                                     <div class="draft-title">{row.briefDescription}</div>
                                     <template lwc:if={row.sourceQuote}>
-                                        <p class="draft-quote">You said: "{row.sourceQuote}"</p>
+                                        <p class="draft-quote">{row.quoteLead} "{row.sourceQuote}"</p>
                                     </template>
                                     <template lwc:if={row.details}>
                                         <p class="draft-text">{row.details}</p>
@@ -44,6 +47,9 @@
                                     </template>
                                     <template lwc:if={row.hoursDisplay}>
                                         <p class="draft-text"><strong>Estimate:</strong> {row.hoursDisplay}</p>
+                                    </template>
+                                    <template lwc:if={row.nextStep}>
+                                        <p class="draft-next"><strong>Suggested next step:</strong> {row.nextStep}</p>
                                     </template>
                                     <p class="draft-waits">Waits on: {row.waitsOnDisplay}</p>
                                 </div>
