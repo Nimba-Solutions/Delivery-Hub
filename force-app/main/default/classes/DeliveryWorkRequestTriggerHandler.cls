@@ -67,7 +67,20 @@ public with sharing class DeliveryWorkRequestTriggerHandler {
         if (choosesApprover(req, old)) {
             return 'Only the person running the work can choose who approves it.';
         }
+        if (hidesTheQuote(req, old)) {
+            return 'Only the person running the work can clear quoted hours, or change them after they are approved.';
+        }
         return req.StatusPk__c == was ? null : statusProblem(req.StatusPk__c, was);
+    }
+
+    // Clearing a quote, or changing it once approved, would get hours approved that nobody offered.
+    private static Boolean hidesTheQuote(WorkRequest__c req, WorkRequest__c old) {
+        if (old == null || req.QuotedHoursNumber__c == old.QuotedHoursNumber__c) {
+            return false;
+        }
+        Boolean cleared = old.QuotedHoursNumber__c > 0
+            && (req.QuotedHoursNumber__c == null || req.QuotedHoursNumber__c <= 0);
+        return cleared || APPROVED_STATUSES.contains(old.StatusPk__c);
     }
 
     // A new request may name the default approver; anyone else is for the person running the work to pick.

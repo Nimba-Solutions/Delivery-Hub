@@ -235,7 +235,7 @@ private class DeliveryOfferPanelControllerTest {
         WorkItem__c other = item();
         DeliveryOfferPanelController.sendOffer(wi.Id, 6, client.Id);
         WorkRequest__c req = [SELECT Id FROM WorkRequest__c WHERE WorkItemId__c = :wi.Id AND StatusPk__c = 'Offer Sent'];
-        WorkRequest__c draft = TestDataFactory.createWorkRequest(other.Id, new Map<String, Object>{ 'StatusPk__c' => 'Draft' });
+        WorkRequest__c draft = TestDataFactory.createWorkRequest(other.Id, new Map<String, Object>{ 'StatusPk__c' => 'Draft', 'QuotedHoursNumber__c' => 5 });
 
         Test.startTest();
         System.runAs(client) {
@@ -248,6 +248,8 @@ private class DeliveryOfferPanelControllerTest {
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'In Progress'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Completed'),
                 new WorkRequest__c(Id = draft.Id, StatusPk__c = 'Budget Hold'),
+                new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = null),
+                new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = 0),
                 new WorkRequest__c(Id = draft.Id, ApproverUserLookup__c = UserInfo.getUserId()),
                 new WorkRequest__c(Id = req.Id, HourlyRateCurrency__c = 1)
             }) {
@@ -269,6 +271,9 @@ private class DeliveryOfferPanelControllerTest {
         System.assertEquals(6, req.PreApprovedHoursNumber__c, 'at the hours that were offered');
         System.assertEquals('Draft', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :draft.Id].StatusPk__c, 'still a draft');
         System.runAs(client) {
+            System.assert(!Database.update(new WorkRequest__c(Id = req.Id, QuotedHoursNumber__c = 19), false,
+                AccessLevel.SYSTEM_MODE).isSuccess(), 'an approved quote stays as approved');
+            update new WorkRequest__c(Id = draft.Id, QuotedHoursNumber__c = 7);
             update new WorkRequest__c(Id = req.Id, StatusPk__c = 'Budget Hold');
         }
         System.assertEquals('Budget Hold', [SELECT StatusPk__c FROM WorkRequest__c WHERE Id = :req.Id].StatusPk__c,
