@@ -40,7 +40,7 @@ You should see a JSON response with `"success": true` and your dashboard data.
 
 ## Overview
 
-The Public API allows non-Salesforce clients (websites, mobile apps, external platforms) to interact with Delivery Hub data. All requests are authenticated via API key. Most are scoped to a single NetworkEntity. The exceptions are the feature routes, the scratch-org routes and `/api/board-summary`, which cover the whole org.
+The Public API allows non-Salesforce clients (websites, mobile apps, external platforms) to interact with Delivery Hub data. All requests are authenticated via API key. Routes for clients return only that company's data. The feature routes, the scratch-org routes and `/api/board-summary` are for your own tools.
 
 **Endpoint base**: `/services/apexrest/delivery/deliveryhub/v1/api/`
 
@@ -84,7 +84,7 @@ Error responses:
 | GET | `/api/pending-approvals` | Draft work logs awaiting approval |
 | POST | `/api/approve-worklogs` | Batch approve draft work logs |
 | POST | `/api/reject-worklogs` | Batch reject draft work logs |
-| GET | `/api/board-summary` | **Org-wide, not entity-scoped.** AI-generated summary of all active work, for every client (returns `summary: null` when AI is not configured or no data) |
+| GET | `/api/board-summary` | **For your own tools.** AI-generated summary of active work (returns `summary: null` when AI is not configured or no data) |
 | GET | `/api/files` | Files attached to the entity's work items |
 
 ### Portal-user (multi-entity) headers
@@ -846,7 +846,7 @@ curl -s -X POST \
 
 ### GET /api/board-summary
 
-**This covers every client in the org, whichever key is used.** Returns an AI-generated summary of the current board state. Uses the `DeliveryAiController.draftBoardSummary()` method internally. If AI generation fails, returns `null` for the summary field instead of an error.
+**For your own tools, not for a client's key.** Returns an AI-generated summary of the current board state. Uses the `DeliveryAiController.draftBoardSummary()` method internally. If AI generation fails, returns `null` for the summary field instead of an error.
 
 **Request**:
 
