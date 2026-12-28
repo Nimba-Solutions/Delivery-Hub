@@ -71,6 +71,16 @@ describe("c-delivery-draft-items", () => {
         expect(el.shadowRoot.querySelector(".draft-form .draft-quote").textContent).toContain("my words");
     });
 
+    it("shows a message's one suggested next step, and whose words they are", async () => {
+        const { el } = await mount([{ ...DRAFTS[0], sourceLabel: "Email from the owner", nextStep: "Size it and offer it." }, DRAFTS[2]]);
+        const steps = [...el.shadowRoot.querySelectorAll(".draft-next")].map((n) => n.textContent);
+        expect(steps).toEqual(["Suggested next step: Size it and offer it."]);
+        expect(el.shadowRoot.querySelector(".draft-quote").textContent).toContain("They wrote:");
+        button(el, "Edit").click();
+        await flush();
+        expect(el.shadowRoot.querySelector(".draft-form .draft-next")).not.toBeNull();
+    });
+
     it("shows nothing when there are no drafts", async () => {
         const { el, counts } = await mount([]);
         expect(el.shadowRoot.querySelector(".draft-group")).toBeNull();
