@@ -379,4 +379,54 @@ private class DeliveryWorkItemETAServiceTest {
                 'Unsized item ProjectedUATReadyDate should be cleared');
         }
     }
+
+    /**
+     * @description Opening the Board reads dates and changes none. A date committed
+     *              on the timeline is shown ahead of an older calculated one.
+     */
+    @IsTest
+    static void testStoredEtasWriteNothing() {
+        System.runAs(testUser) {
+            Date handEnd = Date.today().addDays(40);
+            WorkItem__c byHand = [SELECT Id FROM WorkItem__c WHERE BriefDescriptionTxt__c = 'Active High Priority'];
+            WorkItem__c calculated = [SELECT Id FROM WorkItem__c WHERE BriefDescriptionTxt__c = 'Pre-Dev Medium'];
+            update new List<WorkItem__c>{
+                new WorkItem__c(Id = byHand.Id, EstimatedStartDevDate__c = handEnd.addDays(-3), EstimatedEndDevDate__c = handEnd,
+                    CalculatedETADate__c = handEnd, ProjectedUATReadyDate__c = Date.today()),
+                new WorkItem__c(Id = calculated.Id, ProjectedUATReadyDate__c = Date.today().addDays(9))
+            };
+            String fields = 'SELECT Id, EstimatedStartDevDate__c, EstimatedEndDevDate__c, ProjectedUATReadyDate__c, CalculatedETADate__c, SystemModstamp FROM WorkItem__c ORDER BY Id';
+            List<WorkItem__c> before = (List<WorkItem__c>) Database.query(fields);
+
+            Test.startTest();
+            Integer writesBefore = Limits.getDmlStatements();
+            DeliveryWorkItemETAService.ETAResult result = DeliveryWorkItemETAService.getStoredETAs();
+            System.assertEquals(writesBefore, Limits.getDmlStatements(), 'reading must not write');
+            Test.stopTest();
+
+            System.assertEquals(before, (List<WorkItem__c>) Database.query(fields), 'every date as it was');
+            Map<Id, DeliveryWorkItemETAService.WorkItemETADTO> shown = new Map<Id, DeliveryWorkItemETAService.WorkItemETADTO>();
+            for (DeliveryWorkItemETAService.WorkItemETADTO dto : result.workItems) {
+                shown.put(dto.workItemId, dto);
+            }
+            System.assertEquals(2, shown.size(), 'an item without dates has no ETA');
+            System.assertEquals(handEnd, shown.get(byHand.Id).calculatedETA, 'the committed end wins');
+            System.assertEquals(Date.today().addDays(9), shown.get(calculated.Id).calculatedETA, 'else the calculated one');
+            System.assertEquals(75, shown.get(byHand.Id).confidencePercent, 'sized, in development, not blocked');
+        }
+    }
+
+    /** @description Only a 'Blocks' link holds an item back when dates are calculated. */
+    @IsTest
+    static void testInformationalLinksDontHoldBack() {
+        System.runAs(testUser) {
+            WorkItemDependency__c dep = [SELECT Id, BlockedWorkItemLookup__c FROM WorkItemDependency__c LIMIT 1];
+            update new WorkItemDependency__c(Id = dep.Id, TypePk__c = 'Relates To');
+            Test.startTest();
+            DeliveryWorkItemETAService.getWorkItemETAsWithPriority(1, null);
+            Test.stopTest();
+            System.assertNotEquals(null, [SELECT EstimatedEndDevDate__c FROM WorkItem__c WHERE Id = :dep.BlockedWorkItemLookup__c].EstimatedEndDevDate__c,
+                'a related item gets dates like any other');
+        }
+    }
 }

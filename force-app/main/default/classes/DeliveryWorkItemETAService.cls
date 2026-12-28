@@ -74,35 +74,75 @@ global with sharing class DeliveryWorkItemETAService {
                 FROM WorkItem__c
                 WHERE Id IN :processedIds
             ];
-
-            // Collect blocked work item IDs for confidence calculation
-            Set<Id> blockedIds = new Set<Id>();
-            for (WorkItemDependency__c dep : [
-                SELECT BlockedWorkItemLookup__c FROM WorkItemDependency__c
-                WHERE BlockedWorkItemLookup__c IN :processedIds
-                AND BlockingWorkItemLookup__c NOT IN (
-                    SELECT Id FROM WorkItem__c WHERE StageNamePk__c IN :DeliveryWorkItemETAService.effortTerminalStages
-                )
-                WITH SYSTEM_MODE
-            ]) {
-                blockedIds.add(dep.BlockedWorkItemLookup__c);
-            }
-
-            Set<String> activeDevStages = new Set<String>{'In Development', 'In Code Review', 'In QA'};
-
             for (WorkItem__c wi : queriedWorkItems) {
-                WorkItemETADTO dto = new WorkItemETADTO();
-                dto.workItemId = wi.Id;
-                dto.calculatedETA = wi.ProjectedUATReadyDate__c;
-                dto.confidencePercent = calculateConfidence(wi, activeDevStages, blockedIds);
-                result.workItems.add(dto);
+                result.workItems.add(toDto(wi, wi.ProjectedUATReadyDate__c));
             }
-
+            addConfidence(result, queriedWorkItems);
         } catch (Exception e) {
             throw new AuraHandledException('Error calculating ETAs: ' + e.getMessage());
         }
 
         return result;
+    }
+
+    /**
+     * @description The dates already saved on open work items. Writes nothing,
+     *              so a screen can call it every time it opens.
+     *              A date committed on the timeline wins over a calculated one.
+     * @return One entry per open item that has a date.
+     */
+    @AuraEnabled
+    public static ETAResult getStoredETAs() {
+        ETAResult result = new ETAResult();
+        result.workItems = new List<WorkItemETADTO>();
+        result.pushedBackWorkItemNumbers = new List<String>();
+        List<WorkItem__c> dated = new List<WorkItem__c>();
+        for (WorkItem__c wi : [
+            SELECT Id, ProjectedUATReadyDate__c, CalculatedETADate__c, EstimatedEndDevDate__c,
+                   DeveloperLookup__c, DeveloperDaysSizeNumber__c, StageNamePk__c
+            FROM WorkItem__c
+            WHERE ActivatedDateTime__c != null
+              AND StageNamePk__c NOT IN :DeliveryWorkItemETAService.effortTerminalStages
+            WITH SYSTEM_MODE
+            LIMIT 10000
+        ]) {
+            Boolean isCommitted = wi.CalculatedETADate__c != null && wi.CalculatedETADate__c == wi.EstimatedEndDevDate__c;
+            Date eta = isCommitted || wi.ProjectedUATReadyDate__c == null ? wi.EstimatedEndDevDate__c : wi.ProjectedUATReadyDate__c;
+            if (eta != null) {
+                result.workItems.add(toDto(wi, eta));
+                dated.add(wi);
+            }
+        }
+        addConfidence(result, dated);
+        return result;
+    }
+
+    private static WorkItemETADTO toDto(WorkItem__c wi, Date eta) {
+        WorkItemETADTO dto = new WorkItemETADTO();
+        dto.workItemId = wi.Id;
+        dto.calculatedETA = eta;
+        return dto;
+    }
+
+    // Fills in confidence. The items are in the same order as the entries.
+    private static void addConfidence(ETAResult result, List<WorkItem__c> items) {
+        Set<Id> itemIds = new Map<Id, WorkItem__c>(items).keySet();
+        Set<Id> blockedIds = new Set<Id>();
+        for (WorkItemDependency__c dep : [
+            SELECT BlockedWorkItemLookup__c FROM WorkItemDependency__c
+            WHERE BlockedWorkItemLookup__c IN :itemIds
+            AND TypePk__c IN ('Blocks', NULL)
+            AND BlockingWorkItemLookup__c NOT IN (
+                SELECT Id FROM WorkItem__c WHERE StageNamePk__c IN :DeliveryWorkItemETAService.effortTerminalStages
+            )
+            WITH SYSTEM_MODE
+        ]) {
+            blockedIds.add(dep.BlockedWorkItemLookup__c);
+        }
+        Set<String> activeDevStages = new Set<String>{'In Development', 'In Code Review', 'In QA'};
+        for (Integer i = 0; i < items.size(); i++) {
+            result.workItems[i].confidencePercent = calculateConfidence(items[i], activeDevStages, blockedIds);
+        }
     }
 
     /**
@@ -433,7 +473,7 @@ global with sharing class DeliveryWorkItemETAService {
             }
 
             Set<Id> allBlockedWorkItemIds = new Set<Id>();
-            for (WorkItemDependency__c dep : [SELECT BlockedWorkItemLookup__c FROM WorkItemDependency__c WHERE BlockingWorkItemLookup__c IN :incompleteWorkItemIds WITH SYSTEM_MODE]) {
+            for (WorkItemDependency__c dep : [SELECT BlockedWorkItemLookup__c FROM WorkItemDependency__c WHERE BlockingWorkItemLookup__c IN :incompleteWorkItemIds AND TypePk__c IN ('Blocks', NULL) WITH SYSTEM_MODE]) {
                 allBlockedWorkItemIds.add(dep.BlockedWorkItemLookup__c);
             }
 

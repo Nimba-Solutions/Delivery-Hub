@@ -3,6 +3,7 @@
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryAiControllerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryAutoDiagnoseServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryGanttControllerTest</testClassName>
+    <testClassName>%%%NAMESPACE_DOT%%%DeliveryGanttEditServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliverySlackServiceTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryContentDocLinkTriggerHandlerTest</testClassName>
     <testClassName>%%%NAMESPACE_DOT%%%DeliveryFileBytesResourceTest</testClassName>

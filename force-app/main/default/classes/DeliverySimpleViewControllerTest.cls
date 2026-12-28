@@ -22,8 +22,8 @@ private class DeliverySimpleViewControllerTest {
         System.assertEquals(true, home.get('deliveryPacingForecast'), 'an extra card goes');
         System.assertEquals(false, home.get('deliveryApprovalQueue'), 'approvals stay');
         System.assertEquals(true, home.get('deliveryIntakeQueue'), 'what was hidden by hand stays hidden');
-        System.assertEquals(true, tabs.get('timeline'), 'an extra tab goes');
-        for (String needed : new List<String>{ 'intake', 'board', 'newRequest', 'documents', 'approvals', 'closeouts' }) {
+        System.assertEquals(true, tabs.get('activity'), 'an extra tab goes');
+        for (String needed : new List<String>{ 'intake', 'board', 'timeline', 'newRequest', 'documents', 'approvals', 'closeouts' }) {
             System.assertEquals(false, tabs.get(needed), needed + ' stays');
         }
         System.assertEquals(false, DeliverySimpleViewController.setOn(false), 'off');

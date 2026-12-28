@@ -1,6 +1,58 @@
 <template>
     <div class="timeline-root" onclick={handleRootClick}>
-        <div class="timeline-container" lwc:dom="manual" oncontextmenu={handleCanvasContextMenu}></div>
+        <div class="timeline-container" lwc:ref="chart" lwc:dom="manual" oncontextmenu={handleCanvasContextMenu}></div>
+
+        <!-- Everything below lies over the chart and adds no height of its own. -->
+        <template lwc:if={isLoading}>
+            <div class="dh-cover" role="status">
+                <lightning-spinner alternative-text="Loading the timeline" size="medium"></lightning-spinner>
+            </div>
+        </template>
+        <template lwc:elseif={isFailed}>
+            <div class="dh-cover" role="alert">
+                <p class="dh-cover-title">The timeline didn't load.</p>
+                <p>{loadError}</p>
+                <lightning-button label="Try again" variant="brand" onclick={handleRetry}></lightning-button>
+            </div>
+        </template>
+        <template lwc:elseif={isEmpty}>
+            <div class="dh-cover">
+                <p class="dh-cover-title">Nothing to show yet.</p>
+                <p>Work items appear here once they are active and not finished. Accept a request in Intake, or add one now.</p>
+                <lightning-button label="Add a work item" variant="brand" onclick={handleCreateFirst}></lightning-button>
+            </div>
+        </template>
+        <template lwc:if={hasGuesses}>
+            <p class="dh-guess-key">≈ No start or end date yet, so the bar is a guess. Drag it to set real dates.</p>
+        </template>
+        <template lwc:if={notice}>
+            <div class="dh-notice" role="alert">
+                <button class="dh-notice-close" type="button" title="Close" onclick={handleNoticeClose}>×</button>
+                <p class="dh-cover-title">{notice.title}</p>
+                <template for:each={notice.lines} for:item="line">
+                    <p key={line}>{line}</p>
+                </template>
+            </div>
+        </template>
+        <template lwc:if={newItem}>
+            <div class="dh-form-back">
+                <div class="dh-form" role="dialog" aria-label="New work item">
+                    <p class="dh-cover-title">New work item</p>
+                    <lightning-input label="Title" name="title" value={newItem.title} max-length="100" required onchange={handleNewItemChange}></lightning-input>
+                    <lightning-input type="date" label="Start" name="startDate" value={newItem.startDate} required onchange={handleNewItemChange}></lightning-input>
+                    <lightning-input type="date" label="End" name="endDate" value={newItem.endDate} required onchange={handleNewItemChange}></lightning-input>
+                    <lightning-input type="number" label="Estimated hours" name="hours" value={newItem.hours} min="0" step="0.25" onchange={handleNewItemChange}></lightning-input>
+                    <p>{newItem.under}</p>
+                    <template lwc:if={newItemError}>
+                        <p class="dh-form-error" role="alert">{newItemError}</p>
+                    </template>
+                    <div class="dh-form-buttons">
+                        <lightning-button label="Cancel" onclick={handleNewItemCancel}></lightning-button>
+                        <lightning-button label="Add" variant="brand" disabled={isCreating} onclick={handleNewItemSave}></lightning-button>
+                    </div>
+                </div>
+            </div>
+        </template>
         <template if:true={menuVisible}>
             <div class="dh-ctx-menu" style={menuStyle} onclick={handleMenuClick}>
                 <template if:true={menuShowMain}>
