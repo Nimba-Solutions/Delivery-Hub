@@ -309,3 +309,37 @@
     white-space: nowrap;
     flex: none;
 }
+
+.queue-reason {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: #374151;
+    overflow-wrap: anywhere;
+}
+
+.queue-warning {
+    background: #fde8ec;
+    color: #8c1030;
+    border-radius: 0.375rem;
+    padding: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.queue-warning-text {
+    margin: 0 0 0.5rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.queue-warning .queue-inline-actions {
+    flex-wrap: wrap;
+}
+
+.queue-warning-text {
+    flex: 1 1 100%;
+    max-width: calc(100vw - 6rem);
+}
+
+.queue-warning {
+    max-width: calc(100vw - 4rem);
+}

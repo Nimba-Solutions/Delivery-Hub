@@ -425,6 +425,18 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         }
     }
 
+    // Someone changed the client intention themselves, so the hold is no longer the decline's to clear.
+    private static void releaseDeclineHoldOnHandEdit(List<WorkItem__c> newRows, Map<Id, WorkItem__c> oldMap) {
+        for (WorkItem__c wi : newRows) {
+            WorkItem__c old = oldMap.get(wi.Id);
+            if (wi.HeldByDeclineDateTime__c != null
+                && wi.HeldByDeclineDateTime__c == old.HeldByDeclineDateTime__c
+                && wi.ClientIntentionPk__c != old.ClientIntentionPk__c) {
+                wi.HeldByDeclineDateTime__c = null;
+            }
+        }
+    }
+
     /**
      * @description Logic to handle Before Update events (stage timestamp + blocking logic)
      * @param newWorkItems List of WorkItem__c records being updated
@@ -434,6 +446,7 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         protectGanttCriticalFieldsFromNull(newWorkItems, oldMap);
         stampStageEnteredOnUpdate(newWorkItems, oldMap);
         assignDeployVerifier(newWorkItems, oldMap);
+        releaseDeclineHoldOnHandEdit(newWorkItems, oldMap);
 
         // Auto-generate bounty token when BountyEnabledDateTime__c flips to true on update
         for (WorkItem__c workItem : newWorkItems) {
@@ -726,6 +739,13 @@ public without sharing class DeliveryWorkItemTriggerHandler {
         List<WorkItem__c> deployed = collectNewlyDeployed(newWorkItems, oldMap);
         if (deployed.isEmpty()) {
             return;
+        }
+        for (WorkItem__c wi : deployed) {
+            // Remembered so "send it back" can return it; and shipping again answers an earlier one.
+            wi.BuiltByLookup__c = wi.DeveloperLookup__c;
+            wi.SentBackReasonTxt__c = null;
+            wi.SentBackByTxt__c = null;
+            wi.SentBackDateTime__c = null;
         }
         Id verifierId = DeliveryNotificationService.resolveConfiguredApproverId();
         if (verifierId == null) {

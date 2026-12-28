@@ -12,9 +12,15 @@ import { CurrentPageReference, NavigationMixin } from "lightning/navigation";
 import { getFieldValue, getRecord } from "lightning/uiRecordApi";
 import WORK_ITEM_OBJECT from "@salesforce/schema/WorkItem__c";
 import STAGE_FIELD from "@salesforce/schema/WorkItem__c.StageNamePk__c";
+import BACK_REASON from "@salesforce/schema/WorkItem__c.SentBackReasonTxt__c";
+import BACK_BY from "@salesforce/schema/WorkItem__c.SentBackByTxt__c";
+import BACK_AT from "@salesforce/schema/WorkItem__c.SentBackDateTime__c";
+import CLIENT_FIELD from "@salesforce/schema/WorkItem__c.ClientNetworkEntityLookup__c";
+import APPROVED_FIELD from "@salesforce/schema/WorkItem__c.ClientPreApprovedHoursNumber__c";
 import getDependencies from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkItemDependenciesController.getDependencies";
 
 const MAX_NAMED = 3;
+const OFFER_STAGES = ["Ready for Final Approval", "Final Approving"];
 const noun = (n) => (n === 1 ? "1 item" : `${n} items`);
 
 export default class DeliveryWorkItemWaits extends NavigationMixin(LightningElement) {
@@ -22,6 +28,7 @@ export default class DeliveryWorkItemWaits extends NavigationMixin(LightningElem
     data;
     loadFailed = false;
     wiredResult;
+    record;
     stage;
 
     // Coming back to this page: the item it waits on may have finished meanwhile.
@@ -31,8 +38,9 @@ export default class DeliveryWorkItemWaits extends NavigationMixin(LightningElem
     }
 
     // The item's own stage changed while the page was open.
-    @wire(getRecord, { recordId: "$recordId", fields: [STAGE_FIELD] })
+    @wire(getRecord, { recordId: "$recordId", fields: [STAGE_FIELD], optionalFields: [BACK_REASON, BACK_BY, BACK_AT, CLIENT_FIELD, APPROVED_FIELD] })
     wiredRecord({ data }) {
+        this.record = data || this.record;
         const stage = data ? getFieldValue(data, STAGE_FIELD) : undefined;
         if (stage && this.stage && stage !== this.stage) {
             this._refresh();
@@ -60,6 +68,30 @@ export default class DeliveryWorkItemWaits extends NavigationMixin(LightningElem
     }
 
     get lines() {
+        return [...this.noClient, ...this.sentBack, ...this.waits];
+    }
+
+    // Until an offer goes out: after that a blank client is somebody's choice.
+    get noClient() {
+        const value = (field) => getFieldValue(this.record, field);
+        const beforeOffer = this.data && this.data.notStarted && !(value(APPROVED_FIELD) > 0) && !OFFER_STAGES.includes(value(STAGE_FIELD));
+        if (!this.record || value(CLIENT_FIELD) !== null || !beforeOffer) {
+            return [];
+        }
+        return [{ key: "client", className: "waits waits_open", lead: "Client not known.", items: [], more: " Set the client on this item before you send an offer." }];
+    }
+
+    // Sent back from Close Outs: the reason stays on top until the item ships again.
+    get sentBack() {
+        const reason = this.record && getFieldValue(this.record, BACK_REASON);
+        if (!reason) {
+            return [];
+        }
+        const day = new Date(getFieldValue(this.record, BACK_AT)).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+        return [{ key: "back", className: "waits waits_open", lead: `Sent back ${day} by ${getFieldValue(this.record, BACK_BY)}:`, items: [], more: ` ${reason}` }];
+    }
+
+    get waits() {
         if (this.loadFailed) {
             return [{ key: "failed", className: "waits waits_open", lead: "What this waits on could not be loaded. Refresh the page.", items: [] }];
         }

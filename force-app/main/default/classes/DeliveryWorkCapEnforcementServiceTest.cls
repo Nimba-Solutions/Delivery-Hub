@@ -190,7 +190,7 @@ private class DeliveryWorkCapEnforcementServiceTest {
      */
     @IsTest
     static void testIncreaseThenApprovePassesAfterCapRaise() {
-        configureSettings(true, null);
+        configureSettings(true, UserInfo.getUserId());
         WorkItem__c wi = cappedItem();
         TestDataFactory.createWorkLog(wi.Id, 8, null, null); // 8 of 10
 

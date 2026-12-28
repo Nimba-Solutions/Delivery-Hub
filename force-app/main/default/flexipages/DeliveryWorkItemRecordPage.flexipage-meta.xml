@@ -1065,6 +1065,12 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>deliveryOfferPanel</componentName>
+                <identifier>c_deliveryOfferPanel</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentName>deliveryHoursPills</componentName>
                 <identifier>c_deliveryHoursPills</identifier>
             </componentInstance>

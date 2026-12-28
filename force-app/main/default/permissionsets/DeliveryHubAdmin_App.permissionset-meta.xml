@@ -25,6 +25,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>DeliveryApprovalCheckController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>DeliveryApprovalSummaryController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -352,7 +356,11 @@
         <apexClass>DeliveryWorkItemProofController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>This permission set provides access to the &quot;Delivery Hub Admin&quot; Lightning App</description>
+
+    <classAccesses>
+        <apexClass>DeliveryOfferPanelController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>    <description>This permission set provides access to the &quot;Delivery Hub Admin&quot; Lightning App</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>ActivityLog__c.ActionTypePk__c</field>
@@ -816,6 +824,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>WorkRequest__c.RemoteWorkItemIdTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkRequest__c.RequestReasonTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -1395,6 +1408,16 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.BuiltByLookup__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.HeldByDeclineDateTime__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>WorkItem__c.LastEscalatedDateTime__c</field>
         <readable>true</readable>
@@ -1777,6 +1800,21 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>WorkItem__c.ProofSummaryTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.SentBackByTxt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.SentBackDateTime__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WorkItem__c.SentBackReasonTxt__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>

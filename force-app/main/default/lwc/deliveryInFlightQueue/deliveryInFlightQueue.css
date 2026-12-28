@@ -204,3 +204,12 @@
     color: #a7f3d0;
     margin-bottom: 0.75rem;
 }
+
+.queue-over {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #8c1030;
+    background: #fde8ec;
+    border-radius: 0.25rem;
+    padding: 0.05rem 0.4rem;
+}

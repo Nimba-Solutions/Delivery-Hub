@@ -196,10 +196,16 @@ global without sharing class DeliveryAutoDiagnoseService {
         insert wi;
 
         Decimal quote = rule.QuotedHoursNumber__c == null ? 0 : rule.QuotedHoursNumber__c;
-        DeliveryWorkApprovalService.submitForApproval(
-            new Set<Id>{ wi.Id },
-            new Map<Id, Decimal>{ wi.Id => quote }
-        );
+        try {
+            DeliveryWorkApprovalService.submitForApproval(
+                new Set<Id>{ wi.Id },
+                new Map<Id, Decimal>{ wi.Id => quote }
+            );
+        } catch (AuraHandledException e) {
+            // Nobody is set to approve it. Keep the item in the backlog, unsent, and
+            // let the scheduled job carry on.
+            return;
+        }
     }
 
     /** Marker prefix unique to a rule (the dedup/cooldown key). */

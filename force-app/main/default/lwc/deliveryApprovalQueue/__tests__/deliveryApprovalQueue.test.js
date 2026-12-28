@@ -12,6 +12,7 @@
 import { createElement } from "lwc";
 import { CurrentPageReference } from "lightning/navigation";
 import DeliveryApprovalQueue from "c/deliveryApprovalQueue";
+import findShortfalls from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryApprovalCheckController.findShortfalls";
 import getPendingForApprover from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkApprovalService.getPendingForApprover";
 import approve from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkApprovalService.approve";
 import approveMany from "@salesforce/apex/%%%NAMESPACE_DOT%%%DeliveryWorkApprovalService.approveMany";
@@ -131,6 +132,94 @@ describe("c-delivery-approval-queue", () => {
             document.body.removeChild(document.body.firstChild);
         }
         jest.clearAllMocks();
+    });
+
+    describe("when more hours are used than would be approved", () => {
+        const SHORT = { requestId: "a0G000000000010AAA", itemLabel: "Stripe webhook", isExtra: false, usedHours: 12.5, approvingHours: 10, overHours: 2.5 };
+        const text = (element) => element.shadowRoot.querySelector(".queue-warning-text");
+        const press = async (element, label) => {
+            findButtonByLabel(element, label).click();
+            await flushPromises();
+        };
+        const open = async () => {
+            approve.mockResolvedValue(null);
+            approveMany.mockResolvedValue({ approvedIds: [], failures: [] });
+            const element = createComponent();
+            getPendingForApprover.emit(samplePendingWithEpics());
+            await flushPromises();
+            return element;
+        };
+        afterEach(() => findShortfalls.mockImplementation(() => Promise.resolve([])));
+
+        it("asks the server, warns, and saves only after Approve anyway", async () => {
+            findShortfalls.mockResolvedValue([SHORT]);
+            const element = await open();
+            await press(element, "Approve");
+            expect(findShortfalls).toHaveBeenCalledWith({ requestIds: [SHORT.requestId], approvedHours: null });
+            expect(text(element).textContent).toBe("Stripe webhook: 12.5 hours are already used. Approving 10 hours leaves this 2.5 hours over.");
+            expect(approve).not.toHaveBeenCalled();
+            await press(element, "Change the number");
+            expect(text(element)).toBeNull();
+            await press(element, "Approve");
+            await press(element, "Approve anyway");
+            expect(approve).toHaveBeenCalledTimes(1);
+        });
+
+        it("withdraws the warning when the number changes, so the new one is checked", async () => {
+            findShortfalls.mockResolvedValue([SHORT]);
+            const element = await open();
+            await press(element, "Approve w/ change");
+            const hours = findInputByLabel(element, "Approved hours");
+            const type = async (value) => {
+                hours.value = value;
+                hours.dispatchEvent(new CustomEvent("change"));
+                await flushPromises();
+            };
+            await type("2");
+            await press(element, "Confirm");
+            expect(text(element)).not.toBeNull();
+            await type("6");
+            expect(text(element)).toBeNull();
+            await press(element, "Confirm");
+            expect(findShortfalls).toHaveBeenLastCalledWith({ requestIds: [SHORT.requestId], approvedHours: 6 });
+            await type("2,5");
+            await press(element, "Confirm");
+            expect(findShortfalls).toHaveBeenCalledTimes(2);
+            expect(approve).not.toHaveBeenCalled();
+        });
+
+        it("withdraws a bulk warning when the ticks change", async () => {
+            findShortfalls.mockResolvedValue([SHORT]);
+            const element = await open();
+            const boxes = Array.from(element.shadowRoot.querySelectorAll(".queue-row-select"));
+            setCheckbox(boxes[0], true);
+            await flushPromises();
+            await press(element, "Approve selected (1)");
+            expect(text(element).textContent).toContain("Stripe webhook");
+            setCheckbox(boxes[0], false);
+            await flushPromises();
+            expect(text(element)).toBeNull();
+            expect(approveMany).not.toHaveBeenCalled();
+        });
+
+        it("shows a group's warning inside that group", async () => {
+            findShortfalls.mockResolvedValue([{ ...SHORT, itemLabel: "Login redesign" }]);
+            const element = await open();
+            await press(element, "Approve all (1)");
+            expect(text(element).closest(".queue-section").textContent).toContain("UX epic");
+            await press(element, "Approve all anyway");
+            expect(approveMany).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it("shows extra hours as extra, with the reason and what they add to", async () => {
+        const element = createComponent();
+        getPendingForApprover.emit([
+            { ...samplePendingWithEpics()[0], quotedHours: 4, requestedIncrease: 4, approvedHours: 10, loggedHours: 8, requestReason: "Print version too" }
+        ]);
+        await flushPromises();
+        expect(element.shadowRoot.querySelector(".queue-hours").textContent).toBe("4.00h extra, on top of 10.0h approved. 8h used");
+        expect(element.shadowRoot.querySelector(".queue-reason").textContent).toBe("Why: Print version too");
     });
 
     it("renders rows from the wire with label fallback and increase badge", async () => {
