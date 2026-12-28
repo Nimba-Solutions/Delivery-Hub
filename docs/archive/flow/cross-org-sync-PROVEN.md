@@ -1,3 +1,5 @@
+> **No longer offered. Kept for existing connections.**
+
 # Cross-Org Sync — PROVEN & Documented (2026-07-13)
 
 > The months-long blocker is resolved. **Bidirectional cross-org sync works**, demonstrated end-to-end

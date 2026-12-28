@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Delivery Hub — End-to-End Flow & Instruction Engine
 > Grounded operating documentation for the DH managed package (`delivery__`), assembled 2026-06-18 from a read-only audit of the live codebase. Two jobs at once: **(1) shareable, honest documentation** of what DH does end-to-end, and **(2) a partitioned Cowork validation harness** — every phase carries an exhaustive Pre→Action→Expected→Verify scenario set so multiple Coworks can run them in parallel and confirm outcomes / detect + fix errors. **First instance documented = the client.**
 

@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Delivery Hub — Master Execution Tracker
 > **Created:** 2026-06-19 · **Owner lanes:** DH-Claude (package code) · client-ops session (client data/config) · Cowork (live verification). **This is the single entry point** on top of the phase docs (A–H), the client-servicing overlay, and the build storyline. It exists to let Cowork run **async**: pick a row, verify it on a sandbox/client-prod, stamp the result, move on.
 >

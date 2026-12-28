@@ -1,4 +1,6 @@
-# Delivery Hub — Operating Playbook
+# Test org playbook (for contributors)
+
+> This page is about building and seeding **test orgs**. To install or use Delivery Hub, read the [install guide](GETTING_STARTED.md) and the [user guide](flow/confirmed-happy-path.md).
 
 > **Purpose.** A durable, handoff-grade framework for getting Delivery Hub **installed, seeded, and running** — written so a less-capable model (or a tired human) can follow it mechanically without rediscovering today's landmines. Every command here was executed and verified on 2026-07-06 unless marked otherwise.
 >

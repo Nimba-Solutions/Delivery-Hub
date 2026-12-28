@@ -1,6 +1,8 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Delivery Hub — Fix Register
 
-> **What this is.** The itemized fix-list distilled from the live two-org validation campaign (see [`cowork-validation-log.md`](cowork-validation-log.md) UI lane + [`dh-claude-validation-evidence.md`](dh-claude-validation-evidence.md) Apex/DML lane). One row per **confirmed** defect → severity · evidence · routing · effort · PR. Separate sections for **by-design/content gaps** (not bugs) and **belief-corrections** (audit was wrong in DH's favor — nothing to fix).
+> **What this is.** The itemized fix-list distilled from the live two-org validation campaign (see `cowork-validation-log.md` UI lane + `dh-claude-validation-evidence.md`, both not in this repository, Apex/DML lane). One row per **confirmed** defect → severity · evidence · routing · effort · PR. Separate sections for **by-design/content gaps** (not bugs) and **belief-corrections** (audit was wrong in DH's favor — nothing to fix).
 >
 > **Compiled:** 2026-06-23 (overnight). **Scope honesty:** the spine + surfaces are green and the confirmed bug list is **short** (4 items, 2 already fixed). The real open risk is concentrated in **billing completeness (T11)**, still uncharacterized.
 

@@ -1,3 +1,5 @@
+> **No longer offered. Kept for existing connections.**
+
 # `deliveryhub_sync` connector — SPEC ONLY
 
 **Status: specification. DO NOT BUILD YET.** The live connector and anything engine/Phase-0-side are gated on the collaborator call (engine decision: Claude Agent SDK + API key, *not* subscription-headless). This doc exists so the Phase-0 session can start from a defined contract, not a blank page.

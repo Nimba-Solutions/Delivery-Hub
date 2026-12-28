@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Gap Register — the client-servicing overlay
 > **Provenance:** distilled from a grounded 4-agent code audit run from the *seat of actually servicing a client*, cross-checked against client-prod with DH `0.288.0.1` installed, 2026-06-18. Source artifact: a private client-servicing map (not in this repo).
 >

@@ -7,15 +7,15 @@ Get your first API response in 3 steps:
 **Step 1** -- Generate an API key and create a NetworkEntity:
 
 ```apex
-NetworkEntity__c entity = new NetworkEntity__c(
+delivery__NetworkEntity__c entity = new delivery__NetworkEntity__c(
     Name = 'My App',
-    EntityTypePk__c = 'Client',
-    StatusPk__c = 'Active',
-    ApiKeyTxt__c = DeliveryPublicApiService.generateApiKey(),
-    ConnectionStatusPk__c = 'Connected'
+    delivery__EntityTypePk__c = 'Client',
+    delivery__StatusPk__c = 'Active',
+    delivery__ApiKeyTxt__c = EncodingUtil.convertToHex(Crypto.generateAesKey(256)),
+    delivery__ConnectionStatusPk__c = 'Connected'
 );
 insert entity;
-System.debug('API Key: ' + entity.ApiKeyTxt__c);
+System.debug('API Key: ' + entity.delivery__ApiKeyTxt__c);
 ```
 
 **Step 2** -- Get your org's access token:
@@ -1050,7 +1050,7 @@ curl -s \
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `signingRequired` | Boolean | `true` if the document template has `RequiresSigningCheckbox__c = true` (Client Agreement, Contractor Agreement, or any custom signing template). `false` for regular invoices. |
+| `signingRequired` | Boolean | `true` if the document template has `RequireSigningDateTime__c` filled in (Client Agreement, Contractor Agreement, or any custom signing template). `false` for regular invoices. |
 | `signingComplete` | Boolean | `true` only when `signingRequired` is `true`, at least one slot exists, and every slot is `Completed`. |
 | `signingSlots` | Array | One entry per signer slot. Empty for documents that do not require signing. |
 | `signingSlots[].id` | String | `DocumentAction__c` record id |
@@ -1060,7 +1060,7 @@ curl -s \
 | `signingSlots[].status` | String | `Pending`, `Completed`, or `Voided` |
 | `signingSlots[].signedDate` | DateTime or null | When the slot was signed |
 | `signingSlots[].signerToken` | String or null | Per-signer access token for the `POST /sign/<token>` endpoint. Rotated to `null` on completion as defense in depth — only pending slots return a non-null token. |
-| `hashChainVerified` | Boolean | Whether the audit hash chain has been validated end-to-end for this document. Currently always `false` — per-document validation helper is planned. |
+| `hashChainVerified` | Boolean | Result of the built-in chain check. It can report good records as broken, so do not use it as proof. See [SECURITY.md](../SECURITY.md). |
 | `hashChainVerifiedAt` | DateTime or null | Timestamp of the last successful verification. |
 
 **Errors**:
@@ -1614,12 +1614,12 @@ External Client                    Salesforce (Delivery Hub)
 Keys are 64-character hex strings generated from cryptographically random bytes:
 
 ```apex
-String newKey = DeliveryPublicApiService.generateApiKey();
+String newKey = EncodingUtil.convertToHex(Crypto.generateAesKey(256));
 ```
 
 ### Data Scoping
 
-All data is scoped to the authenticated NetworkEntity. The API key determines which entity you are. You can only see WorkItems where `ClientNetworkEntityId__c` matches your entity. Attempting to access another entity's work items returns 403.
+All data is scoped to the authenticated NetworkEntity. The API key determines which entity you are. You can only see WorkItems where `ClientNetworkEntityLookup__c` matches your entity. Attempting to access another entity's work items returns 403.
 
 ### Connection Lifecycle
 
@@ -1650,7 +1650,7 @@ All data is scoped to the authenticated NetworkEntity. The API key determines wh
 
 The Public API supports opt-in rate limiting to protect org resources. When enabled, each NetworkEntity is limited to a configurable number of requests per hour.
 
-**Coverage:** GET, POST, **and PATCH** all run through the rate-limit gate. The PATCH gap was closed in PR #813 (previously `PATCH /api/scratch-orgs/{id}` bypassed throttling — a caller with a valid X-Api-Key could submit unlimited PATCH calls). See [docs/audits/rest-api-surface-review-2026-05-21.md](audits/rest-api-surface-review-2026-05-21.md) §3 for the audit finding.
+**Coverage:** GET, POST, **and PATCH** all run through the rate-limit gate. The PATCH gap was closed in PR #813 (previously `PATCH /api/scratch-orgs/{id}` bypassed throttling — a caller with a valid X-Api-Key could submit unlimited PATCH calls). See [docs/archive/audits/rest-api-surface-review-2026-05-21.md](archive/audits/rest-api-surface-review-2026-05-21.md) §3 for the audit finding.
 
 ### Configuration
 
@@ -1701,16 +1701,16 @@ In the Developer Console (Execute Anonymous):
 
 ```apex
 // Create a NetworkEntity for the external client
-NetworkEntity__c entity = new NetworkEntity__c(
-    Name = 'cloudnimbusllc.com',
-    EntityTypePk__c = 'Client',
-    StatusPk__c = 'Active',
-    ApiKeyTxt__c = DeliveryPublicApiService.generateApiKey(),
-    ConnectionStatusPk__c = 'Connected'
+delivery__NetworkEntity__c entity = new delivery__NetworkEntity__c(
+    Name = 'My website',
+    delivery__EntityTypePk__c = 'Client',
+    delivery__StatusPk__c = 'Active',
+    delivery__ApiKeyTxt__c = EncodingUtil.convertToHex(Crypto.generateAesKey(256)),
+    delivery__ConnectionStatusPk__c = 'Connected'
 );
 insert entity;
 
-System.debug('API Key: ' + entity.ApiKeyTxt__c);
+System.debug('API Key: ' + entity.delivery__ApiKeyTxt__c);
 System.debug('Entity ID: ' + entity.Id);
 ```
 
@@ -1763,6 +1763,8 @@ curl -s \
 
 ### For Outbound Sync Authentication
 
+No longer offered. Kept for existing connections.
+
 When Delivery Hub sends sync payloads to another org, it includes the API key:
 
 ```
@@ -1772,4 +1774,4 @@ DeliverySyncItemProcessor
   -> Remote org validates the key if opt-in validation is enabled
 ```
 
-See the [Sync API Guide](SYNC_API_GUIDE.md) for full org-to-org setup instructions.
+See the archived [Sync API Guide](archive/sync/SYNC_API_GUIDE.md).

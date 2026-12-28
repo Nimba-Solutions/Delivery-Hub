@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today.
+
 # Phase 2 Watcher v1 — Design (2026-05-18)
 
 > **Status:** ✅ SHIPPED at 0.246 (#807/#809/#810) — `DeliveryWatcherService`, the `WatcherDigest__c` object, `DeliveryWatcherDigestFormatter`, the setup LWC, and the top-3 live signals plus 4 stubbed signals all exist in the package. This document is the original design recon, retained for history; it is no longer "design-only / not implemented." (The 4 stub signals remain gated behind their own `Enable…DateTime__c` flags.)

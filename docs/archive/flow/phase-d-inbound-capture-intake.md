@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase D — Inbound capture → intake (Delivery Hub, `delivery__`)
 > Grounded read-only audit, 2026-06-18. Five real inbound channels terminate in `WorkItem__c` / `WorkItemComment__c`. A sixth (auto-diagnose agent) turns the captured field-change stream into a quoted, approval-ready `WorkRequest__c`. Core to the autonomy goal: agents watch inbounds → staged ready-to-approve work.
 

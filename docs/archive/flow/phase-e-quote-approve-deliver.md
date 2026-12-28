@@ -1,3 +1,5 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the user guide](../../flow/confirmed-happy-path.md).
+
 # Phase E — Quote → approve → deliver → ship (Delivery Hub, `delivery__`)
 > Grounded read-only audit, 2026-06-18. The decision lives ON `WorkRequest__c` (no child approval object). The estimate→offer half is agent-ready (and lacks a packaged UI anyway); the approve/decline half is deliberately human; delivery moves are CMT-gated; ship + cap-flagging are automatic with documented side effects.
 

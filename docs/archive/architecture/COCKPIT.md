@@ -1,10 +1,12 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the architecture page](../../ARCHITECTURE.md).
+
 # Delivery Hub Cockpit — 8-Layer Architecture
 
 This document describes the **cockpit-era architecture** of Delivery Hub: 8 logical layers covering domain, sync, observability, feature lifecycle, onboarding, dev-loop tooling, dataset provisioning, and approvals.
 
 Layers 1-3 are the original delivery platform. Layers 4-8 were added by the cockpit plan (10 PRs, ~50h, shipped in `release/0.243.x` → `release/0.246.x`) and hardened in `release/0.247.x` → `release/0.248.x`.
 
-For the deep object / Apex class / trigger reference, see [ARCHITECTURE.md](ARCHITECTURE.md). For install + smoke-test, see [SETUP.md](SETUP.md).
+For the deep object / Apex class / trigger reference, see [ARCHITECTURE.md](ARCHITECTURE-2026-06.md). For install + smoke-test, see [SETUP.md](../../GETTING_STARTED.md).
 
 ---
 
@@ -70,7 +72,7 @@ Checkr-style gated onboarding tracks. A non-admin cannot enable a feature until 
 - **LWCs**: `deliveryFeatureOnboarding` (lessons → quiz → checklist), `deliveryClientOnboarding`
 - **Where to look in the UI**: Feature card → "Start onboarding" when the user lacks the gate; **Feature** record page side panel
 - **Sample track shipped**: `Invoice_Generation_Track` (3 lessons + 1 quiz + 3 checklist items). Clone this as a template for custom tracks.
-- **Status**: Manual evaluator is fully implemented. SoqlQuery / RestCall / WebhookReceived evaluators are PR 4 stubs (items render and gate, but always fail eval) — see [e2e-walkthrough audit](audits/e2e-walkthrough-2026-05-21.md) Flow 3.
+- **Status**: Manual evaluator is fully implemented. SoqlQuery / RestCall / WebhookReceived evaluators are PR 4 stubs (items render and gate, but always fail eval) — see [e2e-walkthrough audit](../audits/e2e-walkthrough-2026-05-21.md) Flow 3.
 
 ---
 
@@ -143,7 +145,7 @@ Watcher (Layer 3) reads from all layers (sync drift, SLA-breached WorkItems, A/R
 
 ## What's *not* in the cockpit (yet)
 
-Documented for transparency in [docs/audits/e2e-walkthrough-2026-05-21.md](audits/e2e-walkthrough-2026-05-21.md):
+Documented for transparency in [docs/audits/e2e-walkthrough-2026-05-21.md](../audits/e2e-walkthrough-2026-05-21.md):
 
 - Approver **auto-assignment** (currently null at create — admin opens row to set)
 - Non-Manual onboarding **checklist evaluators** (SoqlQuery / RestCall / WebhookReceived stubs)

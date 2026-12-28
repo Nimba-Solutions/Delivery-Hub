@@ -1,5 +1,7 @@
 # Changelog
 
+**This list stops at 0.276.** For later versions see [GitHub Releases](https://github.com/Nimba-Solutions/Delivery-Hub/releases).
+
 All notable changes to the Delivery Hub package are documented here. Versions match the CumulusCI unlocked package release number (e.g. `release/0.200`). PR numbers reference https://github.com/Nimba-Solutions/Delivery-Hub/pull/N.
 
 ---
@@ -76,10 +78,10 @@ The release cadence accelerated past the per-PR changelog format starting in lat
 - **Metadata-driven mothership/sync fields** (#726) — `CloudNimbusGlobalSettings__mdt.MothershipEntityNameTxt__c` and `SyncFieldsJsonTxt__c` replace hardcoded brand + field allowlist. Forks become viable.
 - **Custom-object cap recovery** (#727) — deleted `DeliveryTeam__mdt` + `ApprovalStep__mdt` + their orphan service/test classes (37→35). Both were unused frameworks; subscriber upgrades clean up via `destructiveChanges`.
 - **Dashboard hours visibility** (#755) — PM-friendly matrix report + 2 new tiles + click-to-drill + info-popover. `DashboardCard__mdt` gains `DrillReportTxt__c` / `DrillListViewTxt__c` / `InfoTextTxt__c` so future tiles configure without LWC edits.
-- **Cross-path GlobalSourceId dedup** (#757) — `DeliverySyncItemIngestor.processInboundItem` pre-INSERT check stops dh-prod CREATE duplicates when the same record arrives via two paths. See [ARCHITECTURE.md § Cross-Path GlobalSourceId Dedup](ARCHITECTURE.md).
+- **Cross-path GlobalSourceId dedup** (#757) — `DeliverySyncItemIngestor.processInboundItem` pre-INSERT check stops dh-prod CREATE duplicates when the same record arrives via two paths. See [ARCHITECTURE.md § Cross-Path GlobalSourceId Dedup](archive/architecture/ARCHITECTURE-2026-06.md).
 - **Dual-FK Pending queue extension** (#758) — `WorkItemDependency__c` cross-org sync stashes Pending until BOTH parents resolve. Same Pending pattern as the WorkLog race; harder shape.
 - **Soft-delete normalize + isSyncContext relay** (#759) — soft-delete payloads stay soft-deletes across the chain instead of looking like fresh INSERTs; `isSyncContext` survives across chained Queueables.
-- **Depth-charge audit scaffold** (#760) — `SyncItem__c.ChangeTypeTxt__c` + `NetworkEntity__c.RevealFulfillmentDepthPk__c` + `JurisdictionTxt__c` + `DeliveryDepthProbeService`. Local-segment chain assembly today; recursive cross-org probe is a follow-on PR. See [depth-charge-architecture.md](depth-charge-architecture.md).
+- **Depth-charge audit scaffold** (#760) — `SyncItem__c.ChangeTypeTxt__c` + `NetworkEntity__c.RevealFulfillmentDepthPk__c` + `JurisdictionTxt__c` + `DeliveryDepthProbeService`. Local-segment chain assembly today; recursive cross-org probe is a follow-on PR. See [depth-charge-architecture.md](archive/architecture/depth-charge-architecture.md).
 
 Per-PR detail is intentionally not back-filled here — the PR descriptions on GitHub stay authoritative. The summary above is a reading guide, not a replacement.
 

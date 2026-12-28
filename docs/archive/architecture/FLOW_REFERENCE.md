@@ -1,6 +1,8 @@
+> **Archived.** Kept for history. It may be wrong today. Start with [the architecture page](../../ARCHITECTURE.md).
+
 # Delivery Hub — Flow Reference
 
-> End-to-end user flows through the Delivery Hub cockpit + Watcher v1 + onboarding-track + REST surfaces. Living document — superseded the point-in-time `docs/audits/e2e-walkthrough-2026-05-21.md` audit by capturing the post-Wave-1 state (PRs #818 / #819 / #820 / #821 merged to `main`).
+> End-to-end user flows through the Delivery Hub cockpit + Watcher v1 + onboarding-track + REST surfaces. Living document — superseded the point-in-time `docs/archive/audits/e2e-walkthrough-2026-05-21.md` audit by capturing the post-Wave-1 state (PRs #818 / #819 / #820 / #821 merged to `main`).
 
 Each flow declares its current status:
 - **OK** — end-to-end working for the happy-path user.
@@ -55,7 +57,7 @@ Each flow declares its current status:
 5. Non-admin can then toggle the feature (Flow 2 path).
 
 **Status.** PARTIAL. End-to-end happy path works (Lessons → Manual checklist → toggle). Known gaps:
-- **External checklist evaluators are PR 4 stubs.** `SoqlQuery` / `RestCall` / `WebhookReceived` verification methods always fall back to Manual attestation in the current build. Tracked in `docs/audits/e2e-walkthrough-2026-05-21.md` Flow 3 row 3.
+- **External checklist evaluators are PR 4 stubs.** `SoqlQuery` / `RestCall` / `WebhookReceived` verification methods always fall back to Manual attestation in the current build. Tracked in `docs/archive/audits/e2e-walkthrough-2026-05-21.md` Flow 3 row 3.
 - **No completion notification.** User navigates back to the cockpit manually to discover the gate has lifted. Closed in flight by PR #822 (notification layer), not yet merged to `main`.
 - **Quiz retry gate.** Verified honored per `e2e-walkthrough-2026-05-21.md` Flow 3 row 2 correction (`deliveryFeatureOnboarding.js:169` reads `quizAllowsRetry`). Polish opportunity (button label "Retry Quiz" vs "Submit Quiz") tracked separately.
 - **Error toast doesn't link to the feature record page.** User navigates manually. Cosmetic.
@@ -112,7 +114,7 @@ Each flow declares its current status:
 
 **Status.** PARTIAL. REST routes + LWC ship; missing wiring:
 - **No example GitHub Action workflow** in `.github/workflows/` that actually calls the endpoint. Subscriber devs roll their own.
-- **No auto-create of `WorkItem__c`** when a branch name doesn't match an existing WI. Tracked in `docs/audits/e2e-walkthrough-2026-05-21.md` Flow 6 row 2.
+- **No auto-create of `WorkItem__c`** when a branch name doesn't match an existing WI. Tracked in `docs/archive/audits/e2e-walkthrough-2026-05-21.md` Flow 6 row 2.
 
 ---
 
@@ -230,7 +232,7 @@ Public-facing per-route documentation lives in `docs/PUBLIC_API_GUIDE.md` (refre
 
 ## Related reading
 
-- `docs/audits/e2e-walkthrough-2026-05-21.md` — point-in-time audit that originally surfaced the Flow 4 / Flow 5 / Cross-flow gaps that this doc now reports closed.
-- `docs/audits/documentation-gap-audit-2026-05-26.md` — companion audit that registers documentation surfaces (this doc closes the "no flow-reference document" gap).
+- `docs/archive/audits/e2e-walkthrough-2026-05-21.md` — point-in-time audit that originally surfaced the Flow 4 / Flow 5 / Cross-flow gaps that this doc now reports closed.
+- `docs/archive/audits/documentation-gap-audit-2026-05-26.md` — companion audit that registers documentation surfaces (this doc closes the "no flow-reference document" gap).
 - `docs/DESIGN_PRINCIPLES.md` — the patterns each flow assumes (ActivityLog on every side effect, PSG admin check, GVS picklists, etc.).
 - `docs/ARCHITECTURE.md` — the object model the flows traverse.
